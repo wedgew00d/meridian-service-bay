@@ -1,6 +1,7 @@
 // The left and right limbs share their joint centers, local +X points outwards.
 const shoulderA=[2.752,9.76,0],elbowA=[3.515,7.762,.04],wristA=[3.967,5.77,.548];
 function upperFrame(s){
+ hinge('arm'+s);
  hub(...shoulderA,.752,1.116,'z');
  along(elbowA,shoulderA,l=>{
    tube(0,l*.5,0,.289,l,ink,1,12);
@@ -23,6 +24,7 @@ function upperFrame(s){
   bar([0,0,.129],[0,0,.138],.136,graphite,1,8);
   studs(.14,[[0,0]],.066);
  });
+ hinge('fore'+s);
  along(wristA,elbowA,l=>{
   tube(0,l*.48,0,.247,l,black);
   tube(0,.099,0,.361,.233,iron,2);
@@ -35,6 +37,7 @@ function upperFrame(s){
   shell(.393,1.303,.123,.332,1.108,.369,graphite,1,.081);
  });
  // palm, knuckles, three articulated segments per finger, opposed thumb
+ hinge('hand'+s);
  local(...wristA,-.109,-.116,-.204,()=>{
    tube(0,-.038,0,.319,.23,steel,2);
    tube(0,-.161,0,.336,.114,black);
@@ -49,6 +52,7 @@ function upperFrame(s){
       let length=[.763,.891,.937,.89][j];
       const points=[[0,0,0],[-.059,-.337*length,0],[-.259,-.586*length,0],[-.512,-.666*length,0]];
       for(let i=0;i<3;i++){
+       hinge('digit'+s+'_'+j+'_'+i,points[i]);
        let [x,y]=points[i];bar([x,y,-.103],[x,y,.103],.107-i*.01,ink,1,10);
        for(let n of [-1,1])bar([x,y,.093*n],[x,y,.11*n],.053,nickel,2,6);
        along(points[i+1],points[i],l=>{
@@ -59,6 +63,7 @@ function upperFrame(s){
       }
     });
    }
+   hinge('hand'+s);
    beam([-.12,-.224,.232],[-.452,-.516,.45],.259,.237,iron,1);
    bar([-.464,-.513,.311],[-.464,-.513,.577],.135,nickel,2,9);
    bar([-.452,-.516,.45],[-.615,-.811,.461],.121,graphite,1);
@@ -66,6 +71,7 @@ function upperFrame(s){
  });
 }
 function upperPlates(s){
+ hinge('arm'+s);
  let color=s>0?oxide:ceramic;
  // A floating, shallow shoulder cowl with a broken lower contour rather than a solid box.
  local(2.765,9.882,0,0,-.043,-.168,()=>{
@@ -91,6 +97,7 @@ function upperPlates(s){
   local(1.057,-.142,-.044,0,Math.PI*.5,-.049,()=>{
     plate([[-.968,.235],[-.522,.876],[.551,.69],[.909,.33],[.684,-.856],[-.657,-.792]],.119,.431,graphite,.053,1);
     plate([[-.941,.143],[-.374,.83],[.428,.74],[.777,.432],[.396,.185],[-.318,.129],[-.359,-.751],[-.643,-.86]],.203,.247,color,.049);
+    hinge('vent'+s,[.026,-.359,.225]);
     rack(.026,-.359,.139,.625,.833,8);
     plate([[.364,.071],[.812,.352],[.714,-.771],[.364,-.551]],.207,.244,ash,.029);
     stamp(.016,.476,.215,.622,s>0?7:3);studs(.208,[[-.496,-.563],[-.65,.137],[.591,-.479]],.031)
@@ -107,6 +114,7 @@ function upperPlates(s){
    studs(.055,[[-.194,.271],[.267,-.076]]);stamp(.083,.126,.062,.281,6);
   })
  });
+ hinge('fore'+s);
  along(wristA,elbowA,l=>{
   // Asymmetric notch on the outer forearm, pistons visible at both ends.
   loft(ash,[[.453,.49,.69,0,.207],[1.154,.826,1.044,0,.173],[1.706,.934,1.041,0,.131],[1.919,.801,.87,0,.111]],0,false);
@@ -121,6 +129,7 @@ function upperPlates(s){
    slit(-.037,1.283,.135,.277,.031,-.16);
   });
   local(.67,1.068,0,0,Math.PI*.5,0,()=>{
+   hinge('socket'+s);
    plate([[-.434,.051],[-.206,1.283],[.232,1.05],[.491,.664],[.302,-.58],[-.191,-.666]],.048,.312,ash,.039);
    rack(.085,.342,.052,.342,.611,6)
   })

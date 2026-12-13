@@ -10,6 +10,19 @@ void main(){
  gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
 }`;
 const common=`
+uniform vec3 arcTip,scanTip,scanAxis,ventOrigin,ventAxis;
+uniform float workPulse,scanPulse,servoActive,gasPulse,smokePulse;
+vec3 serviceLight(vec3 p,vec3 n){
+ vec3 r=arcTip-p;
+ float d2=dot(r,r);
+ float face=.35+.65*abs(dot(n,r))*inversesqrt(d2+.001);
+ vec3 arc=vec3(.47,.78,1.22)*workPulse*face*.059/(.012+d2);
+ vec3 s=scanTip-p;
+ float stripe=dot(s,scanAxis);
+ float rr=dot(s,s);
+ float mask=exp(-2250.*stripe*stripe);
+ return arc+vec3(.045,.75,1.22)*scanPulse*(.048/(.06+rr)+2.35*mask*exp(-5.*rr));
+}
 uniform sampler2D legend;
 uniform float fullBay,airModel,hazePower;
 uniform float rig,reflectionPower,bouncePower,taskPower,shaftPower;
@@ -293,6 +306,7 @@ void main(){
  }else c*=.212+.788*fall;
  float bounce=gauss((abs(P.x)-11.92)*.64)*gauss((mod(P.y+1.72,4.)-2.)*2.2);
  c+=bounce*(rig>.5?.29*taskPower:1.)*vec3(.21,.093,.033)*(.19+.81*abs(N.x));
+ if(workPulse+scanPulse>0.)c+=serviceLight(P,N);
  c=haze(P,c,dist);
  gl_FragColor=vec4(c,1.);
 }`;

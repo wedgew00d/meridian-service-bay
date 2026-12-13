@@ -96,6 +96,7 @@ void main(){
  }
  vec3 rest=(inRestPose*vec4(P,1.)).xyz;
  vec3 restN=normalize(mat3(inRestPose)*N);
+ if(servoActive>.5 && link.y>3.){rest=link;restN=normalize(axis);}
  vec3 major=abs(toolNormal);
  vec2 st=major.y>max(major.x,major.z)?link.xz:major.x>major.z?link.zy:link.xy;
  float third=major.y>max(major.x,major.z)?link.y:major.x>major.z?link.x:link.z;
@@ -273,5 +274,6 @@ void main(){
    art=art*mix(contact,1.,.43)+glow*(1.-anime*.61);
    c=mix(c*vec3(1.04,.926,1.037),art,anime>.5?.97:.64);
  }
+ if(workPulse+scanPulse>0.)c+=serviceLight(P,N);
  gl_FragColor=vec4(haze(P,c*(.212+.788*fall),dist),1.);
 }`;

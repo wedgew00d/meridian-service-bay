@@ -27,6 +27,7 @@ with sync_playwright() as p:
         load(os.environ['PREVIOUS'])
         prev=frame('snap(0,0)')
     load('index.html')
+    page.evaluate('meridian.service(false)')
     page.keyboard.press('-')
     assert not state()['floor']
     legacy=frame('snap(0,0)')

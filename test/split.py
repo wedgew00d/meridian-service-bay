@@ -23,11 +23,11 @@ with sync_playwright() as p:
   load(os.environ['BASELINE'])
   original=read('snap(0,0)')
  load('index.html')
- legacyAir=read('meridian.floorFinish(false);meridian.cinema(false);meridian.air(false);snap(0,0)')
+ legacyAir=read('meridian.service(false);meridian.floorFinish(false);meridian.cinema(false);meridian.air(false);snap(0,0)')
  if original is not None:
   print('v0.5.0 compatibility, MAE',delta(original,legacyAir),flush=True)
   assert delta(original,legacyAir)<.01
- page.evaluate('meridian.floorFinish(true);meridian.cinema(true);meridian.air(true)')
+ page.evaluate('meridian.service(true);meridian.floorFinish(true);meridian.cinema(true);meridian.air(true)')
  stripped=read('meridian.equipment(0);snap(0,0)')
 
  full=read('meridian.equipment(7);snap(0,0)')

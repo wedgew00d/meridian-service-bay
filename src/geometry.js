@@ -15,8 +15,13 @@ let activeSheet=null;
 function begin(){
  geo={tag:[],sn:[],p:[],n:[],c:[],u:[],s:[],i:[]}; matrix=new T.Matrix4(); mm=new T.Matrix3();
 }
+// Retain link boundaries while baking a single indexed rest mesh for export.
+function hinge(key,p=[0,0,0]){
+ if(!tracking)return;
+ (geo.ranges??=[]).push({key,start:geo.i.length,basis:matrix.clone().multiply(new T.Matrix4().makeTranslation(...p))});
+}
 function finish(name,parent=scene,material=surface){
- const m=new T.BufferGeometry();
+ const m=new T.BufferGeometry();m.userData.ranges=geo.ranges||[];
  for(const [key,attr,num] of [['p','position',3],['n','normal',3],['c','tint',3],['u','panel',4],['s','kind',1]])
    m.setAttribute(attr,new T.Float32BufferAttribute(geo[key],num));
  if(tracking){

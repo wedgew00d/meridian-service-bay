@@ -6,10 +6,10 @@ function buildAtlas(){
  const skins=new T.Group();skins.name='access panels';root.add(skins);
  const head=new T.Group();head.position.set(0,10.763,.147);head.scale.set(.901,1,.933);root.add(head);
  begin();sensorPod();finish('sensor pod',head);
- begin();coreFrame();finish('spine and collar',root);
+ begin();hinge('trunk');coreFrame();finish('spine and collar',root);
  begin();both(s=>upperFrame(s));finish('manipulators',root);
  begin();both(s=>lowerFrame(s));finish('load frame',root);
- begin();bridgePlates();finish('split breastplate',skins);
+ begin();hinge('trunk');bridgePlates();finish('split breastplate',skins);
  begin();both(s=>upperPlates(s));finish('shoulder and wrist shells',skins);
  begin();both(s=>lowerPlates(s));finish('hip, tibia and toe shells',skins);
  tracking=false;

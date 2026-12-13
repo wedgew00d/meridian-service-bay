@@ -1,5 +1,5 @@
 <!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MERIDIAN / ORBITAL SERVICE BAY · v0.8.0</title>
+<title>MERIDIAN / ORBITAL SERVICE BAY · v0.9.0</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:#080e15;color:#f9fbff;font:13px system-ui,"Yu Gothic UI",sans-serif;-webkit-user-select:none;user-select:none}body{--safeX:max(22px,env(safe-area-inset-left),env(safe-area-inset-right));--safeY:max(20px,env(safe-area-inset-bottom));--a:#ffb65c;--glass:rgba(8,15,22,.78);--line:1px solid #c3dfff40}
 #view,#ref,#hud{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none}#view{cursor:grab}#view:active{cursor:grabbing}#hud{pointer-events:none;background:linear-gradient(180deg,#0006,transparent 13%,transparent 84%,#020913a8)}
@@ -107,6 +107,20 @@ button:hover{background:#9cc2fc21}button:focus-visible{outline:2px solid var(--a
 #deckSection button:hover{background:#334853}
 #deckSection #deckButton{background:#33291f;color:#ffd49e;border-color:#b98c55}
 #deckSection p{color:#bed2df;line-height:1.64}
+#opsSection{border-bottom:var(--line);margin-bottom:14px;padding-bottom:3px}
+#opsSection .opsHead{min-height:24px;margin-bottom:10px;font-size:14px}
+#opsSection .opsHead span{font:10px monospace;letter-spacing:.08em;margin-left:auto;margin-right:12px;color:#9bb1bf}
+#opsViews,#opsPlayback,#opsChannels{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin:6px 0}
+#opsPlayback{grid-template-columns:1fr .72fr 1fr}
+#opsSection button{background:#1b2a36;border:var(--line);border-radius:4px;height:33px;font-size:12px;padding:0 5px}
+#opsSection button:is(:hover,[aria-pressed=true]),#opsSection #opsCompare{background:#372c20;color:#ffd294;border-color:#aa824b}
+#opsSection #opsChannels{gap:16px}
+#opsSection label[for]:not(#opsPhase){display:grid;grid-template-columns:1fr 41px auto}
+#opsSection input[type=range]{width:clamp(95px,32vw,121px);margin:0}
+#opsSection #opsTime{width:100%;cursor:ew-resize;display:block;touch-action:none}
+#opsMeter{display:flex;align-items:center;justify-content:space-between}
+#opsPhase{color:#abdce9}
+#opsSection p{line-height:1.62;color:#b4c8d4}
 </style></head>
 <body>
 <canvas id="view" aria-label="軌道ステーションの第1整備格納庫"></canvas>
@@ -145,6 +159,17 @@ button:hover{background:#9cc2fc21}button:focus-visible{outline:2px solid var(--a
 <div class="group"><button id="compare" title="正面で目標画と比較 C" aria-label="目標画と比較"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 2v20M8 9l-2 3 2 3m8-6 2 3-2 3"/></svg><span>目標画と比較</span></button></div>
 </div>
 <aside hidden id="help">
+<section id="opsSection">
+<label class="opsHead"><b>整備サイクル</b><span>AT–12　/　18 s</span><input type="checkbox" id="ops" checked></label>
+<div id="opsViews"><button data-op="0">33　前腕の接合</button><button data-op="1">34　肩の排気</button><button data-op="2">35　指の作動試験</button><button data-op="3">36　外装検査</button></div>
+<div id="opsMeter"><label for="opsTime" id="opsPhase">接合</label><output id="opsElapsed">03.00 s</output></div>
+<input id="opsTime" type="range" min="0" max="18" step=".01" value="3" aria-label="整備工程の時間">
+<div id="opsPlayback"><button id="opsPause">一時停止</button><button id="opsSpeed" aria-pressed="false">½ 速</button><button id="opsCompare">左右比較</button></div>
+<div id="opsChannels"><label>機体の動作<input type="checkbox" id="servo" checked></label><label>整備アーム<input type="checkbox" id="toolsOn" checked></label></div>
+<label for="arcGain">作業光・火花<output id="arcLevel">100%</output><input type="range" min="0" max="1.75" step="0.05" id="arcGain" value="1"></label>
+<label for="purgeGain">排気・煙<output id="gasLevel">100%</output><input type="range" min="0" max="1.75" step="0.05" id="purgeGain" value="1"></label>
+<p>時間をドラッグすると停止。Shift + P で工程へ移動、Shift + O で整備の切替。Shift + J で比較し、N で比較項目を変更。</p>
+</section>
 <div id="deckSection"><h2>甲板と金属</h2>
 <div id="deckViews"><button data-floor="28">29　水膜</button><button data-floor="29">30　誘導灯</button><button data-floor="30">31　排水溝</button><button data-floor="31">32　ロッド</button></div>
 <label>新しい床と金属　−<input type="checkbox" id="deckFX" checked></label>

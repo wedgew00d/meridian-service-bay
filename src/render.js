@@ -63,10 +63,11 @@ begin();box(0,0,0,195,195,195,black,12);
 const orbit=finish('world');
 let lastShadow=-1;
 const {crane,arms,cart,deck,ceiling,sun}=bay;
+const service=makeService();
 function animate(t){
  uniforms.tm.value=t;
  for(const head of [model.head,legacyHead]){
- head.rotation.y=Math.sin(t*.414)*.3-.1;
+ head.rotation.z=0;head.rotation.y=Math.sin(t*.414)*.3-.1;
  head.rotation.x=.023+.04*Math.cos(t*.392);
  }
  crane.position.x=7.875+2.26*Math.sin(.174*t);
@@ -81,6 +82,7 @@ function animate(t){
  uniforms.cargoLamp.value.copy(cart.position).y=1.19;
  uniforms.bridgeLamp.value.copy(crane.position).add(_v.set(0,13.9,1.8));
  cart.rotation.y=Math.cos(t*.201-1.4)<0?-1.57:1.57;
+ service.update(t);
 }
 function sync(){
  cam.updateProjectionMatrix();cam.updateMatrixWorld();
@@ -91,7 +93,7 @@ function render(t,force=false){
  if(force||Math.abs(t-lastShadow)>.158){
    lastShadow=t;
    orbit.visible=deck.visible=ceiling.visible=sun.visible=false;
-   scene.overrideMaterial=shadowMat;renderer.setRenderTarget(shadows);renderer.render(scene,lampCam);scene.overrideMaterial=null;
+   service.fx.visible=false;scene.overrideMaterial=shadowMat;renderer.setRenderTarget(shadows);renderer.render(scene,lampCam);scene.overrideMaterial=null;service.fx.visible=true;
    orbit.visible=deck.visible=ceiling.visible=sun.visible=true;
  }
  if(uniforms.hasMirror.value&&!uniforms.diagnostic.value){

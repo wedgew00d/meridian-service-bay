@@ -1,0 +1,43 @@
+"""Bounce the exact demo Web Audio graph for the edited 7.2-second capture."""
+import base64, os, wave, json
+from pathlib import Path as P
+from playwright.sync_api import sync_playwright
+
+schedule=P('test/record.py').read_text().split('shots=')[1].splitlines()[0]
+fx=P('src/input.js').read_text().split('ctx=new AudioContext();')[1].split("document.addEventListener('visibilitychange',serviceSound)")[0]
+fx=fx.replace('now=ctx.currentTime','now=at')
+env=P('src/service.js').read_text().split('function makeService')[0]
+rng=P('src/geometry.js').read_text().split('let seed=')[1].split('const tau')[0]
+src='''async ()=>{
+ const rate=44100,shots='''+schedule.replace('(','[').replace(')',']')+''';
+ let at=0,master,swirl,serviceSound,paused=false,service={};
+ const ctx=new OfflineAudioContext(2,rate*7.2,rate);
+ let seed='''+rng+env+fx+'''
+ master.gain.setTargetAtTime(.64,0,.09);
+ for(const [view,t,n] of shots)for(let s=0;s<n*4;s++){
+    const clock=t+s/40;
+    service.info=sampleService(clock);
+    serviceSound();
+    swirl.frequency.setTargetAtTime(370+Math.cos(clock*.38)*166+Math.sin(clock*1.8)*41,at,.18);
+    at+=.025;
+ }
+ const audio=await ctx.startRendering(),channels=[audio.getChannelData(0),audio.getChannelData(1)];
+ const result=new Int16Array(audio.length*2);
+ let peak=0;
+ for(const c of channels)for(const a of c)peak=Math.max(peak,Math.abs(a));
+ if(!(peak>.001))throw Error("No output");
+ for(let c=0;c<2;c++)for(let i=0;i<audio.length;i++)result[2*i+c]=Math.round(channels[c][i]*28900/peak);
+ let str='',bytes=new Uint8Array(result.buffer);
+ for(let j=0;j<bytes.length;j+=8192)str+=String.fromCharCode(...bytes.subarray(j,j+8192));
+ return btoa(str);
+}'''
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.getenv("CHROME","/tmp/chromium"),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+ page=b.new_page(viewport={'width':400,'height':225})
+ page.goto(P('index.html').resolve().as_uri()+'?test=1')
+ pcm=base64.b64decode(page.evaluate(src))
+ with wave.open('../capture090/service.wav','wb') as w:
+  w.setparams((2,2,44100,0,'NONE','NONE'))
+  w.writeframes(pcm)
+ b.close()
+ print('Stereo PCM',len(pcm),'bytes')

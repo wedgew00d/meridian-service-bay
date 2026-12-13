@@ -149,6 +149,47 @@ void main(){
    }
   }
  }
+ // Bounded, depth-terminated jets. A pulse travels along the vent, then curls upward.
+ for(int j=0;j<2;j++){
+  bool hot=j==0;
+  float gain=steamPower*(hot?smokePulse:gasPulse);
+  if(gain<.001)continue;
+  vec3 origin=hot?arcTip:ventOrigin;
+  vec3 axis=hot?normalize(vec3(.33,1.,.162)):ventAxis;
+  vec3 center=origin+axis*(hot?.87:1.25)+vec3(0.,hot?.15:.58,0.);
+  vec3 ext=hot?vec3(1.13,1.38,1.08):vec3(2.62,2.25,2.11);
+  span=bounds(eye-center,d,ext,hit);
+  if(span.y<=span.x)continue;
+  int samples=quality>.5?23:13;
+  float stepLen=(span.y-span.x)/float(samples);
+  float elapsed=mod(tm+3.,18.);elapsed-=elapsed<11.?5.78:14.41;
+  for(int i=0;i<23;i++){
+   if(i>=samples)break;
+   vec3 p=eye+d*(span.x+(float(i)+.31+.38*jitter)*stepLen);
+   vec3 r=p-origin;
+   float h=dot(r,axis);
+   if(h<-.09||h>(hot?1.94:3.37))continue;
+   float a=elapsed-h*.26;
+   float plume=hot?1.-smoothstep(.86,1.94,h):smoothstep(-.1,.1,a)*(1.-smoothstep(.46,1.98,a))*(1.-smoothstep(1.88,3.37,h));
+   if(plume<.003)continue;
+   vec3 off=r-axis*h;
+   if(!hot)off.y-=.123*h*h+.23*max(0.,a-.68);
+   float radius=hot?.091+.193*h:.128+.219*h+.13*max(0.,a);
+   if(dot(off,off)>radius*radius*7.)continue;
+   vec3 uv=(r-axis*(hot?.8:1.67)*tm)*.47+vec3(.0,-.12*tm,0.);
+   vec3 swirl=vec3(fb(uv*.65),fb(uv.yzx*.57+.4),fb(uv.zxy*.68+.2))-.5;
+   off+=swirl*(.26+h*.68);
+   uv+=swirl*.39;
+   float shape=exp(-dot(off,off)/(radius*radius));
+   float cloud=.52*fb(uv)+.32*fb(uv*2.33)+.16*fb(uv*4.58);
+   float density=shape*plume*(.12+2.15*smoothstep(.383,.624,cloud));
+   float T=exp(-density*gain*stepLen*(hot?1.41:2.31));
+   vec3 tint=vec3(.59,.71,.83)*(.55+.5*openSky(p));
+   if(hot)tint+=vec3(.62,1.,1.63)*workPulse*exp(-h*3.);
+   L+=through*(1.-T)*tint;
+   through*=T;
+  }
+ }
  gl_FragColor=vec4(sqrt(max(L,vec3(0.))),through);
 }`;
 // The particles share the opaque pass depth buffer. No camera-locked overlay.
