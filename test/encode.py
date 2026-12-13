@@ -1,10 +1,10 @@
 """Encode the browser renders, wiping only between shots of identical camera & time."""
 from pathlib import Path
 import os,sys,subprocess
-base=Path('../capture050')
-out=sys.argv[1] if len(sys.argv)>1 else 'Meridian-v050.mp4'
+base=Path('../capture060')
+out=sys.argv[1] if len(sys.argv)>1 else 'Meridian-v060.mp4'
 font=os.getenv('FONT','/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')
-names={'prev':'v0.4.0    /    PBR','now':'v0.5.0    /    PBR'}
+names={'prev':'v0.5.0    /    PBR','now':'v0.6.0    /    PBR'}
 def run(args):
  subprocess.run(['ffmpeg','-y','-loglevel','error','-filter_complex_threads','2','-filter_threads','2']+args,check=True)
 def deco(title,tag,right=False):
@@ -25,14 +25,11 @@ def wipe(n,title,states):
   offset+=1.27;prev=f'mix{i}'
  run(args+['-filter_complex',';'.join(filters),'-map','['+prev+']']+target())
 def track(n,title,look):
- run(['-framerate','15','-i',str(base/('cut%d-%%03d.jpg'%n)),'-vf','fps=30,scale=in_range=full:out_range=tv,format=yuv444p,'+deco(title,'v0.5.0    /    '+look)]+target())
-wipe(0,'MERIDIAN    /    AT-12    +    SERVICE BAY',['prev','now'])
-wipe(18,'01    /    MANIFOLD    +    PIPEWORK',['prev','now'])
-wipe(21,'02    /    ACCESS MODULE',['prev','now'])
-wipe(20,'03    /    OVERHEAD CRANE',['prev','now'])
-wipe(19,'04    /    LIFT    +    UMBILICALS',['prev','now'])
-track(0,'04    /    LIFT    +    UMBILICALS','PBR')
-track(1,'05    /    SERVICE STAIRS','PBR')
-track(2,'MERIDIAN    /    ORBITAL SERVICE BAY','PBR')
+ run(['-framerate','15','-i',str(base/('cut%d-%%03d.jpg'%n)),'-vf','fps=30,scale=in_range=full:out_range=tv,format=yuv444p,'+deco(title,'v0.6.0    /    '+look)]+target())
+wipe(0,'MERIDIAN    /    ORBITAL SERVICE BAY',['prev','now'])
+wipe(23,'01    /    SKYLIGHT SHAFTS',['prev','now'])
+wipe(22,'02    /    VENT PLUMES',['prev','now'])
+track(0,'02    /    VENT PLUMES','PBR')
+track(1,'MERIDIAN    /    ORBITAL SERVICE BAY','PBR')
 (base/'reel.txt').write_text(''.join('file '+f.name+'\n' for f in clips))
 run(['-f','concat','-safe','0','-i',str(base/'reel.txt'),'-c','copy','-movflags','+faststart',out])

@@ -1,12 +1,30 @@
 const screenV=`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`;
 const post=common+`
-uniform sampler2D image,dep;
+uniform sampler2D image,dep,airRT;
+uniform vec2 airSize;
 uniform vec3 eye;
 uniform float ev,nearZ,farZ,diagnostic;
 varying vec2 v;
 float Z(vec2 p){
  float z=texture2D(dep,p).x;
  return nearZ*farZ/(farZ-z*(farZ-nearZ));
+}
+// Bilinear interpolation, rejecting fog from another surface near silhouettes.
+vec4 sampleAir(float z){
+ vec2 q=v*airSize-.5,cell=floor(q),f=fract(q);
+ vec4 sum=vec4(0.);
+ float weight=0.;
+ for(int k=0;k<4;k++){
+  vec2 b=vec2(k%2,k/2);
+  vec2 uv=(cell+b+.5)/airSize;
+  vec2 a=mix(1.-f,f,b);
+  float dz=(Z(uv)-z)/(.22+.036*z);
+  float w=a.x*a.y/(1.+dz*dz*6.);
+  vec4 s=texture2D(airRT,uv);
+  sum+=vec4(s.rgb*s.rgb,s.a)*w;
+  weight+=w;
+ }
+ return mix(vec4(0.,0.,0.,1.),sum/max(weight,.000001),smoothstep(.0008,.005,weight));
 }
 vec3 tone(vec3 a){
  return clamp((a*(2.51*a+.03))/(a*(2.43*a+.59)+.14),0.,1.);
@@ -98,7 +116,11 @@ void main(){
    }
    c*=1.-min(.685,occ*.085)*ao*(look>1.5?.43:1.);
  }
- if(atmo>.5){
+ if(atmo>.5&&rig>.5&&airModel>.5){
+  vec4 layer=sampleAir(z);
+  float blend=look>1.5?.48:1.;
+  c=mix(c,c*layer.a+layer.rgb,blend);
+ }else if(atmo>.5){
   if(rig>.5){
    scatter=columnLight(D,dist);
   }else{

@@ -25,14 +25,17 @@ function textureNoise(){
  const tex=new T.DataTexture(data,n,n);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;return tex;
 }
 const capture=target(8,8,true,true),reflection=target(8,8,false,true),shadows=target(2048,2048,true,false);
+const airTarget=new T.WebGLRenderTarget(2,2,{depthBuffer:false,type:hdr?T.HalfFloatType:T.UnsignedByteType,minFilter:T.NearestFilter,magFilter:T.NearestFilter});
 const uniforms={};
-for(const [key,value] of Object.entries({...lightField(),tm:0,look:0,hasMirror:1,mirrorPass:0,atmo:1,ao:1,quality:1,lightFX:1,ev:.785,nearZ:cam.near,farZ:cam.far,
+for(const [key,value] of Object.entries({...lightField(),airSize:new T.Vector2(),airRT:airTarget.texture,airModel:1,steamPower:1,dustPower:1,hazePower:1,turbulence:airField(),tm:0,look:0,hasMirror:1,mirrorPass:0,atmo:1,ao:1,quality:1,lightFX:1,ev:.785,nearZ:cam.near,farZ:cam.far,
  fullBay:1,legend:serviceInk(),transfers:labelMap(),smap:shadows.depthTexture,noiseMap:textureNoise(),sunVP:new T.Matrix4().multiplyMatrices(lampCam.projectionMatrix,lampCam.matrixWorldInverse),
  mirrorVP:new T.Matrix4(),worldFromClip:new T.Matrix4(),reflectMap:null,pixels:new T.Vector2(),image:capture.texture,dep:capture.depthTexture,eye:cam.position}))uniforms[key]={value};
 const surface=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:frag,side:T.DoubleSide});
 const shadowMat=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide});
 const screen=new T.Scene(),outCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
 screen.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({vertexShader:screenV,fragmentShader:post,uniforms,depthTest:false,depthWrite:false})));
+const atmosphere=new T.Scene(),specks=dustCloud();
+atmosphere.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({vertexShader:screenV,fragmentShader:airFS,uniforms,depthTest:false,depthWrite:false})));
 const bay=construct(),legacyHead=buildLegacyAtlas(),model=buildAtlas();
 const works=fitout(bay);
 const legacyRoot=legacyHead.parent;
@@ -103,5 +106,12 @@ function render(t,force=false){
  }
  cam.layers.set(uniforms.diagnostic.value?1:0);
  renderer.setRenderTarget(capture);renderer.render(scene,cam);
+ if(uniforms.airModel.value&&uniforms.rig.value&&uniforms.atmo.value&&!uniforms.diagnostic.value){
+  if(uniforms.dustPower.value>0){
+   renderer.autoClear=false;
+   try{renderer.render(specks,cam)}finally{renderer.autoClear=true}
+  }
+  renderer.setRenderTarget(airTarget);renderer.render(atmosphere,outCam);
+ }
  renderer.setRenderTarget(null);renderer.render(screen,outCam);
 }

@@ -1,6 +1,9 @@
 const $=id=>document.getElementById(id),test=new URLSearchParams(location.search).has("test");
 let logTimer,comp=false,pair=false,cleanSide=false,frozen,travel=0,autoScale=1,fps=0;
 let start=performance.now(),prev=start,frames=0,reduce=0;
+let airPair=false;
+const airCuts=[['v0.5.0','airModel'],['蒸気なし','steamPower'],['浮遊塵なし','dustPower'],['霞なし','hazePower'],['光芒なし','shaftPower']];
+const airKeys=['steamPower','dustPower','hazePower'];
 let lightPair=false,equipPair=false,cutStage=0;
 const equipmentCuts=[['v0.4.0',0],['配管なし',6],['足場・設備なし',5],['吊り設備なし',3]];
 const cutNames=['v0.3.0','間接光なし','環境反射なし','整備灯なし','光芒なし'];
@@ -64,15 +67,37 @@ function ui(){
  $('wear').value=Math.round(uniforms.useLevel.value*100);
  $('wearValue').value=revision==='old'||finishMode==='legacy'?'—':$('wear').value+'%';
  $('worksOn').checked=!!works.mask;
- $('pairToggle').textContent=equipPair?equipmentCuts[cutStage][0]+'　⇄':lightPair?cutNames[cutStage]+'　⇄':cleanSide?'新品　⇄':'旧材質　⇄';
- const label=equipPair?'v0.5.0':lightPair?'新照明':pair?'稼働後 '+mileage+'%':revision==='old'?'v0.1':(revision==='frame'?'内部・':'')+finishText[finishMode];
+ $('pairToggle').textContent=airPair?airCuts[cutStage][0]+'　⇄':equipPair?equipmentCuts[cutStage][0]+'　⇄':lightPair?cutNames[cutStage]+'　⇄':cleanSide?'新品　⇄':'旧材質　⇄';
+ const label=airPair?'v0.6.0':equipPair?'v0.5.0':lightPair?'新照明':pair?'稼働後 '+mileage+'%':revision==='old'?'v0.1':(revision==='frame'?'内部・':'')+finishText[finishMode];
  $('styleName').textContent=label+'  /  '+['PBR','HYBRID','CEL'][mode];
  dirty=true;
 }
 const gainKeys=['bouncePower','reflectionPower','taskPower','shaftPower'];
+function refreshAir(){
+ $('airEnabled').checked=!!(uniforms.airModel.value&&uniforms.rig.value&&uniforms.atmo.value);
+}
+function air(on){
+ if(on){
+  lighting(true);
+  uniforms.atmo.value=1;document.querySelector('[data-uniform="atmo"]').checked=true;
+ }
+ uniforms.airModel.value=Number(!!on);
+ refreshAir();dirty=true
+}
+function airGain(key,value){
+ if(!airKeys.includes(key)||!Number.isFinite(value))return;
+ uniforms[key].value=T.MathUtils.clamp(value,0,2);
+ $(key).value=uniforms[key].value;
+ $(key+'Out').value=Math.round(uniforms[key].value*100)+'%';
+ dirty=true;
+}
+$('airEnabled').onchange=e=>air(e.target.checked);
+for(const key of airKeys)$(key).oninput=e=>{air(true);airGain(key,+e.target.value)};
+$('airReset').onclick=()=>{air(true);for(const key of airKeys)airGain(key,1)};
+for(const el of $('airViews').children)el.onclick=()=>{$('help').hidden=true;seek(+el.dataset.air)};
 function lighting(on){
  uniforms.rig.value=Number(!!on);
- if($('rig'))$('rig').checked=!!on;
+ refreshAir();if($('rig'))$('rig').checked=!!on;
  dirty=true;
 }
 function lightGain(key,value){
@@ -231,6 +256,18 @@ function copyLeft(){
  left.getContext('2d',{alpha:false}).drawImage(canvas,0,0);
 }
 function drawPair(){
+ if(airPair){
+  const key=airCuts[cutStage][1];
+  const saved={};
+  for(const k of new Set(['rig','airModel','atmo',key]))saved[k]=uniforms[k].value;
+  try{
+   uniforms.rig.value=uniforms.atmo.value=uniforms.airModel.value=1;
+   const value=uniforms[key].value;uniforms[key].value=0;
+   render(clock,true);copyLeft();
+   uniforms[key].value=value;render(clock,true)
+  }finally{for(const k in saved)uniforms[k].value=saved[k]}
+  dirty=false;return
+ }
  if(equipPair){
   let mask=works.mask;
   try{
@@ -264,7 +301,7 @@ function drawPair(){
  dirty=false;
 }
 function otherSide(){
- if(equipPair)cutStage=(cutStage+1)%equipmentCuts.length;else if(lightPair)cutStage=(cutStage+1)%cutNames.length;else cleanSide=!cleanSide;
+ if(airPair)cutStage=(cutStage+1)%airCuts.length;else if(equipPair)cutStage=(cutStage+1)%equipmentCuts.length;else if(lightPair)cutStage=(cutStage+1)%cutNames.length;else cleanSide=!cleanSide;
  ui();if(test)drawPair()
 }
 $('pairToggle').onclick=otherSide;
@@ -272,8 +309,8 @@ function compare(materials=false){
  resetInput();comp=!comp;
  if(comp){
   const mask=uniforms.diagnostic.value;if(mask)channel(0);
-  equipPair=materials==='works';lightPair=materials==='lights';cutStage=0;
-  pair=materials===true||lightPair||equipPair;
+  airPair=materials==='air';equipPair=materials==='works';lightPair=materials==='lights';cutStage=0;
+  pair=materials===true||lightPair||equipPair||airPair;
   cleanSide=false;
   if(pair)$('help').hidden=true;
   frozen={mask,pos:cam.position.clone(),yaw,pitch,fov,view,fly,clock,paused,tour};
@@ -281,7 +318,7 @@ function compare(materials=false){
   if(!pair){clock=0;stop(0)}
   split(innerWidth*.5);
  }else{
-  if(pair){$('baseline').width=$('baseline').height=1;pair=false;lightPair=false;equipPair=false}
+  if(pair){$('baseline').width=$('baseline').height=1;pair=false;lightPair=false;equipPair=false;airPair=false}
   ({yaw,pitch,fov,view,fly,clock,paused,tour}=frozen);
   if(frozen.mask&&revision!=='old'&&finishMode!=='legacy')channel(frozen.mask);
   cam.position.copy(frozen.pos);cam.rotation.set(pitch,yaw,0,'YXZ')
@@ -314,11 +351,11 @@ async function sound(){
  await ctx.resume();let on=$('sound').getAttribute('aria-pressed')!=='true';
  press('sound',on);master.gain.setTargetAtTime(on?.64:0,ctx.currentTime,.18)
 }
-const actions={bayCompare:()=>compare('works'),worksButton:()=>compare('works'),lightCompare:()=>compare('lights'),matCompare:()=>compare(true),next:()=>seek(view+1),prev:()=>seek(view-1),shot:()=>seek(view),tour:tourMode,pause:togglePause,fly:toggleFly,compare,refEnd:compare,settings:toggleHelp,hide:toggleHud,restore:toggleHud,sound};
+const actions={airCompare:()=>compare('air'),airButton:()=>compare('air'),bayCompare:()=>compare('works'),worksButton:()=>compare('works'),lightCompare:()=>compare('lights'),matCompare:()=>compare(true),next:()=>seek(view+1),prev:()=>seek(view-1),shot:()=>seek(view),tour:tourMode,pause:togglePause,fly:toggleFly,compare,refEnd:compare,settings:toggleHelp,hide:toggleHud,restore:toggleHud,sound};
 for(const [id,fn] of Object.entries(actions))$(id).onclick=fn;
 for(const el of $('looks').children)el.onclick=()=>style(+el.dataset.look);
 $('expo').oninput=e=>{uniforms.ev.value=.785*Math.pow(2,+e.target.value);dirty=true};
-for(let el of effects)el.onchange=()=>{uniforms[el.dataset.uniform].value=Number(el.checked);dirty=true};
+for(let el of effects)el.onchange=()=>{uniforms[el.dataset.uniform].value=Number(el.checked);refreshAir();dirty=true};
 $('quality').onchange=()=>{autoScale=1;layout()};
 addEventListener('resize',layout);
 addEventListener('keydown',e=>{
@@ -327,7 +364,7 @@ addEventListener('keydown',e=>{
  if(/^Digit[123]$/.test(e.code)){style(+e.code.slice(-1)-1);return}
  if(e.repeat)return;
  if(pair){
-  if(['KeyK','KeyZ','KeyJ','Escape','KeyC'].includes(e.code))compare();
+  if(['KeyP','KeyK','KeyZ','KeyJ','Escape','KeyC'].includes(e.code))compare();
   else if(e.code==='KeyN')otherSide();
   return;
  }
@@ -338,7 +375,9 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyV'){assembly(revision==='old'?'full':'old');return}
  if(e.code==='KeyX'){assembly(revision==='frame'?'full':'frame');return}
  if(comp){if(['KeyC','Escape'].includes(e.code))compare();return}
- if(e.code==='Digit0'){$('help').hidden=true;seek(view<17||view===21?17:view+1);return}
+ if(e.code==='KeyY'){air(!$('airEnabled').checked);message($('airEnabled').checked?'大気　/　v0.6.0':'大気　/　v0.5.0');return}
+ if(e.code==='KeyO'){$('help').hidden=true;seek(view<22||view===24?22:view+1);return}
+ if(e.code==='Digit0'){$('help').hidden=true;seek(view<17||view>=21?17:view+1);return}
  if(/^Digit[789]$/.test(e.code)){$('help').hidden=true;seek(+e.code.slice(-1)+7);return}
  if(/^Digit[456]$/.test(e.code)){closeup(+e.code.slice(-1)+7);return}
  if(e.code==='KeyI'){channel((uniforms.diagnostic.value+1)%4);message('材質　/　'+$('channel').selectedOptions[0].textContent);return}
@@ -349,7 +388,7 @@ addEventListener('keydown',e=>{
   exitTour();return;
  }
  if(e.code==='KeyR'){clock=0;seek(0);return}
- let k={KeyK:'bayCompare',KeyJ:'lightCompare',KeyZ:'matCompare',KeyH:'hide',KeyM:'sound',KeyG:'settings',KeyT:'tour',KeyC:'compare',Space:'pause',BracketLeft:'prev',BracketRight:'next',KeyF:'fly'}[e.code];
+ let k={KeyP:'airCompare',KeyK:'bayCompare',KeyJ:'lightCompare',KeyZ:'matCompare',KeyH:'hide',KeyM:'sound',KeyG:'settings',KeyT:'tour',KeyC:'compare',Space:'pause',BracketLeft:'prev',BracketRight:'next',KeyF:'fly'}[e.code];
  if(k){e.preventDefault();actions[k]()}else keys.add(e.code)
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -364,13 +403,13 @@ function loop(now){
    if(!paused&&!document.hidden&&$('quality').value==='auto'&&fps>0&&fps<33&&autoScale>.62){
      if(++reduce>=2){autoScale=Math.max(.62,autoScale*.84);layout();reduce=0}
    }else reduce=0;
-   $('status').textContent='v0.5.0   /   '+canvas.width+' × '+canvas.height+'   /   '+(paused?'HOLD':fps.toFixed(0)+' FPS')+'   /   '+(hdr?'HDR':'LDR');
+   $('status').textContent='v0.6.0   /   '+canvas.width+' × '+canvas.height+'   /   '+(paused?'HOLD':fps.toFixed(0)+' FPS')+'   /   '+(hdr?'HDR':'LDR');
    start=now;frames=0
  }
  requestAnimationFrame(loop)
 }
 layout();stop(0);style(0);$('start').hidden=true;
-window.meridian={version:'0.5.0',equipment,lighting,lightGain,select:seek,style,assembly,treatment,channel,stats:()=>({equipment:works.mask,lighting:!!uniforms.rig.value,gains:gainKeys.map(k=>uniforms[k].value),view,mode,revision,finishMode,wear:uniforms.useLevel.value,channel:uniforms.diagnostic.value,fly,comp,pair,paused,tour,clock,position:cam.position.toArray(),yaw,pitch,frames,triangles:renderer.info.render.triangles,hdr})};
+window.meridian={version:'0.6.0',air,airGain,equipment,lighting,lightGain,select:seek,style,assembly,treatment,channel,stats:()=>({air:!!(uniforms.airModel.value&&uniforms.rig.value&&uniforms.atmo.value),airGains:airKeys.map(k=>uniforms[k].value),equipment:works.mask,lighting:!!uniforms.rig.value,gains:gainKeys.map(k=>uniforms[k].value),view,mode,revision,finishMode,wear:uniforms.useLevel.value,channel:uniforms.diagnostic.value,fly,comp,pair,paused,tour,clock,position:cam.position.toArray(),yaw,pitch,frames,triangles:renderer.info.render.triangles,hdr})};
 if(test){
  window.traverseSteps=(dt,count)=>{for(let i=0;i<count;i++)move(dt);return meridian.stats()};
  window.hoseTest=()=>{

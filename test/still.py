@@ -2,7 +2,7 @@
 import os, sys, base64
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-out=Path(sys.argv[1] if len(sys.argv)>1 else '../Meridian-v050.png')
+out=Path(sys.argv[1] if len(sys.argv)>1 else '../Meridian-v060.png')
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv('CHROME','/tmp/chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage'])
  page=b.new_page(viewport={'width':2560,'height':1440})

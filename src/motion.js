@@ -21,7 +21,10 @@ const stops=[
  ['配管の立上り',[-7.846,1.66,5.93],[-10.36,1.97,2.677],47],
  ['可動ケーブル',[-3.74,3.48,.72],[-7.33,4.71,-3.72],53],
  ['天井クレーン',[5.54,11.71,1.36],[8.39,12.957,-7.25],47],
- ['整備区画',[5.86,1.62,6.431],[9.27,1.854,1.623],48]
+ ['整備区画',[5.86,1.62,6.431],[9.27,1.854,1.623],48],
+ ['排気の流れ',[.48,.64,6.12],[-.46,1.38,-1.62],34],
+ ['光のカーテン',[5.45,6.17,5.87],[-1.5,9.81,-4.25],48],
+ ['浮遊塵',[-5.94,7.52,-7.35],[1.3,10.13,-2.17],35]
 ];
 let yaw=0,pitch=0,fov=43.5,view=0,clock=0,paused=false,tour=false,fly=false;
 let dirty=true,mode=0;
@@ -38,6 +41,9 @@ function stop(i){
 }
 function resize(w,h){
  renderer.setSize(w,h,false);capture.setSize(w,h);reflection.setSize(Math.round(w*.52),Math.round(h*.52));
+ const scale=uniforms.quality.value>.5?.5:.34;
+ airTarget.setSize(Math.ceil(w*scale),Math.ceil(h*scale));
+ uniforms.airSize.value.set(airTarget.width,airTarget.height);
  uniforms.pixels.value.set(w,h);cam.aspect=w/h;sizeFov();sync();dirty=true;
 }
 function cruise(t){

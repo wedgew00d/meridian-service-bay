@@ -11,7 +11,7 @@ void main(){
 }`;
 const common=`
 uniform sampler2D legend;
-uniform float fullBay;
+uniform float fullBay,airModel,hazePower;
 uniform float rig,reflectionPower,bouncePower,taskPower,shaftPower;
 uniform float tm,look,mirrorPass,hasMirror,quality,atmo,ao,lightFX;
 uniform mat4 sunVP,mirrorVP,worldFromClip;
@@ -32,6 +32,7 @@ vec3 haze(vec3 p,vec3 c,float dist){
    float core=gauss((p.x-.72)*.141)*gauss((p.y-6.)*.115);
    air=mix(vec3(.018,.033,.048),vec3(.131,.209,.279),core)*(.8+.2*step(1.5,look));
    amount*=.74;
+   if(airModel>.5)amount*=.78*hazePower;
  }
  return mix(c,air,amount*atmo*(.68+.32*smoothstep(0.,4.,p.y)));
 }
