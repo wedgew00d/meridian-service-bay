@@ -2,6 +2,8 @@ const screenV=`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1
 const post=common+`
 uniform sampler2D image,dep,airRT;
 uniform vec2 airSize;
+uniform mat4 plateVP;
+uniform float cinema,contactGain;
 uniform vec3 eye;
 uniform float ev,nearZ,farZ,diagnostic;
 varying vec2 v;
@@ -25,6 +27,24 @@ vec4 sampleAir(float z){
   weight+=w;
  }
  return mix(vec4(0.,0.,0.,1.),sum/max(weight,.000001),smoothstep(.0008,.005,weight));
+}
+// A short walk toward the skylight detects small separations lost in the
+// main shadow map. The depth thickness limits silhouettes crossing the ray.
+float contactRay(vec3 P,float z){
+ vec3 delta=normalize(vec3(-.34,1.,-.39))*clamp(z*.027,.14,.48);
+ vec4 A=plateVP*vec4(P,1.),B=plateVP*vec4(delta,0.);
+ float block=0.;
+ for(int i=1;i<=8;i++){
+  if(i>4&&quality<.5)break;
+  float t=float(i)*.125;vec4 p=A+B*t;
+  vec2 st=p.xy/p.w*.5+.5;
+  if(abs(st.x-.5)>.497||abs(st.y-.5)>.497)break;
+  float gap=p.w-Z(st);
+  float bias=max(.007,.0018*z)+.027*t;
+  float local=smoothstep(bias,2.*bias,gap)*(1.-smoothstep(.16,.36,gap));
+  block=max(block,local*(1.-.59*t));
+ }
+ return block*(1.-smoothstep(19.,39.,z));
 }
 vec3 tone(vec3 a){
  return clamp((a*(2.51*a+.03))/(a*(2.43*a+.59)+.14),0.,1.);
@@ -87,7 +107,7 @@ void main(){
  vec3 D=normalize(P-eye);float dist=length(P-eye);
  vec3 c=texture2D(image,v).rgb;
  if(diagnostic>.5){gl_FragColor=vec4(c,1.);return;}
- if(quality>.5){
+ if(quality>.5&&cinema<.5){
    vec3 n=texture2D(image,v+vec2(0.,texel.y)).rgb, s=texture2D(image,v-vec2(0.,texel.y)).rgb;
    vec3 l=texture2D(image,v-vec2(texel.x,0.)).rgb, r=texture2D(image,v+vec2(texel.x,0.)).rgb;
    float a=length(n-s)+length(l-r);
@@ -114,7 +134,13 @@ void main(){
     vec2 o=vec2(cos(a),sin(a))*texel*feather;
     edge=max(edge,smoothstep(.038,.071,(Z(v+o)-z)/z));
    }
-   c*=1.-min(.685,occ*.085)*ao*(look>1.5?.43:1.);
+   if(cinema>.5){
+    float bright=max(c.r,max(c.g,c.b));
+    float guard=1.-smoothstep(.29,.87,bright);
+    float shade=min(.64,occ*.091);
+    if(ao>.5&&contactGain>0.&&guard>.005)shade+=(1.-shade)*contactRay(P,z)*.39;
+    c*=1.-min(.79,shade*contactGain)*ao*guard*(look>1.5?.46:1.);
+   }else c*=1.-min(.685,occ*.085)*ao*(look>1.5?.43:1.);
  }
  if(atmo>.5&&rig>.5&&airModel>.5){
   vec4 layer=sampleAir(z);
@@ -163,6 +189,10 @@ void main(){
   }
  }
  c+=scatter*(look>1.5?.41:1.);
+ if(cinema>.5){
+  if(any(isnan(c))||any(isinf(c)))c=vec3(0.);
+  gl_FragColor=vec4(clamp(c,0.,48.),edge);return;
+ }
  if(lightFX>.5){
   vec3 glow=vec3(0.);
   for(int i=0;i<6;i++){

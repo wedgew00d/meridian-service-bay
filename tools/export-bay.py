@@ -3,7 +3,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 import base64,os,subprocess,tempfile
 P=Path
-names='geometry panels atlas-v010 atlas arms legs bay works rigging stock coating illumination light air finish render motion'.split()
+names='geometry panels atlas-v010 atlas arms legs bay works rigging stock coating illumination light air finish optics render motion'.split()
 source='import * as T from "three";\n'+'\n'.join(P('src/'+k+'.js').read_text() for k in names)+'\n'+P('tools/export-bay.js').read_text()
 for key,name in [('BOUNCE_DATA','bounce'),('GLOSS_DATA','probes')]:
  source=source.replace(key,base64.b64encode(P('lighting/'+name+'.rgba').read_bytes()).decode())

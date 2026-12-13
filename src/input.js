@@ -1,6 +1,8 @@
 const $=id=>document.getElementById(id),test=new URLSearchParams(location.search).has("test");
 let logTimer,comp=false,pair=false,cleanSide=false,frozen,travel=0,autoScale=1,fps=0;
 let start=performance.now(),prev=start,frames=0,reduce=0;
+let filmPair=false,picking=false;
+const filmCuts=[['v0.6.0','cinema'],['旧階調','response'],['色調整なし','grading'],['ブルームなし','glowPower'],['レンズ光なし','lensPower'],['AAなし','edgeAA'],['ぼけなし','focusGain'],['接触影なし','contactGain']];
 let airPair=false;
 const airCuts=[['v0.5.0','airModel'],['蒸気なし','steamPower'],['浮遊塵なし','dustPower'],['霞なし','hazePower'],['光芒なし','shaftPower']];
 const airKeys=['steamPower','dustPower','hazePower'];
@@ -23,6 +25,7 @@ function layout(){
  let a=(preset==='auto'?autoScale:1)*Math.min(Math.max(1,devicePixelRatio),Math.sqrt(cap/(w*h)));
  if(test&&preset==="auto")a=1;
  uniforms.quality.value=preset==='lo'?0:1;
+ uniforms.useMS.value=+(preset==='hi'||(preset==='auto'&&!mobile&&autoScale>.85));
  resize(Math.max(16,Math.round(w*a)),Math.max(16,Math.round(h*a)));
 }
 function press(id,val){$(id).setAttribute('aria-pressed',String(val))}
@@ -67,12 +70,54 @@ function ui(){
  $('wear').value=Math.round(uniforms.useLevel.value*100);
  $('wearValue').value=revision==='old'||finishMode==='legacy'?'—':$('wear').value+'%';
  $('worksOn').checked=!!works.mask;
- $('pairToggle').textContent=airPair?airCuts[cutStage][0]+'　⇄':equipPair?equipmentCuts[cutStage][0]+'　⇄':lightPair?cutNames[cutStage]+'　⇄':cleanSide?'新品　⇄':'旧材質　⇄';
- const label=airPair?'v0.6.0':equipPair?'v0.5.0':lightPair?'新照明':pair?'稼働後 '+mileage+'%':revision==='old'?'v0.1':(revision==='frame'?'内部・':'')+finishText[finishMode];
+ $('pairToggle').textContent=filmPair?filmCuts[cutStage][0]+'　⇄':airPair?airCuts[cutStage][0]+'　⇄':equipPair?equipmentCuts[cutStage][0]+'　⇄':lightPair?cutNames[cutStage]+'　⇄':cleanSide?'新品　⇄':'旧材質　⇄';
+ const label=filmPair?'v0.7.0':airPair?'v0.6.0':equipPair?'v0.5.0':lightPair?'新照明':pair?'稼働後 '+mileage+'%':revision==='old'?'v0.1':(revision==='frame'?'内部・':'')+finishText[finishMode];
  $('styleName').textContent=label+'  /  '+['PBR','HYBRID','CEL'][mode];
  dirty=true;
 }
 const gainKeys=['bouncePower','reflectionPower','taskPower','shaftPower'];
+const lensKeys=['glowPower','lensPower','contactGain','focusGain'];
+const filmSwitches=['response','grading','edgeAA'];
+function cinema(on){
+ uniforms.cinema.value=Number(!!on);$('cinema').checked=!!on;dirty=true
+}
+function lensGain(key,value){
+ if(!lensKeys.includes(key)||!Number.isFinite(value))return;
+ const v=T.MathUtils.clamp(value,0,2);
+ uniforms[key].value=v;$(key).value=v;$(key+'Out').value=Math.round(v*100)+'%';
+ dirty=true;
+}
+function focusUI(){
+ const m=uniforms.manualFocus.value;
+ $('focusDist').value=m||uniforms.shotFocus.value;
+ $('focusOut').value=m?m.toFixed(2)+'m':'自動';
+}
+function focusAt(m){
+ if(!Number.isFinite(m))return;
+ uniforms.manualFocus.value=m?T.MathUtils.clamp(m,.3,40):0;
+ if(m){cinema(true);if(!uniforms.focusGain.value)lensGain('focusGain',1)}
+ focusUI();dirty=true
+}
+function setPick(on){
+ picking=on;canvas.style.cursor=on?'crosshair':'';
+ if(on){$('help').hidden=true;exitTour();ui();message('ピントを合わせる位置をタップ')}
+}
+function restoreParent(k){
+ const parent=k==='contactGain'?'ao':k==='glowPower'||k==='lensPower'?'lightFX':null;
+ if(parent){uniforms[parent].value=1;effects.find(e=>e.dataset.uniform===parent).checked=true}
+}
+$('cinema').onchange=e=>cinema(e.target.checked);
+for(const k of filmSwitches)$(k).onchange=e=>{cinema(true);uniforms[k].value=+e.target.checked};
+for(const k of lensKeys)$(k).oninput=e=>{cinema(true);restoreParent(k);lensGain(k,+e.target.value)};
+$('focusDist').oninput=e=>focusAt(+e.target.value);
+$('focusAuto').onclick=()=>focusAt(0);
+$('focusPick').onclick=()=>setPick(true);
+$('filmReset').onclick=()=>{
+ cinema(true);focusAt(0);
+ for(const k of lensKeys){restoreParent(k);lensGain(k,1)}
+ for(const k of filmSwitches){uniforms[k].value=1;$(k).checked=true}
+};
+for(const el of $('filmViews').children)el.onclick=()=>{$('help').hidden=true;seek(+el.dataset.film)};
 function refreshAir(){
  $('airEnabled').checked=!!(uniforms.airModel.value&&uniforms.rig.value&&uniforms.atmo.value);
 }
@@ -130,13 +175,13 @@ for(const el of $('finish').children)el.onclick=()=>treatment(el.dataset.finish,
 $('wear').oninput=e=>treatment(+e.target.value===0?'clean':'used',+e.target.value);
 $('channel').onchange=e=>channel(+e.target.value);
 function style(l){mode=l;uniforms.look.value=l;ui()}
-function seek(i){tour=false;stop(i);ui()}
+function seek(i){tour=false;setPick(false);stop(i);focusAt(0);ui()}
 function closeup(i){if(revision!=='full')assembly('full');$('help').hidden=true;seek(i)}
 for(const el of $('inspect').children)el.onclick=()=>closeup(+el.dataset.inspect);
 function exitTour(){if(tour){tour=false;fly=cam.position.y>2.01;ui()}}
 function tourMode(){
  if(tour)exitTour();
- else{tour=true;travel=0;paused=false;fly=false;view=0;cruise(0);ui()}
+ else{focusAt(0);tour=true;travel=0;paused=false;fly=false;view=0;cruise(0);ui()}
 }
 function deckEye(x,z){
  if(!(works.mask&2)||Math.abs(x-stair.x)>.52||z<stair.back||z>stair.front)return 1.62;
@@ -209,6 +254,13 @@ function resetInput(){
 }
 canvas.onpointerdown=e=>{
  if(comp)return;
+ if(picking||e.altKey){
+  setPick(false);exitTour();
+  const r=canvas.getBoundingClientRect();
+  const d=optics.pickDepth((e.clientX-r.left)/r.width,1-(e.clientY-r.top)/r.height);
+  if(d>0){focusAt(d);message('ピント　/　'+$('focusOut').value)}
+  return;
+ }
  document.activeElement?.blur();
  canvas.setPointerCapture(e.pointerId);
  exitTour();$('help').hidden=true;
@@ -256,6 +308,16 @@ function copyLeft(){
  left.getContext('2d',{alpha:false}).drawImage(canvas,0,0);
 }
 function drawPair(){
+ if(filmPair){
+  const key=filmCuts[cutStage][1],master=uniforms.cinema;
+  const old=master.value;master.value=1;
+  const u=uniforms[key],value=u.value;
+  try{
+   u.value=0;render(clock,true);copyLeft();
+   u.value=value;render(clock,true)
+  }finally{u.value=value;master.value=old}
+  dirty=false;return
+ }
  if(airPair){
   const key=airCuts[cutStage][1];
   const saved={};
@@ -301,7 +363,7 @@ function drawPair(){
  dirty=false;
 }
 function otherSide(){
- if(airPair)cutStage=(cutStage+1)%airCuts.length;else if(equipPair)cutStage=(cutStage+1)%equipmentCuts.length;else if(lightPair)cutStage=(cutStage+1)%cutNames.length;else cleanSide=!cleanSide;
+ if(filmPair)cutStage=(cutStage+1)%filmCuts.length;else if(airPair)cutStage=(cutStage+1)%airCuts.length;else if(equipPair)cutStage=(cutStage+1)%equipmentCuts.length;else if(lightPair)cutStage=(cutStage+1)%cutNames.length;else cleanSide=!cleanSide;
  ui();if(test)drawPair()
 }
 $('pairToggle').onclick=otherSide;
@@ -309,18 +371,19 @@ function compare(materials=false){
  resetInput();comp=!comp;
  if(comp){
   const mask=uniforms.diagnostic.value;if(mask)channel(0);
-  airPair=materials==='air';equipPair=materials==='works';lightPair=materials==='lights';cutStage=0;
-  pair=materials===true||lightPair||equipPair||airPair;
+  setPick(false);filmPair=materials==='film';airPair=materials==='air';equipPair=materials==='works';lightPair=materials==='lights';cutStage=0;
+  pair=materials===true||filmPair||lightPair||equipPair||airPair;
   cleanSide=false;
   if(pair)$('help').hidden=true;
-  frozen={mask,pos:cam.position.clone(),yaw,pitch,fov,view,fly,clock,paused,tour};
+  frozen={shot:uniforms.shotFocus.value,manual:uniforms.manualFocus.value,mask,pos:cam.position.clone(),yaw,pitch,fov,view,fly,clock,paused,tour};
   tour=false;paused=true;
-  if(!pair){clock=0;stop(0)}
+  if(!pair){clock=0;stop(0);focusAt(0)}
   split(innerWidth*.5);
  }else{
-  if(pair){$('baseline').width=$('baseline').height=1;pair=false;lightPair=false;equipPair=false;airPair=false}
+  if(pair){$('baseline').width=$('baseline').height=1;pair=false;lightPair=false;equipPair=false;airPair=false;filmPair=false}
   ({yaw,pitch,fov,view,fly,clock,paused,tour}=frozen);
   if(frozen.mask&&revision!=='old'&&finishMode!=='legacy')channel(frozen.mask);
+  uniforms.shotFocus.value=frozen.shot;uniforms.manualFocus.value=frozen.manual;focusUI();
   cam.position.copy(frozen.pos);cam.rotation.set(pitch,yaw,0,'YXZ')
  }
  $('goal').hidden=$('refTitle').hidden=pair;
@@ -351,7 +414,7 @@ async function sound(){
  await ctx.resume();let on=$('sound').getAttribute('aria-pressed')!=='true';
  press('sound',on);master.gain.setTargetAtTime(on?.64:0,ctx.currentTime,.18)
 }
-const actions={airCompare:()=>compare('air'),airButton:()=>compare('air'),bayCompare:()=>compare('works'),worksButton:()=>compare('works'),lightCompare:()=>compare('lights'),matCompare:()=>compare(true),next:()=>seek(view+1),prev:()=>seek(view-1),shot:()=>seek(view),tour:tourMode,pause:togglePause,fly:toggleFly,compare,refEnd:compare,settings:toggleHelp,hide:toggleHud,restore:toggleHud,sound};
+const actions={filmCompare:()=>compare('film'),filmButton:()=>compare('film'),airCompare:()=>compare('air'),airButton:()=>compare('air'),bayCompare:()=>compare('works'),worksButton:()=>compare('works'),lightCompare:()=>compare('lights'),matCompare:()=>compare(true),next:()=>seek(view+1),prev:()=>seek(view-1),shot:()=>seek(view),tour:tourMode,pause:togglePause,fly:toggleFly,compare,refEnd:compare,settings:toggleHelp,hide:toggleHud,restore:toggleHud,sound};
 for(const [id,fn] of Object.entries(actions))$(id).onclick=fn;
 for(const el of $('looks').children)el.onclick=()=>style(+el.dataset.look);
 $('expo').oninput=e=>{uniforms.ev.value=.785*Math.pow(2,+e.target.value);dirty=true};
@@ -364,7 +427,8 @@ addEventListener('keydown',e=>{
  if(/^Digit[123]$/.test(e.code)){style(+e.code.slice(-1)-1);return}
  if(e.repeat)return;
  if(pair){
-  if(['KeyP','KeyK','KeyZ','KeyJ','Escape','KeyC'].includes(e.code))compare();
+  if(e.code==='Enter')e.preventDefault();
+  if(['Enter','KeyP','KeyK','KeyZ','KeyJ','Escape','KeyC'].includes(e.code))compare();
   else if(e.code==='KeyN')otherSide();
   return;
  }
@@ -375,13 +439,17 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyV'){assembly(revision==='old'?'full':'old');return}
  if(e.code==='KeyX'){assembly(revision==='frame'?'full':'frame');return}
  if(comp){if(['KeyC','Escape'].includes(e.code))compare();return}
+ if(e.code==='Enter'){e.preventDefault();compare('film');return}
+ if(e.code==='Slash'){cinema(!uniforms.cinema.value);message(uniforms.cinema.value?'映像　/　v0.7.0':'映像　/　v0.6.0');return}
+ if(e.code==='Period'){$('help').hidden=true;seek(view<25||view>=27?25:view+1);return}
  if(e.code==='KeyY'){air(!$('airEnabled').checked);message($('airEnabled').checked?'大気　/　v0.6.0':'大気　/　v0.5.0');return}
- if(e.code==='KeyO'){$('help').hidden=true;seek(view<22||view===24?22:view+1);return}
+ if(e.code==='KeyO'){$('help').hidden=true;seek(view<22||view>=24?22:view+1);return}
  if(e.code==='Digit0'){$('help').hidden=true;seek(view<17||view>=21?17:view+1);return}
  if(/^Digit[789]$/.test(e.code)){$('help').hidden=true;seek(+e.code.slice(-1)+7);return}
  if(/^Digit[456]$/.test(e.code)){closeup(+e.code.slice(-1)+7);return}
  if(e.code==='KeyI'){channel((uniforms.diagnostic.value+1)%4);message('材質　/　'+$('channel').selectedOptions[0].textContent);return}
  if(e.code==='Escape'){
+  setPick(false);
   if(uniforms.diagnostic.value)channel(0);
   if($('hud').classList.contains('hidden'))toggleHud();
   if(!$('help').hidden)toggleHelp();
@@ -403,14 +471,16 @@ function loop(now){
    if(!paused&&!document.hidden&&$('quality').value==='auto'&&fps>0&&fps<33&&autoScale>.62){
      if(++reduce>=2){autoScale=Math.max(.62,autoScale*.84);layout();reduce=0}
    }else reduce=0;
-   $('status').textContent='v0.6.0   /   '+canvas.width+' × '+canvas.height+'   /   '+(paused?'HOLD':fps.toFixed(0)+' FPS')+'   /   '+(hdr?'HDR':'LDR');
+   $('status').textContent='v0.7.0   /   '+canvas.width+' × '+canvas.height+'   /   '+(paused?'HOLD':fps.toFixed(0)+' FPS')+'   /   '+(hdr?'HDR':'LDR');
    start=now;frames=0
  }
  requestAnimationFrame(loop)
 }
-layout();stop(0);style(0);$('start').hidden=true;
-window.meridian={version:'0.6.0',air,airGain,equipment,lighting,lightGain,select:seek,style,assembly,treatment,channel,stats:()=>({air:!!(uniforms.airModel.value&&uniforms.rig.value&&uniforms.atmo.value),airGains:airKeys.map(k=>uniforms[k].value),equipment:works.mask,lighting:!!uniforms.rig.value,gains:gainKeys.map(k=>uniforms[k].value),view,mode,revision,finishMode,wear:uniforms.useLevel.value,channel:uniforms.diagnostic.value,fly,comp,pair,paused,tour,clock,position:cam.position.toArray(),yaw,pitch,frames,triangles:renderer.info.render.triangles,hdr})};
+layout();seek(0);style(0);$('start').hidden=true;
+window.meridian={version:'0.7.0',cinema,lensGain,focusAt,air,airGain,equipment,lighting,lightGain,select:seek,style,assembly,treatment,channel,stats:()=>({cinema:!!uniforms.cinema.value,focus:uniforms.manualFocus.value||uniforms.shotFocus.value,samples:capture.samples,air:!!(uniforms.airModel.value&&uniforms.rig.value&&uniforms.atmo.value),airGains:airKeys.map(k=>uniforms[k].value),equipment:works.mask,lighting:!!uniforms.rig.value,gains:gainKeys.map(k=>uniforms[k].value),view,mode,revision,finishMode,wear:uniforms.useLevel.value,channel:uniforms.diagnostic.value,fly,comp,pair,paused,tour,clock,position:cam.position.toArray(),yaw,pitch,frames,triangles:renderer.info.render.triangles,hdr})};
 if(test){
+ window.refocus=m=>{focusAt(m);optics.develop(true)};
+ window.micro=dx=>{cam.setViewOffset(canvas.width,canvas.height,dx,0,canvas.width,canvas.height);render(clock,true);cam.clearViewOffset()};
  window.traverseSteps=(dt,count)=>{for(let i=0;i<count;i++)move(dt);return meridian.stats()};
  window.hoseTest=()=>{
    let maxError=0,loss=0,minY=Infinity,maxZ=-Infinity,first,travel=0;

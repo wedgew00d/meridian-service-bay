@@ -24,7 +24,10 @@ const stops=[
  ['整備区画',[5.86,1.62,6.431],[9.27,1.854,1.623],48],
  ['排気の流れ',[.48,.64,6.12],[-.46,1.38,-1.62],34],
  ['光のカーテン',[5.45,6.17,5.87],[-1.5,9.81,-4.25],48],
- ['浮遊塵',[-5.94,7.52,-7.35],[1.3,10.13,-2.17],35]
+ ['浮遊塵',[-5.94,7.52,-7.35],[1.3,10.13,-2.17],35],
+ ['バイザー',[-1.7,10.33,4.1],[.26,11.115,.32],32],
+ ['甲板の誘導灯',[-5.48,.49,10.95],[-5.85,.22,8.61],39],
+ ['軌道上の整備区画',[-7.68,5.2,11.8],[.4,5.68,.42],60]
 ];
 let yaw=0,pitch=0,fov=43.5,view=0,clock=0,paused=false,tour=false,fly=false;
 let dirty=true,mode=0;
@@ -33,14 +36,14 @@ function sizeFov(){
 }
 function pose(p,q,f){
  cam.position.set(...p);let d=vec(q).sub(cam.position);
- yaw=Math.atan2(-d.x,-d.z);pitch=Math.atan2(d.y,Math.hypot(d.x,d.z));fov=f;sizeFov();
+ uniforms.shotFocus.value=d.length();yaw=Math.atan2(-d.x,-d.z);pitch=Math.atan2(d.y,Math.hypot(d.x,d.z));fov=f;sizeFov();
  cam.rotation.set(pitch,yaw,0,'YXZ');dirty=true;
 }
 function stop(i){
  view=(i+stops.length)%stops.length;const [,p,q,f]=stops[view];pose(p,q,f);fly=cam.position.y>2.01;
 }
 function resize(w,h){
- renderer.setSize(w,h,false);capture.setSize(w,h);reflection.setSize(Math.round(w*.52),Math.round(h*.52));
+ renderer.setSize(w,h,false);capture.setSize(w,h);optics.resize(w,h);reflection.setSize(Math.round(w*.52),Math.round(h*.52));
  const scale=uniforms.quality.value>.5?.5:.34;
  airTarget.setSize(Math.ceil(w*scale),Math.ceil(h*scale));
  uniforms.airSize.value.set(airTarget.width,airTarget.height);

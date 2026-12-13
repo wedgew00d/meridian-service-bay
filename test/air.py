@@ -29,10 +29,10 @@ with sync_playwright() as p:
     load('index.html')
     page.keyboard.press('y')
     assert not state()['air']
-    previous=frame('snap(0,0)')
     if os.getenv('BASELINE'):
-        print('v0.5.0 mean absolute difference',difference(previous,base),flush=True)
-        assert difference(previous,base)<.01
+        assert difference(frame('meridian.cinema(false);snap(0,0)'),base)<.01
+        page.evaluate('meridian.cinema(true)')
+    previous=frame('snap(0,0)')
     page.keyboard.press('y')
     full=frame('snap(0,0)')
     assert state()['air'] and difference(full,previous)>1
