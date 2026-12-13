@@ -1,0 +1,266 @@
+// AT-12 v0.3.0. All masks live on the part. Only illumination depends on the eye.
+const unitVS=`
+attribute vec3 tint,form;attribute vec4 panel,stock;attribute float kind;
+varying vec3 pos,nrm,base,link,axis,toolNormal;
+varying vec4 uvp,tag;varying float code;
+void main(){
+ pos=(modelMatrix*vec4(position,1.)).xyz;
+ nrm=normalize(transpose(mat3(viewMatrix))*normalMatrix*form);
+ toolNormal=normal;link=position;axis=form;
+ base=tint;uvp=panel;code=kind;tag=stock;
+ #ifdef PRINT_MAPS
+ gl_Position=vec4(uv*2.-1.,0.,1.);
+ #else
+ gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
+ #endif
+}`;
+const unitFS=`
+varying vec3 link,axis,toolNormal;
+varying vec4 tag;
+uniform sampler2D outlineMap,scores;
+uniform highp sampler3D shellField;
+uniform float useLevel,strip,diagnostic;
+uniform mat4 inRestPose;
+vec4 fetchTool(int index,int row){return texelFetch(outlineMap,ivec2(index,row),0);}
+// Minimum distance to segments in the original polygon, including concave ends.
+// Resolves the chamfer and the edge of the enamel separately.
+void measure(vec2 p,float dirt,out float edge,out float bolt,out float streak,out float variation){
+ edge=1.;bolt=streak=variation=0.;
+ int row=int(floor(tag.z+.5));
+ if(row>0){
+  vec4 spec=fetchTool(0,row);
+  vec2 up=fetchTool(1,row).xy;
+  float res=3.;
+  for(int j=0;j<16;j++){
+   if(j>=int(spec.x))break;
+   vec4 line=fetchTool(j+2,row);
+   vec2 h=p-line.xy;
+   h-=line.zw*sat(dot(h,line.zw)/max(.000001,dot(line.zw,line.zw)));
+   res=min(res,dot(h,h));
+  }
+  edge=max(0.,sqrt(res)-spec.z-.008)+max(0.,-tag.w-spec.z)*.57;
+  variation=spec.w;
+  for(int j=0;j<14;j++){
+   if(j>=int(spec.y))break;
+   vec4 a=fetchTool(18+j,row);
+   vec2 d=a.xy-p;
+   float r=a.z;
+   float delta=max(0.,length(d)-r);
+   bolt=max(bolt,exp(-delta*1.18/r)*a.w);
+   float down=dot(d,up),side=dot(d,vec2(up.y,-up.x));
+   float t=down/(r*(8.+4.*a.w));
+   float mark=gauss((side+(dirt-.5)*.024)/(.004+r*(.6-.37*sat(t))));
+   mark*=smoothstep(.28,.72,down/r)*(1.-smoothstep(.18,1.,t))*a.w;
+   streak=max(streak,mark);
+  }
+ }else if(row<=-10){
+   vec2 d=min(p,vec2(-tag.z-10.,tag.w)-p);
+   edge=.012+max(0.,min(d.x,d.y));
+ }
+}
+vec2 volume(vec3 p){
+ vec3 q=(p*14.+vec3(72.,10.,40.))/vec3(144.,192.,80.);
+ vec4 f=texture(shellField,q);return mix(f.xy,f.zw,strip);
+}
+vec3 relief(vec3 n,vec3 p,float height){
+ vec3 u=dFdx(p),v=dFdy(p),r1=cross(v,n),r2=cross(n,u);
+ float d=dot(u,r1);
+ vec3 slope=sign(d)*(dFdx(height)*r1+dFdy(height)*r2)/max(abs(d),.00000005);
+ return normalize(n-slope*min(1.,.29/max(.001,length(slope))));
+}
+vec3 bayCards(vec3 R,vec3 p,float blur){
+ // A line of high portals and two maintenance bays. Convolve their edges
+ // with the roughness instead of placing white streaks on the object.
+ float w=blur*blur;
+ vec3 c=env(R,p,blur)*vec3(.79,.86,.97);
+ float up=smoothstep(-.09-w,.13+w,R.y);
+ vec2 side=vec2(R.x,R.z);
+ float window=shape(dot(side,vec2(.8,.6))-.075,.123,.044+w*1.8);
+ float height=smoothstep(-.48-w,-.19+w,R.y)*(1.-smoothstep(.48-w,.64+w,R.y));
+ c+=vec3(1.36,1.69,1.96)*height*window*(1.-blur);
+ float stripA=shape(R.z-.46+p.z*.043,.051,.013+w);
+ float stripB=shape(R.x+.45+p.x*.038,.065,.015+.74*w);
+ c+=vec3(2.1,2.48,2.71)*(.31+.69*up)*(stripA+.81*stripB)*height*(1.-blur);
+ float rail=shape(R.y+.176-p.y*.015,.012,.018+w*.65)*height;
+ c+=vec3(1.72,.68,.145)*rail*(1.-blur)*(.42+.58*abs(R.z));
+ return c;
+}
+void main(){
+ float k=floor(code+.5);
+ vec3 P=pos,N=normalize(nrm),V=normalize(cameraPosition-P);
+ float dist=distance(P,cameraPosition);
+ if(k>=3.&&k<=9.){
+   if(diagnostic>.5){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+   float flick=base.b<.05&&base.g<.061?.56+.43*sin(tm*3.+pos.z):1.;
+   gl_FragColor=vec4(haze(P,base*(k-2.)*2.2*flick,dist),1.);return;
+ }
+ vec3 rest=(inRestPose*vec4(P,1.)).xyz;
+ vec3 restN=normalize(mat3(inRestPose)*N);
+ vec3 major=abs(toolNormal);
+ vec2 st=major.y>max(major.x,major.z)?link.xz:major.x>major.z?link.zy:link.xy;
+ float third=major.y>max(major.x,major.z)?link.y:major.x>major.z?link.x:link.z;
+ float turned=1.-step(.5,abs(tag.z+4.));
+ // Shear to break repetition on parallel plates. Same local coordinates on the pivoting head.
+ vec2 uv=st+third*vec2(.179,.094);
+ if(turned>.5)uv=tag.xy+vec2(.73,.29)+link.y*.034;
+ vec2 cutUV=turned>.5?tag.xy:uv;
+ float cell=cloud(uv*.31+vec2(.37,.23));
+ float mottle=cloud(uv*.947+cell*.068);
+ float dents=cloud(uv*4.79+mottle*.139);
+ float grit=ns(uv*.347)-.5;
+ float fleck=ns(uv*.933)-.5;
+ float hairline=ns(cutUV*vec2(.039,1.51))-.5;
+ float scratch=texture2D(scores,uv*.76).r;
+ float footprint=length(fwidth(link));
+ float micro=1.-smoothstep(.009,.039,footprint);
+ float aa=min(.11,footprint*2.3);
+ float variation,edge,bolt,streak;
+ measure(tag.xy,dents,edge,bolt,streak,variation);
+ float e=exp(-edge*25.);
+ float fineEdge=exp(-edge*136.);
+ float primer,chip;
+ float orange=step(base.g*2.3,base.r)*step(.19,base.r);
+ float painted=1.-step(.5,k);
+ float decal=step(13.5,k);
+ float steel=step(1.5,k)*(1.-decal);
+ float wet=1.-painted-decal;
+ float height=0.;
+ float low=1.-smoothstep(.13,2.98,rest.y);
+ float soft=1.-step(1.5,look)*.48;
+ float amount=useLevel*soft;
+ float stress=amount*(.875+orange*.145+low*.124);
+ float cav=volume(rest+restN*.145).x;
+ float surround=volume(rest+restN*.31).y;
+ float occlusion=sat((cav-.084)*1.3+(surround-.049)*.87);
+ float contact=1.-occlusion*ao*.8;
+ // Enamel -> matte primer -> freshly abraded alloy. Narrow protected seams
+ // remain darker than the broken islands on the lip.
+ float broad=(mottle-.5)*1.28+(cell-.5)*.58;
+ float fracture=broad+(dents-.5)*.99+grit*.133+fleck*.05;
+ float scuff=scratch*(.53+.42*e)*micro;
+ float hit=(.396*e+.057*fineEdge+fracture+.353*bolt+scuff+.055*variation);
+ float expose=hit-(1.-stress)*.59;
+ primer=painted*amount*smoothstep(.526-aa,.596+aa,expose);
+ chip=painted*amount*smoothstep(.612-aa,.659+aa,expose);
+ float scrape=smoothstep(.235,.56,scratch)*amount*micro;
+ float leak=streak*(.37+.69*mottle)+.82*bolt;
+ float vertical=cloud(uv*vec2(3.7,.265)+mottle*.055);
+ float soot=sat(.14+1.24*(.51-cell)+.96*(.51-mottle)+.84*(.48-vertical));
+ float detritus=amount*sat(.94*leak+soot*(.344+.56*e+.41*low)+.44*occlusion+.15*fineEdge);
+ float ridge=turned*min(tag.y,tag.w-tag.y);
+ float seal=turned*exp(-max(ridge,0.)*32.);
+ // A narrow oil line where the upper seal last wiped the polished rod.
+ float stroke=(tag.y-.669*tag.w+.0018*grit);
+ float ring=turned*step(.32,base.g)*step(.38,tag.w)*shape(stroke,.006,.002+.5*footprint);
+ float wipe=turned*step(.32,base.g)*step(.38,tag.w)*(1.-smoothstep(-.006,.006,stroke));
+ float oil=amount*wet*sat(ring*.7+wipe*.22+occlusion*.76+seal*.53+soot*.39+.27*(1.-max(0.,restN.y)));
+ float burnish=turned*smoothstep(.32,.61,base.g)*steel;
+ vec3 albedo=base;
+ float rough,metal;
+ if(k==14.){
+   vec4 mark=texture2D(transfers,uvp.xy);
+   if(mark.a<.43||amount>.01&&expose>.348)discard;
+   albedo=mark.rgb*mark.rgb*vec3(.95,.849,.72);rough=.505;metal=.014;
+ }else if(painted>.5){
+   // Less blue in the enamel shadows. Printed orange is a separate paint batch.
+   albedo*=mix(vec3(.912,.857,.787),vec3(1.181,1.232,.884),orange);
+   albedo*=1.+variation*.034+(.48-cell)*.058;
+   albedo*=mix(vec3(1.),vec3(.554,.423,.311),detritus);
+   albedo*=1.-.28*scrape-.052*amount*soot;
+   albedo=mix(albedo,mix(vec3(.236,.184,.125),vec3(.59,.527,.411),orange),primer);
+   albedo=mix(albedo,vec3(.213,.196,.173)*(.65+.76*mottle),chip);
+   rough=.355+.051*variation+.083*amount+.43*detritus+.12*primer-.31*chip;
+   metal=.017+.86*chip;
+   height=-.00125*primer-.00061*chip;
+ }else{
+   float sleeve=1.-smoothstep(.008,.023,base.g);
+   albedo=mix(base*1.09,base*1.23+vec3(.069,.071,.074),steel*(1.-sleeve));
+   albedo=mix(albedo,vec3(.655,.318,.093),orange*steel*.58);
+   albedo*=mix(vec3(1.),vec3(.67,.521,.403),oil*.88);
+   albedo+=vec3(.11,.098,.08)*scrape;
+   albedo*=1.-amount*ring*.43;
+   rough=mix(.423,.248,steel)+.092*sleeve+.074*amount*soot-.112*oil-.057*burnish+amount*(.145*ring-.033*wipe);
+   metal=mix(.657,.946,steel)-sleeve*.359;
+   height+=hairline*.000095;
+ }
+ rough+=(.53+.47*amount)*(.353*(cell-.5)+.165*(dents-.5)+fleck*.04)*(1.-.55*turned)+.109*hairline*wet+.135*scrape;
+ rough=clamp(rough,.129,.861);
+ height+=(grit*.000046+fleck*.000032+dents*.000122-.00071*scratch*amount)*micro;
+ vec3 clearN=N;
+ N=relief(N,P,height);
+ #ifdef PRINT_MAPS
+   if(diagnostic<.5)gl_FragColor=vec4(pow(max(albedo,vec3(0.)),vec3(1./2.2)),1.);
+   else gl_FragColor=vec4(contact,rough,metal,1.);
+   return;
+ #endif
+ if(diagnostic>.5){
+  vec3 view=diagnostic<1.5?vec3(rough):diagnostic<2.5?vec3(metal):vec3(chip+.38*primer,leak*amount+oil,scrape+.29*detritus);
+  gl_FragColor=vec4(view,1.);return;
+ }
+ vec3 L=normalize(vec3(-.34,1.,-.39)),B=normalize(vec3(.93,.54,-.21)),F=normalize(vec3(-.55,.86,.46));
+ float nl=sat(dot(N,L)),nv=sat(dot(N,V)),nb=sat(dot(N,B)),nf=sat(dot(N,F));
+ float s=shadow(P,normalize(nrm),nl);
+ float fall=.148+.852*gauss(P.x*.084)*gauss(P.z*.076);
+ float uplight=.52+.48*N.y;
+ vec3 sky=mix(vec3(.078,.065,.056),vec3(.248,.327,.407),uplight);
+ vec3 key=vec3(2.64,3.14,3.95)*fall;
+ vec3 side=vec3(.385,.531,.73)*(.37+fall*.63);
+ vec3 fill=vec3(.564,.467,.389)*(.54+.46*fall);
+ vec3 diffuse=sky+key*nl*s+side*nb+fill*nf;
+ vec3 f0=mix(vec3(.039),albedo,metal);
+ vec3 R=reflect(-V,N);
+ float fres=pow(1.-nv,3.),hi=fres*(1.-nv);
+ vec3 reflected=bayCards(reflect(-V,normalize(mix(N,clearN,.54))),P,rough);
+ vec3 indirect=reflected*(f0+(1.-f0)*hi*.62)*(1.-rough*.88)*(.087+fall*(.53+wet*.78));
+ vec3 spec=(key*lobe(N,V,L,rough)*s*nl+side*lobe(N,V,B,rough)*nb+fill*lobe(N,V,F,rough)*nf)*f0;
+ float clear=painted*sat(1.-primer-detritus*.97)*(.29+.71*(1.-rough));
+ vec3 coat=(.012+.083*hi)*clear*env(reflect(-V,clearN),P,.272);
+ vec3 rim=vec3(.534,.732,.924)*fres*fall*(.053+3.29*nl*s);
+ vec3 glow=vec3(0.);
+ if(k==0.&&P.y>1.23&&P.y<11.54&&abs(P.x)<4.61&&abs(P.z)<2.12){
+   float sweep=shape(P.y-(2.4+mod(tm*1.17+2.,10.)),.017,.015)*smoothstep(.28,.74,N.z);
+   glow+=vec3(.31,.831,.952)*sweep*.74*smoothstep(.08,.29,mod(tm,14.))*(1.-smoothstep(6.84,7.34,mod(tm,14.)));
+ }
+ #ifndef PRINT_MAPS
+ if(rig>.5){
+   vec3 gi=rebounded(P,normalize(nrm))*bouncePower;
+   vec3 projN=normalize(mix(N,clearN,.6));
+   vec3 ray=reflect(-V,projN);
+   vec3 probe=boxReflection(P,ray,rough);
+   vec2 work=taskLight(P,N,ray,rough,metal);
+   vec3 warm=vec3(1.,.479,.201);
+   float portal=sat(dot(N,normalize(vec3(.91,.215,-.35))));
+   vec3 arc=vec3(.362,.656,1.)*gate(P)*(.06+1.55*portal);
+   vec3 dome=mix(vec3(.015,.017,.02),vec3(.078,.112,.146),uplight);
+   vec3 edgeKey=vec3(3.88,4.45,5.03)*nl*s*(.49+.62*overhead(P));
+   float rimBeam=pow(sat(dot(N,normalize(vec3(.293,.743,-.642)))),1.65);
+   diffuse=dome+gi*vec3(1.74,1.49,1.23)+edgeKey+arc+vec3(.531,.453,.384)*nf+side*nb*.49;
+   diffuse+=warm*(work.x+.075*taskPower*gauss((P.y-4.)*.31));
+   vec3 schlick=f0+(1.-f0)*hi*.684;
+   indirect=reflectionPower*(.71*reflected+probe*(1.31+.79*wet))*schlick*(1.-.8*rough);
+   spec=spec*1.26+warm*work.y*(.034+f0)+vec3(.42,.63,.92)*f0*lobe(N,V,normalize(vec3(.91,.215,-.35)),rough)*gate(P);
+   coat=reflectionPower*clear*(.016+.102*hi)*(.61*env(reflect(-V,clearN),P,.256)+.73*probe);
+   rim=vec3(.77,.898,1.)*fres*(.043+4.11*nl*s+.64*rimBeam+.41*portal);
+   float service=gauss((P.y-5.13)*.41)*pow(sat(dot(N,normalize(vec3(-.82,.12,-.38)))),3.);
+   rim+=warm*service*taskPower*(.044+.221*fres);
+ }
+ #endif
+ vec3 c=(albedo*(1.-metal*.83)*diffuse+indirect+spec+coat+rim)*contact+glow;
+ if(look>.5){
+   float anime=step(1.5,look);
+   float band=(nl*s*.432+nb*.248+nf*.26+uplight*.215);
+   float value=quant(band,anime>.5?3.:5.);
+   vec3 hue=mix(vec3(.107,.182,.38),vec3(1.91,1.627,1.177),value);
+   vec3 art=pow(max(albedo,vec3(0.)),vec3(.87))*hue;
+   art+=smoothstep(.48,.54,band)*vec3(.17,.152,.099)*albedo;
+   art+=vec3(.54,.812,.992)*step(.73,fres)*fall*(.2+.78*nl);
+   art+=step(.196,spec+indirect*.53)*.17;
+   if(rig>.5){
+     art*=mix(vec3(1.),clamp(diffuse*.62+.51,vec3(.52),vec3(1.36)),.55);
+     art+=vec3(.27,.46,.67)*step(.31,dot(indirect,vec3(.26,.55,.19)))*metal;
+   }
+   art=art*mix(contact,1.,.43)+glow*(1.-anime*.61);
+   c=mix(c*vec3(1.04,.926,1.037),art,anime>.5?.97:.64);
+ }
+ gl_FragColor=vec4(haze(P,c*(.212+.788*fall),dist),1.);
+}`;

@@ -1,0 +1,416 @@
+const $=id=>document.getElementById(id),test=new URLSearchParams(location.search).has("test");
+let logTimer,comp=false,pair=false,cleanSide=false,frozen,travel=0,autoScale=1,fps=0;
+let start=performance.now(),prev=start,frames=0,reduce=0;
+let lightPair=false,equipPair=false,cutStage=0;
+const equipmentCuts=[['v0.4.0',0],['配管なし',6],['足場・設備なし',5],['吊り設備なし',3]];
+const cutNames=['v0.3.0','間接光なし','環境反射なし','整備灯なし','光芒なし'];
+const keys=new Set(),joystick={x:0,y:0},held={};
+const mobile=matchMedia('(pointer: coarse)').matches||navigator.maxTouchPoints>0;
+const effects=[...document.querySelectorAll('[data-uniform]')];
+function message(s){
+ $('toast').textContent=s;$('toast').style.opacity=1;clearTimeout(logTimer);logTimer=setTimeout(()=>$('toast').style.opacity=0,1850)
+}
+function layout(){
+ const preset=$('quality').value;
+ let w=innerWidth,h=innerHeight;
+ if(comp&&!pair){w=Math.min(w,h*16/9);h=w*9/16}
+ canvas.style.width=w+'px';canvas.style.height=h+'px';
+ canvas.style.left=(innerWidth-w)*.5+'px';canvas.style.top=(innerHeight-h)*.5+'px';
+ let cap={lo:430000,mid:1152000,hi:2740000,auto:mobile?720000:1660000}[preset];
+ let a=(preset==='auto'?autoScale:1)*Math.min(Math.max(1,devicePixelRatio),Math.sqrt(cap/(w*h)));
+ if(test&&preset==="auto")a=1;
+ uniforms.quality.value=preset==='lo'?0:1;
+ resize(Math.max(16,Math.round(w*a)),Math.max(16,Math.round(h*a)));
+}
+function press(id,val){$(id).setAttribute('aria-pressed',String(val))}
+let finishMode='used',lastFinish='used',mileage=100;
+const finishText={legacy:'旧材質',clean:'新品',used:'稼働後'};
+function channel(id){
+ if(id>0&&(revision==='old'||finishMode==='legacy'))treatment(lastFinish);
+ uniforms.diagnostic.value=id;
+ $('channel').value=String(id);
+ $('channelKey').hidden=id!==3;
+ dirty=true;
+}
+function treatment(key,wear){
+ if(!(key in finishText))return;
+ if(revision==='old')setVariant('full');
+ finishMode=key;
+ if(key==='legacy')channel(0);
+ else lastFinish=key;
+ if(wear>0)mileage=T.MathUtils.clamp(wear,1,125);
+ const value=key==='used'?mileage:0;
+ uniforms.useLevel.value=value/100;
+ assignFinish(key==='legacy');
+ ui();
+}
+function ui(){
+ $('num').textContent=String(view+1).padStart(2,'0');
+ $('name').textContent=stops[view][0];press('tour',tour);press('fly',fly);press('pause',paused);press('settings',!$('help').hidden);
+ $('up').hidden=$('down').hidden=!fly;
+ $('pauseIcon').setAttribute('d',paused?'M6 4 19 12 6 20Z':'M8 5v14m8-14v14');
+ for(let el of $('looks').children){
+   let c=+el.dataset.look===mode;
+   el.classList.toggle('on',c);el.setAttribute('aria-pressed',String(c))
+ }
+ for(let el of $('model').children){
+  const selected=el.dataset.revision===revision;
+  el.classList.toggle('on',selected);el.setAttribute('aria-pressed',String(selected))
+ }
+ for(const el of $('finish').children){
+   const selected=revision!=='old'&&el.dataset.finish===finishMode;
+   el.classList.toggle('on',selected);el.setAttribute('aria-pressed',String(selected));
+ }
+ $('wear').value=Math.round(uniforms.useLevel.value*100);
+ $('wearValue').value=revision==='old'||finishMode==='legacy'?'—':$('wear').value+'%';
+ $('worksOn').checked=!!works.mask;
+ $('pairToggle').textContent=equipPair?equipmentCuts[cutStage][0]+'　⇄':lightPair?cutNames[cutStage]+'　⇄':cleanSide?'新品　⇄':'旧材質　⇄';
+ const label=equipPair?'v0.5.0':lightPair?'新照明':pair?'稼働後 '+mileage+'%':revision==='old'?'v0.1':(revision==='frame'?'内部・':'')+finishText[finishMode];
+ $('styleName').textContent=label+'  /  '+['PBR','HYBRID','CEL'][mode];
+ dirty=true;
+}
+const gainKeys=['bouncePower','reflectionPower','taskPower','shaftPower'];
+function lighting(on){
+ uniforms.rig.value=Number(!!on);
+ if($('rig'))$('rig').checked=!!on;
+ dirty=true;
+}
+function lightGain(key,value){
+ if(!gainKeys.includes(key)||!Number.isFinite(value))return;
+ let v=T.MathUtils.clamp(value,0,1.5);
+ uniforms[key].value=v;
+ if($(key)){
+  $(key).value=v;
+  $(key+'Out').value=Math.round(100*v)+'%';
+ }
+ dirty=true;
+}
+$('rig').onchange=e=>lighting(e.target.checked);
+for(const key of gainKeys)$(key).oninput=e=>{lighting(true);lightGain(key,+e.target.value)};
+$('lightReset').onclick=()=>{lighting(true);for(const key of gainKeys)lightGain(key,1)};
+for(const el of $('lightViews').children)el.onclick=()=>{$('help').hidden=true;seek(+el.dataset.bay)};
+function equipment(mask){
+ works.apply(mask);ui()
+}
+function setEquipment(on){equipment(on?7:0);message(on?'格納庫　/　v0.5.0':'格納庫　/　v0.4.0')}
+$('worksOn').onchange=e=>setEquipment(e.target.checked);
+for(let b of $('worksViews').children)b.onclick=()=>{$('help').hidden=true;seek(+b.dataset.work)};
+function assembly(value){
+ if(!['old','full','frame'].includes(value))return;
+ if(value==='old')channel(0);
+ setVariant(value);ui()
+}
+for(let el of $('model').children)el.onclick=()=>assembly(el.dataset.revision);
+for(const el of $('finish').children)el.onclick=()=>treatment(el.dataset.finish,100);
+$('wear').oninput=e=>treatment(+e.target.value===0?'clean':'used',+e.target.value);
+$('channel').onchange=e=>channel(+e.target.value);
+function style(l){mode=l;uniforms.look.value=l;ui()}
+function seek(i){tour=false;stop(i);ui()}
+function closeup(i){if(revision!=='full')assembly('full');$('help').hidden=true;seek(i)}
+for(const el of $('inspect').children)el.onclick=()=>closeup(+el.dataset.inspect);
+function exitTour(){if(tour){tour=false;fly=cam.position.y>2.01;ui()}}
+function tourMode(){
+ if(tour)exitTour();
+ else{tour=true;travel=0;paused=false;fly=false;view=0;cruise(0);ui()}
+}
+function deckEye(x,z){
+ if(!(works.mask&2)||Math.abs(x-stair.x)>.52||z<stair.back||z>stair.front)return 1.62;
+ // Use a continuous pitch-line so the 181 mm risers do not jerk the camera.
+ return 1.62+stair.height*T.MathUtils.clamp((stair.front-z)/(stair.front-stair.top),0,1)
+}
+function collide(x,z,y,walking=false){
+ const access=(works.mask&2)!==0;
+ const wasOn=walking&&Math.abs(cam.position.x-stair.x)<=.51&&cam.position.z<=stair.front&&cam.position.z>stair.back;
+ if(access&&walking&&(wasOn||cam.position.z>=stair.front&&Math.abs(x-stair.x)<.49)&&z<=stair.front)
+  return [T.MathUtils.clamp(x,stair.x-.493,stair.x+.493),Math.max(z,stair.back+.292)];
+ x=Math.max(-11.08,Math.min(11.08,x));z=Math.max(-16.8,Math.min(21.56,z));
+ function rect(a,b,c,d){
+   if(x>a&&x<b&&z>c&&z<d){
+     let ds=[x-a,b-x,z-c,d-z],i=ds.indexOf(Math.min(...ds));
+     if(i===0)x=a;else if(i===1)x=b;else if(i===2)z=c;else z=d;
+   }
+ }
+ if(y<3.79){
+   rect(-4.67,-.91,-1.66,3.55);rect(.98,4.98,-3.16,2.02);
+   if(!works.mask)rect(-11.84,-9.02,-.64,4.71);
+   else{
+    if(works.mask&1)rect(-11.87,-9.645,1.79,3.53);
+    if(access){
+     rect(-10.373,-8.568,-.99,2.866);
+     rect(7.634,11.712,-1.842,3.04);
+     rect(6.059,7.9,-.126,2.515);
+     rect(-11.62,-8.609,-9.35,-7.741);
+     rect(8.609,11.62,-9.35,-7.741);
+     rect(-1.913,1.91,-18.52,-15.926)
+    }
+   }
+   rect(cart.position.x-1.82,cart.position.x+1.82,-12.88,-10.42);
+ }
+ if(y>=3.79&&y<12.7)rect(-4.88,4.97,-3,3.4);
+ if(y<8.11){
+   rect(5.9,12,-6.39,-1.36);
+   if(!access)rect(-12,-5.9,-6.39,-1.36);
+   else{
+    rect(-12,-5.9,-6.39,-1.96);
+    if(y<4.87)rect(stair.x-.94,stair.x+.94,-2.29,stair.front+.023)
+   }
+ }
+ return [x,z];
+}
+function toggleFly(){
+ exitTour();fly=!fly;
+ if(!fly){
+  let p=cam.position;let [x,z]=collide(p.x,p.z,1.62,true);
+  p.set(x,deckEye(x,z),z);
+ }
+ ui();message(fly?'飛行  /  E・Q で昇降':'歩行  /  WASD で移動')
+}
+function move(dt){
+ if(comp)return;
+ const left=(keys.has('KeyA')||keys.has('ArrowLeft'))?1:0,right=(keys.has('KeyD')||keys.has('ArrowRight'))?1:0;
+ const forward=(keys.has('KeyW')||keys.has('ArrowUp'))?1:0,back=(keys.has('KeyS')||keys.has('ArrowDown'))?1:0;
+ const a=right-left+joystick.x,b=forward-back-joystick.y;
+ const rise=fly?(+keys.has('KeyE')-keys.has('KeyQ')):0;
+ if(!a&&!b&&!rise)return;
+ exitTour();
+ let s=dt*(keys.has('ShiftLeft')||keys.has('ShiftRight')?7.7:3.84)/Math.max(1,Math.hypot(a,b));
+ let p=cam.position;
+ const y=fly?T.MathUtils.clamp(p.y+s*rise,.59,16.57):1.62;
+ let [x,z]=collide(p.x+s*(Math.cos(yaw)*a-Math.sin(yaw)*b),p.z+s*(-Math.cos(yaw)*b-Math.sin(yaw)*a),y,!fly);
+ p.set(x,fly?y:deckEye(x,z),z);dirty=true;
+}
+function resetInput(){
+ for(const id of Object.keys(held))delete held[id];joystick.x=joystick.y=0;$('stick').hidden=true;keys.clear()
+}
+canvas.onpointerdown=e=>{
+ if(comp)return;
+ document.activeElement?.blur();
+ canvas.setPointerCapture(e.pointerId);
+ exitTour();$('help').hidden=true;
+ const joy=e.pointerType==='touch'&&e.clientX<innerWidth*.43;
+ held[e.pointerId]={joy,x:e.clientX,y:e.clientY};
+ if(joy){$('stick').hidden=false;Object.assign($('stick').style,{left:e.clientX+'px',top:e.clientY+'px'});$('knob').style.transform='none'}
+ ui()
+};
+canvas.onpointermove=e=>{
+ let a=held[e.pointerId];if(!a)return;
+ let dx=e.clientX-a.x,dy=e.clientY-a.y;
+ if(a.joy){
+  let k=1/Math.max(42,Math.hypot(dx,dy));joystick.x=dx*k;joystick.y=dy*k;
+  $('knob').style.transform='translate('+(joystick.x*32)+'px,'+(joystick.y*32)+'px)';
+ }else{
+  let k=fov*Math.PI/180/Math.min(innerHeight,innerWidth)*1.47;
+  yaw-=dx*k;pitch=T.MathUtils.clamp(pitch-dy*k,-1.465,1.465);
+  cam.rotation.set(pitch,yaw,0,'YXZ');dirty=true;a.x=e.clientX;a.y=e.clientY;
+ }
+};
+canvas.onlostpointercapture=e=>{
+ if(held[e.pointerId]?.joy){joystick.x=joystick.y=0;$('stick').hidden=true}
+ delete held[e.pointerId]
+};
+canvas.onwheel=e=>{exitTour();fov=T.MathUtils.clamp(fov+e.deltaY*.018,24,84);sizeFov();dirty=true};
+for(let [id,key] of [['up','KeyE'],['down','KeyQ']]){
+ $(id).onpointerdown=e=>{$(id).setPointerCapture(e.pointerId);keys.add(key)};
+ $(id).onlostpointercapture=()=>keys.delete(key);
+}
+addEventListener('blur',resetInput);
+function togglePause(){paused=!paused;ui()}
+function toggleHud(){
+ $('hud').classList.toggle('hidden');
+ $('restore').hidden=!$('hud').classList.contains('hidden');
+ if(!mobile)$('restore').hidden=true;
+}
+canvas.ondblclick=()=>{if($('hud').classList.contains('hidden'))toggleHud()};
+function toggleHelp(){$('help').hidden=!$('help').hidden;ui()}
+function split(x){let t=T.MathUtils.clamp(x/innerWidth*100,0,100);$('split').style.clipPath='inset(0 '+(100-t)+'% 0 0)';$('divider').style.left=t+'%'}
+// The left frame is rendered once per look/view change. Moving the divider
+// only changes a CSS clip, so the camera, reflections and clock stay matched.
+function copyLeft(){
+ const left=$('baseline');
+ left.width=canvas.width;left.height=canvas.height;
+ left.getContext('2d',{alpha:false}).drawImage(canvas,0,0);
+}
+function drawPair(){
+ if(equipPair){
+  let mask=works.mask;
+  try{
+   works.apply(equipmentCuts[cutStage][1]);render(clock,true);copyLeft();
+   works.apply(7);render(clock,true)
+  } finally {works.apply(mask)}
+  dirty=false;return
+ }
+ if(lightPair){
+  const old=uniforms.rig.value;
+  const target=uniforms[gainKeys[cutStage-1]]||uniforms.rig;
+  const value=target.value;
+  try{
+   uniforms.rig.value=1;target.value=0;
+   render(clock,true);copyLeft();
+   target.value=value;uniforms.rig.value=1;
+   render(clock,true);
+  }finally{
+   target.value=value;uniforms.rig.value=old;
+  }
+  dirty=false;return;
+ }
+ const old=revision,level=uniforms.useLevel.value;
+ if(old==='old')setVariant('full');
+ assignFinish(!cleanSide);uniforms.useLevel.value=0;
+ render(clock,true);copyLeft();
+ assignFinish(false);uniforms.useLevel.value=mileage/100;
+ render(clock,true);
+ assignFinish(finishMode==='legacy');uniforms.useLevel.value=level;
+ if(old==='old')setVariant(old);
+ dirty=false;
+}
+function otherSide(){
+ if(equipPair)cutStage=(cutStage+1)%equipmentCuts.length;else if(lightPair)cutStage=(cutStage+1)%cutNames.length;else cleanSide=!cleanSide;
+ ui();if(test)drawPair()
+}
+$('pairToggle').onclick=otherSide;
+function compare(materials=false){
+ resetInput();comp=!comp;
+ if(comp){
+  const mask=uniforms.diagnostic.value;if(mask)channel(0);
+  equipPair=materials==='works';lightPair=materials==='lights';cutStage=0;
+  pair=materials===true||lightPair||equipPair;
+  cleanSide=false;
+  if(pair)$('help').hidden=true;
+  frozen={mask,pos:cam.position.clone(),yaw,pitch,fov,view,fly,clock,paused,tour};
+  tour=false;paused=true;
+  if(!pair){clock=0;stop(0)}
+  split(innerWidth*.5);
+ }else{
+  if(pair){$('baseline').width=$('baseline').height=1;pair=false;lightPair=false;equipPair=false}
+  ({yaw,pitch,fov,view,fly,clock,paused,tour}=frozen);
+  if(frozen.mask&&revision!=='old'&&finishMode!=='legacy')channel(frozen.mask);
+  cam.position.copy(frozen.pos);cam.rotation.set(pitch,yaw,0,'YXZ')
+ }
+ $('goal').hidden=$('refTitle').hidden=pair;
+ $('baseline').hidden=$('pairToggle').hidden=!pair;
+ $('ref').classList.toggle('active',comp);$('hud').hidden=comp;layout();ui();
+ if(test&&pair)drawPair();
+}
+$('ref').onpointerdown=e=>{
+ if(e.target.closest('button'))return;$('ref').setPointerCapture(e.pointerId);split(e.clientX)
+};
+$('ref').onpointermove=e=>{if($('ref').hasPointerCapture(e.pointerId))split(e.clientX)};
+let ctx,master,swirl;
+async function sound(){
+ if(!ctx){
+  ctx=new AudioContext();master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);
+  const reverb=ctx.createConvolver(),ir=ctx.createBuffer(2,Math.floor(ctx.sampleRate*2.6),ctx.sampleRate);
+  for(let ch=0;ch<2;ch++){let data=ir.getChannelData(ch);for(let j=0;j<data.length;j++)data[j]=(rand()*2-1)*Math.pow(1-j/data.length,3)}
+  reverb.buffer=ir;reverb.connect(master);
+  function connect(o,a){const g=ctx.createGain();g.gain.value=a;o.connect(g);g.connect(master);g.connect(reverb)}
+  for(let f of [36.71,54.82,73.42,74.07,110.17,219.62]){
+    const o=ctx.createOscillator();o.frequency.value=f;connect(o,Math.min(.055,2.54/f));o.start()
+  }
+  const src=ctx.createBufferSource(),buffer=ctx.createBuffer(1,ctx.sampleRate*5,ctx.sampleRate);
+  const d=buffer.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=rand()*2-1;
+  src.buffer=buffer;src.loop=true;
+  swirl=ctx.createBiquadFilter();swirl.type='lowpass';swirl.frequency.value=540;src.connect(swirl);connect(swirl,.156);src.start();
+ }
+ await ctx.resume();let on=$('sound').getAttribute('aria-pressed')!=='true';
+ press('sound',on);master.gain.setTargetAtTime(on?.64:0,ctx.currentTime,.18)
+}
+const actions={bayCompare:()=>compare('works'),worksButton:()=>compare('works'),lightCompare:()=>compare('lights'),matCompare:()=>compare(true),next:()=>seek(view+1),prev:()=>seek(view-1),shot:()=>seek(view),tour:tourMode,pause:togglePause,fly:toggleFly,compare,refEnd:compare,settings:toggleHelp,hide:toggleHud,restore:toggleHud,sound};
+for(const [id,fn] of Object.entries(actions))$(id).onclick=fn;
+for(const el of $('looks').children)el.onclick=()=>style(+el.dataset.look);
+$('expo').oninput=e=>{uniforms.ev.value=.785*Math.pow(2,+e.target.value);dirty=true};
+for(let el of effects)el.onchange=()=>{uniforms[el.dataset.uniform].value=Number(el.checked);dirty=true};
+$('quality').onchange=()=>{autoScale=1;layout()};
+addEventListener('resize',layout);
+addEventListener('keydown',e=>{
+ if((e.target.nodeName==='SELECT'||e.target.nodeName==='INPUT')&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter'].includes(e.code))return;
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(/^Digit[123]$/.test(e.code)){style(+e.code.slice(-1)-1);return}
+ if(e.repeat)return;
+ if(pair){
+  if(['KeyK','KeyZ','KeyJ','Escape','KeyC'].includes(e.code))compare();
+  else if(e.code==='KeyN')otherSide();
+  return;
+ }
+ if(e.code==='KeyU'){setEquipment(!works.mask);return}
+ if(e.code==='KeyL'){lighting(!uniforms.rig.value);message(uniforms.rig.value?'照明　/　新照明':'照明　/　v0.3.0');return}
+ if(e.code==='KeyB'){treatment(finishMode==='legacy'?lastFinish:'legacy');return}
+ if(e.code==='KeyN'){treatment(finishMode==='clean'?'used':'clean');return}
+ if(e.code==='KeyV'){assembly(revision==='old'?'full':'old');return}
+ if(e.code==='KeyX'){assembly(revision==='frame'?'full':'frame');return}
+ if(comp){if(['KeyC','Escape'].includes(e.code))compare();return}
+ if(e.code==='Digit0'){$('help').hidden=true;seek(view<17||view===21?17:view+1);return}
+ if(/^Digit[789]$/.test(e.code)){$('help').hidden=true;seek(+e.code.slice(-1)+7);return}
+ if(/^Digit[456]$/.test(e.code)){closeup(+e.code.slice(-1)+7);return}
+ if(e.code==='KeyI'){channel((uniforms.diagnostic.value+1)%4);message('材質　/　'+$('channel').selectedOptions[0].textContent);return}
+ if(e.code==='Escape'){
+  if(uniforms.diagnostic.value)channel(0);
+  if($('hud').classList.contains('hidden'))toggleHud();
+  if(!$('help').hidden)toggleHelp();
+  exitTour();return;
+ }
+ if(e.code==='KeyR'){clock=0;seek(0);return}
+ let k={KeyK:'bayCompare',KeyJ:'lightCompare',KeyZ:'matCompare',KeyH:'hide',KeyM:'sound',KeyG:'settings',KeyT:'tour',KeyC:'compare',Space:'pause',BracketLeft:'prev',BracketRight:'next',KeyF:'fly'}[e.code];
+ if(k){e.preventDefault();actions[k]()}else keys.add(e.code)
+});
+addEventListener('keyup',e=>keys.delete(e.code));
+function loop(now){
+ const dt=Math.max(.001,Math.min((now-prev)/1000,.095));prev=now;
+ if(!paused&&!document.hidden){clock+=dt;if(tour){travel+=dt;cruise(travel)}dirty=true}
+ move(dt);
+ if(dirty){if(pair)drawPair();else render(clock,paused);dirty=false;frames++}
+ if(swirl)swirl.frequency.setTargetAtTime(370+Math.cos(clock*.38)*166+Math.sin(clock*1.8)*41,ctx.currentTime,.18);
+ if(now-start>1600){
+   fps=frames*1000/(now-start);
+   if(!paused&&!document.hidden&&$('quality').value==='auto'&&fps>0&&fps<33&&autoScale>.62){
+     if(++reduce>=2){autoScale=Math.max(.62,autoScale*.84);layout();reduce=0}
+   }else reduce=0;
+   $('status').textContent='v0.5.0   /   '+canvas.width+' × '+canvas.height+'   /   '+(paused?'HOLD':fps.toFixed(0)+' FPS')+'   /   '+(hdr?'HDR':'LDR');
+   start=now;frames=0
+ }
+ requestAnimationFrame(loop)
+}
+layout();stop(0);style(0);$('start').hidden=true;
+window.meridian={version:'0.5.0',equipment,lighting,lightGain,select:seek,style,assembly,treatment,channel,stats:()=>({equipment:works.mask,lighting:!!uniforms.rig.value,gains:gainKeys.map(k=>uniforms[k].value),view,mode,revision,finishMode,wear:uniforms.useLevel.value,channel:uniforms.diagnostic.value,fly,comp,pair,paused,tour,clock,position:cam.position.toArray(),yaw,pitch,frames,triangles:renderer.info.render.triangles,hdr})};
+if(test){
+ window.traverseSteps=(dt,count)=>{for(let i=0;i<count;i++)move(dt);return meridian.stats()};
+ window.hoseTest=()=>{
+   let maxError=0,loss=0,minY=Infinity,maxZ=-Infinity,first,travel=0;
+   for(let i=0;i<=140;i++){
+    animate(i*.43);
+    for(let [j,line] of works.bundle.cords.entries()){
+     const shape=line.shape,A=line.source.localToWorld(line.a.clone()),B=line.tail.localToWorld(line.b.clone());
+     maxError=Math.max(maxError,A.distanceTo(shape[0].p),B.distanceTo(shape.at(-1).p));
+     let arc=0;
+     for(let idx=1;idx<shape.length;idx++){
+       const {p}=shape[idx];arc+=p.distanceTo(shape[idx-1].p);minY=Math.min(minY,p.y);
+       if(p.x< -7.24&&p.x> -8.62)maxZ=Math.max(maxZ,p.z)
+     }
+     loss=Math.max(loss,Math.abs(arc/line.L-1));
+     if(j===1){const m=shape[14].p;first??=m.clone();travel=Math.max(travel,m.distanceTo(first))}
+    }
+   }
+   animate(clock);return {maxError,loss,minY,maxZ,travel}
+ };
+ window.fixtureInfo=()=>works.lists.map(list=>list.map(mesh=>({name:mesh.name,triangles:mesh.geometry.index.count/3})));
+ window.variant=assembly;window.parts=()=>{
+  const info={};
+  for(const root of [legacyRoot,model.root]){
+   let count=0;root.traverse(obj=>{
+    if(!obj.geometry)return;
+    const g=obj.geometry;
+    let triangles=g.index.count/3;
+    count+=triangles;
+    info[root.name+'/'+obj.name]={triangles,normalErrors:0};
+    const pos=g.attributes.position,normal=g.attributes.normal;
+    for(let i=0;i<normal.count;i++){
+      const n=V().fromBufferAttribute(normal,i),q=V().fromBufferAttribute(pos,i);
+      if(!(isFinite(q.x+q.y+q.z)&&Math.abs(n.length()-1)<.001))info[root.name+'/'+obj.name].normalErrors++;
+    }
+   });info[root.name]=count
+  }
+  return info;
+ };window.shot=shot;window.collisionTest=collide;
+ window.draw=(t,l)=>{clock=t;style(l);render(t,true);return window.meridian.stats()};
+ window.snap=(n,l)=>{seek(n);return window.draw(0,l)};
+ window.step=(dt=.04)=>{move(dt);render(clock,true);return window.meridian.stats()};
+}else requestAnimationFrame(loop);

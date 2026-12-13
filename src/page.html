@@ -1,0 +1,149 @@
+<!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MERIDIAN / ORBITAL SERVICE BAY · v0.5.0</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:#080e15;color:#f9fbff;font:13px system-ui,"Yu Gothic UI",sans-serif;-webkit-user-select:none;user-select:none}body{--safeX:max(22px,env(safe-area-inset-left),env(safe-area-inset-right));--safeY:max(20px,env(safe-area-inset-bottom));--a:#ffb65c;--glass:rgba(8,15,22,.78);--line:1px solid #c3dfff40}
+#view,#ref,#hud{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none}#view{cursor:grab}#view:active{cursor:grabbing}#hud{pointer-events:none;background:linear-gradient(180deg,#0006,transparent 13%,transparent 84%,#020913a8)}
+#hud>*{pointer-events:auto}#hud.hidden{display:none}#brand{position:absolute;display:flex;align-items:center;top:var(--safeY);left:var(--safeX);gap:12px;filter:drop-shadow(0 2px 3px #0007);pointer-events:none}#brand svg{width:38px;height:38px}
+h1{font:700 19px/1 Arial,sans-serif;letter-spacing:5px;margin:0 0 6px}#brand small, .eyebrow{font:10px/1.2 monospace;letter-spacing:1.45px;color:#e6eef5}
+button,select{font:600 12px/1 system-ui;color:#edf4fa;background:none;border:0;cursor:pointer;letter-spacing:.05em;padding:0 13px;min-width:39px;height:39px;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+button:hover{background:#9cc2fc21}button:focus-visible{outline:2px solid var(--a);outline-offset:-3px}button[aria-pressed=true],button.on{color:var(--a);background:#e9922921}
+.group{border:var(--line);background:var(--glass);display:flex;align-items:center;box-shadow:0 4px 18px #0002;border-radius:6px;overflow:hidden;backdrop-filter:blur(11px)}
+#tools,#bottom,#camTools{position:absolute;display:flex;align-items:center;gap:9px}#tools{right:var(--safeX);top:var(--safeY)}#bottom{bottom:var(--safeY);right:var(--safeX)}#camTools{left:var(--safeX);bottom:var(--safeY)}
+#looks{padding:3px;gap:2px}#looks button{font:600 11px/1 Arial;letter-spacing:1.18px;height:32px;border-radius:3px}#looks button.on{background:#f3f6f9;color:#151f2c}#looks i{display:none}
+#shot{text-align:left;min-width:128px;justify-content:flex-start;border-left:var(--line);border-right:var(--line);border-radius:0}#num{font:11px monospace;color:var(--a)}#name{font-weight:500}
+#help{position:absolute;right:var(--safeX);top:calc(var(--safeY) + 52px);width:min(320px,91vw);max-height:calc(100dvh - 135px);overflow:auto;border:var(--line);background:#08121afa;box-shadow:0 12px 45px #0008;border-radius:8px;padding:17px 18px}
+#help p{font-size:12px;line-height:1.87;color:#d3dce3;margin:9px 0}#help h2{margin:0 0 12px;font-size:14px}#help .section{border-top:var(--line);padding-top:12px;margin-top:12px}#help label{display:flex;align-items:center;justify-content:space-between;min-height:31px}input{accent-color:var(--a)}input[type=checkbox]{width:16px;height:16px}select{appearance:auto;background:#1d2c37;min-height:31px;height:31px}#help small{color:#a3b7c6;font:10px/1.53 monospace;display:block;margin-top:8px}
+#ref{z-index:1;display:none;background:#06111a;cursor:ew-resize}
+#ref.active{display:block;background:transparent}#split,#ref img{position:absolute;inset:0;width:100%;height:100%}#split{background:#03070b}
+#ref img{object-fit:contain;pointer-events:none}#divider{position:absolute;top:0;bottom:0;width:2px;background:white;box-shadow:0 0 12px #0006;left:50%;pointer-events:none}
+#divider:after{content:'‹   ›';font:bold 21px Arial;position:absolute;left:0;top:50%;transform:translate(-50%,-50%);color:#182029;background:white;display:grid;place-items:center;border-radius:50%;width:43px;height:43px;white-space:pre}
+#captions{display:flex;position:absolute;inset:20px 18px auto;justify-content:space-between;pointer-events:none}#captions b{font-size:12px;padding:9px 13px;background:#061019dc;border:var(--line);border-radius:4px}#refEnd{position:absolute;bottom:var(--safeY);left:50%;transform:translateX(-50%);background:#0a1723eb;border:var(--line);border-radius:6px}
+#restore{position:absolute;right:6px;bottom:6px;opacity:.36;background:#060d1588;border-radius:5px}#stick{position:fixed;pointer-events:none;width:92px;height:92px;background:#101f324d;border-radius:50%;border:1px solid #ffffff69;transform:translate(-50%,-50%)}#knob{position:absolute;left:29px;top:29px;width:32px;height:32px;background:#ffffffbb;border-radius:50%}
+[hidden]{display:none!important}#toast,#start{position:absolute;top:70%;left:50%;transform:translate(-50%,-50%);background:#0c1620da;padding:10px 14px;border-radius:5px;color:#eaf3f9;pointer-events:none;font-size:12px;letter-spacing:.08em;text-align:center}
+#start{top:50%;font:13px/1.8 monospace;letter-spacing:.11em}#toast{transition:opacity .29s;opacity:0}
+@media(max-width:910px){body{--safeX:max(12px,env(safe-area-inset-left));--safeY:max(12px,env(safe-area-inset-bottom))}button{padding:0 10px;height:38px}#looks button{font-size:10px;letter-spacing:.8px}#brand small{font-size:8px}h1{font-size:15px}#brand svg{width:29px}#brand{gap:8px}#shot{min-width:119px}#bottom,#tools,#camTools{gap:5px}}
+@media(max-width:710px){#brand small{display:none}#brand h1{font-size:14px;letter-spacing:3px;margin:0}#tools button,#bottom button,#camTools button{padding:0 8px;min-width:36px}#bottom span,#camTools button span.optional{display:none}#looks button{font-size:10px}#shot{min-width:108px!important}}
+@media(max-width:559px){#tools{left:var(--safeX);justify-content:space-between}#extra{position:static}#brand{top:65px;left:16px}#brand h1{font-size:12px}#brand svg{width:23px;height:23px}#camTools{bottom:calc(var(--safeY) + 51px)}#bottom{left:var(--safeX);justify-content:space-between}#bottom span{display:inline}#camTools button{height:38px}#help{max-height:calc(100dvh - 180px)}}
+@media(max-width:372px){#looks button{padding:0 6px}#extra button{min-width:31px;padding:0 6px}#bottom span{display:none}}
+#model{position:absolute;bottom:var(--safeY);left:50%;transform:translateX(-50%);padding:3px;gap:2px}
+#model button{font-size:12px;letter-spacing:.04em;height:32px;min-width:55px;border-radius:3px}
+#model button.on{color:#231807;background:#ffb765}
+#model svg{width:15px;height:15px}
+@media(max-width:1060px){#model{left:auto;right:var(--safeX);transform:none;bottom:calc(var(--safeY) + 49px)}#model button{min-width:50px;padding:0 9px}#model svg{display:none}#help{z-index:5}}
+@media(max-width:559px){#model{bottom:calc(var(--safeY) + 100px);left:var(--safeX);right:auto}#model button{font-size:11px;height:30px;min-width:47px}#model svg{display:inline}}
+#finish{position:absolute;top:var(--safeY);left:calc(50% - 66px);transform:translateX(-50%);gap:2px;padding:3px}
+#finish button{height:32px;padding:0 14px;letter-spacing:.06em;border-radius:3px}
+#finish button.on{background:#ffd09c;color:#251c15}
+#wearValue{color:var(--a);font:11px monospace}
+#help{z-index:6}#help select{border:var(--line);border-radius:3px}#help input[type=range]{width:128px}
+#help #channelKey{font-size:11px;color:#c3d4de;line-height:1.6}
+#channelKey b{font-weight:600}#channelKey b:nth-child(1){color:#ff967b}#channelKey b:nth-child(2){color:#73dd9f}#channelKey b:nth-child(3){color:#86baff}
+@media(max-width:1000px){#finish{left:calc(var(--safeX) + 234px);transform:none}#finish button{padding:0 9px;font-size:11px}}
+@media(max-width:910px){#finish{left:calc(var(--safeX) + 197px)}}
+@media(max-width:1060px),(max-height:690px){#finish{left:var(--safeX);transform:none;top:calc(var(--safeY) + 50px)}}
+@media(max-width:559px){#finish{left:auto;right:var(--safeX);top:calc(var(--safeY) + 47px)}#finish button{height:29px;padding:0 8px}#brand{top:calc(var(--safeY) + 53px)}}
+@media(max-width:346px){#brand h1{letter-spacing:1px}#brand svg{display:none}}
+#baseline{display:block;width:100%;height:100%;pointer-events:none}
+#matCompare{width:100%;margin-top:8px;border:var(--line);border-radius:5px;color:#ffd09c}
+#pairToggle{pointer-events:auto;background:#101c27eb;border:var(--line);border-radius:5px;color:#ffd09c}
+#captions{align-items:center}#captions b{white-space:nowrap}
+@media(max-width:520px){#captions{inset:12px 9px auto}#captions b,#pairToggle{font-size:11px;padding:8px}}
+#bayCompare{color:#ffcf96;border-right:var(--line)}
+#worksViews{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+#worksViews button,#worksButton{font-size:12px;min-height:34px;height:34px;justify-content:flex-start;border:var(--line);border-radius:3px;background:#16232d}
+#worksViews button:hover,#worksButton:hover{background:#314253}
+#worksViews button b{font:10px monospace;color:#ffbe73;letter-spacing:1px}
+#worksButton{width:100%;justify-content:center;color:#ffcf96}
+#worksSection p{color:#c8d5e0;line-height:1.55}
+@media(max-width:1379px){#lightCompare span{display:none}}
+@media(max-width:1239px){#bayCompare span{display:none}}
+@media(max-width:345px){#tools #extra #hide{display:none}}
+#lightViews{justify-content:space-between}
+#lightViews button{font-size:11px;flex:1;padding:0 4px}
+#help output{font:11px monospace;color:var(--a)}
+#help #lightReset{height:32px;border:var(--line);border-radius:4px;margin-top:7px;color:#ffcf96;width:100%}
+#help #lightSection p{line-height:1.65;color:#b7cbd9}
+#lightSection label[for] {display:grid;grid-template-columns:1fr 44px auto}
+@media(max-width:1179px){#lightCompare span{display:none}}
+@media(max-width:620px){#tools button{padding:0 6px}}
+@media(max-width:385px){#tools button{padding:0 5px;min-width:30px}#tools,#looks{gap:2px}}
+@media(max-width:345px){#tools button{padding:0 3px}#looks button{letter-spacing:0}#tools{gap:1px}}
+</style></head>
+<body>
+<canvas id="view" aria-label="軌道ステーションの第1整備格納庫"></canvas>
+<div id="hud">
+<div id="brand"><svg viewBox="0 0 42 42" fill="none"><circle cx="21" cy="21" r="18.5" stroke="#fff" stroke-width="1.6"/><path d="M4 31 18 7l4 7-10 17H4zm12 0 11-19 3 6-7 13z" fill="white"/><path d="M27 31l5-9 5 9z" fill="#ffad45"/></svg><div><h1>MERIDIAN</h1><small>ORBITAL SERVICE BAY &nbsp; / &nbsp; 01</small></div></div>
+<div class="group" id="finish" role="group" aria-label="機体の材質">
+<button data-finish="legacy" title="v0.2.0 の材質と比較 B">旧材質</button>
+<button data-finish="clean" title="出荷時と比較 N">新品</button>
+<button data-finish="used" title="稼働後の塗装と金属 N">稼働後</button>
+</div>
+<div id="tools">
+<div class="group" id="looks" role="group" aria-label="描画スタイル">
+<button title="1　物理ベース" data-look="0">PBR</button><button title="2　写実とセル調の中間" data-look="1">HYBRID</button><button title="3　セル調" data-look="2">CEL</button>
+</div>
+<div class="group" id="compareTools"><button id="bayCompare" title="K　この視点で設備を比較" aria-label="設備を比較"><svg viewBox="0 0 24 24"><path d="M3 20V7l9-4 9 4v13H3Zm4 0V9h10v11M7 12h10M7 15h10"/></svg><span>設備比較</span></button><button id="lightCompare" title="J　この視点で照明を比較" aria-label="照明を比較"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5.3"/><path d="M12 6.7v10.6M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg><span>照明比較</span></button></div>
+<div class="group" id="extra">
+<button id="sound" aria-label="環境音" title="環境音 M" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 10v4m4-8v12m4-15v18m4-15v12m4-8v4"/></svg></button>
+<button id="hide" aria-label="操作表示を隠す" title="操作表示を隠す H"><svg viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+<button id="settings" title="設定・操作方法 G" aria-label="設定・操作方法"><svg viewBox="0 0 24 24"><path d="M4 6h4m4 0h8M4 12h10m4 0h2M4 18h2m4 0h10"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg></button>
+</div></div>
+<div id="camTools"><div class="group">
+<button id="prev" aria-label="前の視点" title="前の視点 ["><svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+<button id="shot" title="現在の視点に戻る"><span id="num"></span><span id="name"></span></button>
+<button id="next" aria-label="次の視点" title="次の視点 ]"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+</div>
+<div class="group"><button id="fly" title="歩行・飛行 F" aria-label="歩行と飛行を切替"><svg viewBox="0 0 24 24"><path d="M4 17 12 3l8 14-8-3zM7 21l5-2 5 2"/></svg><span class="optional">飛行</span></button><button hidden id="up" aria-label="上昇">↑</button><button hidden id="down" aria-label="下降">↓</button></div>
+</div>
+<div id="model" class="group" role="group" aria-label="機体の比較">
+<button data-revision="old" title="初版と往復 V">初期型</button>
+<button data-revision="full" title="v0.2.0 で改修した機体">現行型</button>
+<button data-revision="frame" title="外装を外す X"><svg viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>内部</button>
+</div>
+<div id="bottom">
+<div class="group"><button id="tour" title="自動周回 T" aria-label="自動周回"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="10" ry="5.7" transform="rotate(-24 12 13)"/><circle cx="12" cy="13" r="2"/><path d="m5 9 1-4 3 2"/></svg><span>自動周回</span></button>
+<button id="pause" title="時間停止・再生 Space" aria-label="時間停止・再生"><svg viewBox="0 0 24 24"><path id="pauseIcon" d="M8 5v14m8-14v14" stroke-width="3"/></svg></button></div>
+<div class="group"><button id="compare" title="正面で目標画と比較 C" aria-label="目標画と比較"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 2v20M8 9l-2 3 2 3m8-6 2 3-2 3"/></svg><span>目標画と比較</span></button></div>
+</div>
+<aside hidden id="help">
+<div id="worksSection"><h2>格納庫の設備</h2>
+<div id="worksViews"><button data-work="17"><b>18</b>整備階段</button><button data-work="18"><b>19</b>配管</button><button data-work="19"><b>20</b>可動ケーブル</button><button data-work="20"><b>21</b>クレーン</button><button data-work="21"><b>22</b>整備区画</button><button data-work="0"><b>01</b>正面</button></div>
+<p>0 で設備の視点を順送り。18 では W か左側のスティックで階段を上れます。</p>
+<label>追加設備を表示　U<input type="checkbox" id="worksOn" checked></label>
+<button id="worksButton">この視点で設備を比較　K</button>
+<p>比較中は左上のボタンか N で、左側の設備を切り替えられます。</p></div>
+<div id="lightSection" class="section"><h2>格納庫の照明</h2>
+<div class="group" id="lightViews"><button data-bay="14">7　床反射</button><button data-bay="15">8　リフト</button><button data-bay="16">9　逆光</button></div>
+<p>J で新旧を比較。左上のボタンか N で、左側だけ照明の要素を順番に外せます。</p>
+<label>新照明を使う　L<input type="checkbox" id="rig" checked></label>
+<label for="bouncePower">間接光<output id="bouncePowerOut" for="bouncePower">100%</output><input id="bouncePower" type="range" min="0" max="1.5" value="1" step=".05"></label>
+<label for="reflectionPower">環境反射<output id="reflectionPowerOut" for="reflectionPower">100%</output><input id="reflectionPower" type="range" min="0" max="1.5" value="1" step=".05"></label>
+<label for="taskPower">整備灯<output id="taskPowerOut" for="taskPower">100%</output><input id="taskPower" type="range" min="0" max="1.5" value="1" step=".05"></label>
+<label for="shaftPower">天窓の光芒<output id="shaftPowerOut" for="shaftPower">100%</output><input id="shaftPower" type="range" min="0" max="1.5" value="1" step=".05"></label>
+<button id="lightReset">照明を初期値に戻す</button></div>
+<h2 class="section">操作と描画設定</h2>
+<p>ドラッグで見回し、WASD で移動<br>Shift で加速、飛行中は E / Q で昇降<br>タッチは左側で移動、右側で見回し<br>視点名を押すと、その視点に戻ります。</p>
+<p>B で旧材質　N で新品と稼働後<br>V で初期型　X で内部構造<br>1〜3 でルック切替　[ ] で視点変更<br>Space で停止　H で表示切替　R で正面</p>
+<div class="section"><label>使用感 <output id="wearValue" for="wear">100%</output><input id="wear" type="range" min="0" max="125" value="100" step="1"></label>
+<label>材質の表示　I<select id="channel"><option value="0">通常</option><option value="1">粗さ</option><option value="2">金属度</option><option value="3">摩耗マスク</option></select></label>
+<p id="channelKey" hidden><b>赤</b> 塗膜の剥離　<b>緑</b> 油・ボルト跡　<b>青</b> 擦り傷・汚れ</p>
+<div class="group" id="inspect" style="margin-top:10px;justify-content:space-between"><button data-inspect="11" title="4 肩の識別塗装">12 肩</button><button data-inspect="12" title="5 伸縮ロッド">13 ロッド</button><button data-inspect="13" title="6 白い外装">14 白装甲</button></div>
+<button id="matCompare" title="Z　現在の視点のまま左右で比較">この視点で材質を比較　Z</button></div>
+<div class="section"><label>画質<select id="quality"><option value="auto">自動</option><option value="hi">高精細</option><option value="mid">標準</option><option value="lo">軽量</option></select></label>
+<label>露出<input id="expo" type="range" min="-1.6" max="1.6" step=".05" value="0"></label>
+<label>床の平面反射<input type="checkbox" data-uniform="hasMirror" checked></label>
+<label>接触陰影<input type="checkbox" data-uniform="ao" checked></label>
+<label>光芒・霞・蒸気<input type="checkbox" data-uniform="atmo" checked></label>
+<label>ブルーム<input type="checkbox" data-uniform="lightFX" checked></label>
+<small id="status"></small></div>
+</aside>
+</div>
+<div id="stick" hidden><div id="knob"></div></div><div id="toast"></div>
+<button hidden id="restore" aria-label="操作表示を戻す">◉</button>
+<div id="ref"><div id="split"><canvas id="baseline" hidden></canvas><img id="goal" alt="格納庫の目標画" src="REFIMAGE"></div><div id="divider"></div>
+<div id="captions"><b id="refTitle">目標画</b><button hidden id="pairToggle" title="N　左の比較対象を変更"></button><b id="styleName"></b></div>
+<button id="refEnd">比較を終了　×</button></div>
+<div id="start">MERIDIAN &nbsp; / &nbsp; 01<br>格納庫を描画中</div>
+<script>window.addEventListener('error',()=>document.getElementById('start').textContent='描画を開始できません。WebGL 2 対応のブラウザで開いてください。');</script>
+<script>/*BUNDLE*/</script></body></html>
