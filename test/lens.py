@@ -27,6 +27,7 @@ with sync_playwright() as p:
         load(os.environ['PREVIOUS'])
         base=frame('snap(0,0)')
     load('index.html')
+    page.evaluate('meridian.floorFinish(false)')
     panel='document.getElementById'
     hero=frame('snap(0,0)')
     print('HDR, samples',state()['hdr'],state()['samples'],flush=True)

@@ -227,6 +227,17 @@ void main(){
    vec3 projN=normalize(mix(N,clearN,.6));
    vec3 ray=reflect(-V,projN);
    vec3 probe=boxReflection(P,ray,rough);
+   if(deckFX>.5&&alloyPower>0.&&wet>.5&&metal>.49){
+    float axis=sat(.26+.58*steel+.27*turned);
+    probe=mix(probe,brushed(P,ray,projN,rough,probe,hairline),axis);
+    // Narrow sky panel reflected across the polished rod, widened on rough steel.
+    float band=gauss((ray.x+.31)/(.074+.19*rough));
+    float flank=gauss((ray.x-.78)/(.11+.21*rough));
+    vec3 workStrip=vec3(.64,.799,1.)*(.186+1.65*band)+vec3(1.,.476,.145)*flank*.91*taskPower;
+    reflected*=1.+alloyPower*axis*(.39+.63*hairline);
+    reflected+=workStrip*alloyPower*axis*(.185+.83*steel)*(.93+.67*hairline)*(.42+.58*turned);
+    spec*=1.+alloyPower*axis*(.19+.46*hairline);
+   }
    vec2 work=taskLight(P,N,ray,rough,metal);
    vec3 warm=vec3(1.,.479,.201);
    float portal=sat(dot(N,normalize(vec3(.91,.215,-.35))));

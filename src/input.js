@@ -1,6 +1,25 @@
 const $=id=>document.getElementById(id),test=new URLSearchParams(location.search).has("test");
 let logTimer,comp=false,pair=false,cleanSide=false,frozen,travel=0,autoScale=1,fps=0;
 let start=performance.now(),prev=start,frames=0,reduce=0;
+let deckPair=false;
+const deckCuts=[['v0.7.0','deckFX'],['乾いた床','wetPower'],['擦り傷なし','grainPower'],['旧金属','alloyPower'],['誘導灯の反射なし','runwayPower'],['平面反射なし','hasMirror']];
+const deckKeys=['wetPower','grainPower','alloyPower','runwayPower'];
+function floorFinish(on){
+ uniforms.deckFX.value=Number(!!on);$('deckFX').checked=!!on;dirty=true;
+}
+function floorGain(k,v){
+ if(!deckKeys.includes(k)||!Number.isFinite(v))return;
+ const value=T.MathUtils.clamp(v,0,2);
+ uniforms[k].value=value;$(k).value=value;$(k+'Out').value=Math.round(100*value)+'%';dirty=true;
+}
+function showFloor(){
+ floorFinish(true);
+ if(!uniforms.rig.value)lighting(true);
+}
+$('deckFX').onchange=e=>e.target.checked?showFloor():floorFinish(false);
+for(const k of deckKeys)$(k).oninput=e=>{showFloor();floorGain(k,+e.target.value)};
+$('deckReset').onclick=()=>{showFloor();for(const k of deckKeys)floorGain(k,1)};
+for(const el of $('deckViews').children)el.onclick=()=>{$('help').hidden=true;seek(+el.dataset.floor)};
 let filmPair=false,picking=false;
 const filmCuts=[['v0.6.0','cinema'],['旧階調','response'],['色調整なし','grading'],['ブルームなし','glowPower'],['レンズ光なし','lensPower'],['AAなし','edgeAA'],['ぼけなし','focusGain'],['接触影なし','contactGain']];
 let airPair=false;
@@ -70,8 +89,8 @@ function ui(){
  $('wear').value=Math.round(uniforms.useLevel.value*100);
  $('wearValue').value=revision==='old'||finishMode==='legacy'?'—':$('wear').value+'%';
  $('worksOn').checked=!!works.mask;
- $('pairToggle').textContent=filmPair?filmCuts[cutStage][0]+'　⇄':airPair?airCuts[cutStage][0]+'　⇄':equipPair?equipmentCuts[cutStage][0]+'　⇄':lightPair?cutNames[cutStage]+'　⇄':cleanSide?'新品　⇄':'旧材質　⇄';
- const label=filmPair?'v0.7.0':airPair?'v0.6.0':equipPair?'v0.5.0':lightPair?'新照明':pair?'稼働後 '+mileage+'%':revision==='old'?'v0.1':(revision==='frame'?'内部・':'')+finishText[finishMode];
+ $('pairToggle').textContent=deckPair?deckCuts[cutStage][0]+'　⇄':filmPair?filmCuts[cutStage][0]+'　⇄':airPair?airCuts[cutStage][0]+'　⇄':equipPair?equipmentCuts[cutStage][0]+'　⇄':lightPair?cutNames[cutStage]+'　⇄':cleanSide?'新品　⇄':'旧材質　⇄';
+ const label=deckPair?'v0.8.0':filmPair?'v0.7.0':airPair?'v0.6.0':equipPair?'v0.5.0':lightPair?'新照明':pair?'稼働後 '+mileage+'%':revision==='old'?'v0.1':(revision==='frame'?'内部・':'')+finishText[finishMode];
  $('styleName').textContent=label+'  /  '+['PBR','HYBRID','CEL'][mode];
  dirty=true;
 }
@@ -308,14 +327,17 @@ function copyLeft(){
  left.getContext('2d',{alpha:false}).drawImage(canvas,0,0);
 }
 function drawPair(){
- if(filmPair){
-  const key=filmCuts[cutStage][1],master=uniforms.cinema;
+ if(deckPair||filmPair){
+  const key=(deckPair?deckCuts:filmCuts)[cutStage][1];
+  const master=deckPair?uniforms.deckFX:uniforms.cinema;
+  const oldRig=uniforms.rig.value;
+  if(deckPair)uniforms.rig.value=1;
   const old=master.value;master.value=1;
   const u=uniforms[key],value=u.value;
   try{
    u.value=0;render(clock,true);copyLeft();
    u.value=value;render(clock,true)
-  }finally{u.value=value;master.value=old}
+  }finally{u.value=value;master.value=old;uniforms.rig.value=oldRig}
   dirty=false;return
  }
  if(airPair){
@@ -363,7 +385,7 @@ function drawPair(){
  dirty=false;
 }
 function otherSide(){
- if(filmPair)cutStage=(cutStage+1)%filmCuts.length;else if(airPair)cutStage=(cutStage+1)%airCuts.length;else if(equipPair)cutStage=(cutStage+1)%equipmentCuts.length;else if(lightPair)cutStage=(cutStage+1)%cutNames.length;else cleanSide=!cleanSide;
+ if(deckPair)cutStage=(cutStage+1)%deckCuts.length;else if(filmPair)cutStage=(cutStage+1)%filmCuts.length;else if(airPair)cutStage=(cutStage+1)%airCuts.length;else if(equipPair)cutStage=(cutStage+1)%equipmentCuts.length;else if(lightPair)cutStage=(cutStage+1)%cutNames.length;else cleanSide=!cleanSide;
  ui();if(test)drawPair()
 }
 $('pairToggle').onclick=otherSide;
@@ -371,8 +393,8 @@ function compare(materials=false){
  resetInput();comp=!comp;
  if(comp){
   const mask=uniforms.diagnostic.value;if(mask)channel(0);
-  setPick(false);filmPair=materials==='film';airPair=materials==='air';equipPair=materials==='works';lightPair=materials==='lights';cutStage=0;
-  pair=materials===true||filmPair||lightPair||equipPair||airPair;
+  setPick(false);deckPair=materials==='deck';filmPair=materials==='film';airPair=materials==='air';equipPair=materials==='works';lightPair=materials==='lights';cutStage=0;
+  pair=materials===true||deckPair||filmPair||lightPair||equipPair||airPair;
   cleanSide=false;
   if(pair)$('help').hidden=true;
   frozen={shot:uniforms.shotFocus.value,manual:uniforms.manualFocus.value,mask,pos:cam.position.clone(),yaw,pitch,fov,view,fly,clock,paused,tour};
@@ -380,7 +402,7 @@ function compare(materials=false){
   if(!pair){clock=0;stop(0);focusAt(0)}
   split(innerWidth*.5);
  }else{
-  if(pair){$('baseline').width=$('baseline').height=1;pair=false;lightPair=false;equipPair=false;airPair=false;filmPair=false}
+  if(pair){$('baseline').width=$('baseline').height=1;pair=false;lightPair=false;equipPair=false;airPair=false;filmPair=false;deckPair=false}
   ({yaw,pitch,fov,view,fly,clock,paused,tour}=frozen);
   if(frozen.mask&&revision!=='old'&&finishMode!=='legacy')channel(frozen.mask);
   uniforms.shotFocus.value=frozen.shot;uniforms.manualFocus.value=frozen.manual;focusUI();
@@ -414,7 +436,7 @@ async function sound(){
  await ctx.resume();let on=$('sound').getAttribute('aria-pressed')!=='true';
  press('sound',on);master.gain.setTargetAtTime(on?.64:0,ctx.currentTime,.18)
 }
-const actions={filmCompare:()=>compare('film'),filmButton:()=>compare('film'),airCompare:()=>compare('air'),airButton:()=>compare('air'),bayCompare:()=>compare('works'),worksButton:()=>compare('works'),lightCompare:()=>compare('lights'),matCompare:()=>compare(true),next:()=>seek(view+1),prev:()=>seek(view-1),shot:()=>seek(view),tour:tourMode,pause:togglePause,fly:toggleFly,compare,refEnd:compare,settings:toggleHelp,hide:toggleHud,restore:toggleHud,sound};
+const actions={deckButton:()=>compare('deck'),filmCompare:()=>compare('film'),filmButton:()=>compare('film'),airCompare:()=>compare('air'),airButton:()=>compare('air'),bayCompare:()=>compare('works'),worksButton:()=>compare('works'),lightCompare:()=>compare('lights'),matCompare:()=>compare(true),next:()=>seek(view+1),prev:()=>seek(view-1),shot:()=>seek(view),tour:tourMode,pause:togglePause,fly:toggleFly,compare,refEnd:compare,settings:toggleHelp,hide:toggleHud,restore:toggleHud,sound};
 for(const [id,fn] of Object.entries(actions))$(id).onclick=fn;
 for(const el of $('looks').children)el.onclick=()=>style(+el.dataset.look);
 $('expo').oninput=e=>{uniforms.ev.value=.785*Math.pow(2,+e.target.value);dirty=true};
@@ -439,8 +461,13 @@ addEventListener('keydown',e=>{
  if(e.code==='KeyV'){assembly(revision==='old'?'full':'old');return}
  if(e.code==='KeyX'){assembly(revision==='frame'?'full':'frame');return}
  if(comp){if(['KeyC','Escape'].includes(e.code))compare();return}
- if(e.code==='Enter'){e.preventDefault();compare('film');return}
+ if(e.code==='Enter'){e.preventDefault();compare(e.shiftKey?'deck':'film');return}
  if(e.code==='Slash'){cinema(!uniforms.cinema.value);message(uniforms.cinema.value?'映像　/　v0.7.0':'映像　/　v0.6.0');return}
+ if(e.code==='Minus'){
+  if(uniforms.deckFX.value&&uniforms.rig.value)floorFinish(false);else showFloor();
+  message(uniforms.deckFX.value?'甲板と金属　/　v0.8.0':'甲板と金属　/　v0.7.0');return
+ }
+ if(e.code==='Comma'){$('help').hidden=true;seek(view<28||view>=31?28:view+1);return}
  if(e.code==='Period'){$('help').hidden=true;seek(view<25||view>=27?25:view+1);return}
  if(e.code==='KeyY'){air(!$('airEnabled').checked);message($('airEnabled').checked?'大気　/　v0.6.0':'大気　/　v0.5.0');return}
  if(e.code==='KeyO'){$('help').hidden=true;seek(view<22||view>=24?22:view+1);return}
@@ -471,13 +498,13 @@ function loop(now){
    if(!paused&&!document.hidden&&$('quality').value==='auto'&&fps>0&&fps<33&&autoScale>.62){
      if(++reduce>=2){autoScale=Math.max(.62,autoScale*.84);layout();reduce=0}
    }else reduce=0;
-   $('status').textContent='v0.7.0   /   '+canvas.width+' × '+canvas.height+'   /   '+(paused?'HOLD':fps.toFixed(0)+' FPS')+'   /   '+(hdr?'HDR':'LDR');
+   $('status').textContent='v0.8.0   /   '+canvas.width+' × '+canvas.height+'   /   '+(paused?'HOLD':fps.toFixed(0)+' FPS')+'   /   '+(hdr?'HDR':'LDR');
    start=now;frames=0
  }
  requestAnimationFrame(loop)
 }
 layout();seek(0);style(0);$('start').hidden=true;
-window.meridian={version:'0.7.0',cinema,lensGain,focusAt,air,airGain,equipment,lighting,lightGain,select:seek,style,assembly,treatment,channel,stats:()=>({cinema:!!uniforms.cinema.value,focus:uniforms.manualFocus.value||uniforms.shotFocus.value,samples:capture.samples,air:!!(uniforms.airModel.value&&uniforms.rig.value&&uniforms.atmo.value),airGains:airKeys.map(k=>uniforms[k].value),equipment:works.mask,lighting:!!uniforms.rig.value,gains:gainKeys.map(k=>uniforms[k].value),view,mode,revision,finishMode,wear:uniforms.useLevel.value,channel:uniforms.diagnostic.value,fly,comp,pair,paused,tour,clock,position:cam.position.toArray(),yaw,pitch,frames,triangles:renderer.info.render.triangles,hdr})};
+window.meridian={floorFinish,floorGain,version:'0.8.0',cinema,lensGain,focusAt,air,airGain,equipment,lighting,lightGain,select:seek,style,assembly,treatment,channel,stats:()=>({floor:!!uniforms.deckFX.value,floorGains:deckKeys.map(k=>uniforms[k].value),cinema:!!uniforms.cinema.value,focus:uniforms.manualFocus.value||uniforms.shotFocus.value,samples:capture.samples,air:!!(uniforms.airModel.value&&uniforms.rig.value&&uniforms.atmo.value),airGains:airKeys.map(k=>uniforms[k].value),equipment:works.mask,lighting:!!uniforms.rig.value,gains:gainKeys.map(k=>uniforms[k].value),view,mode,revision,finishMode,wear:uniforms.useLevel.value,channel:uniforms.diagnostic.value,fly,comp,pair,paused,tour,clock,position:cam.position.toArray(),yaw,pitch,frames,triangles:renderer.info.render.triangles,hdr})};
 if(test){
  window.refocus=m=>{focusAt(m);optics.develop(true)};
  window.micro=dx=>{cam.setViewOffset(canvas.width,canvas.height,dx,0,canvas.width,canvas.height);render(clock,true);cam.clearViewOffset()};

@@ -13,7 +13,7 @@ with sync_playwright() as p:
  assert any(m['name']=='works:cable anchors' for m in groups[2])
  print('Final geometry',[sum(o['triangles'] for o in l) for l in groups],flush=True)
  assert page.evaluate('hoseTest().maxError')<.00001
- for i in range(28):
+ for i in range(32):
   state=page.evaluate('i=>snap(i,i>16?0:i%3)',i)
   assert state['equipment']==7 and state['view']==i and state['triangles']>180000
  page.keyboard.press('k')

@@ -1,10 +1,10 @@
 """Encode the browser renders, wiping only between shots of identical camera & time."""
 from pathlib import Path
 import os,sys,subprocess
-base=Path('../capture070')
-out=sys.argv[1] if len(sys.argv)>1 else 'Meridian-v070.mp4'
+base=Path('../capture080')
+out=sys.argv[1] if len(sys.argv)>1 else 'Meridian-v080.mp4'
 font=os.getenv('FONT','/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf')
-names={'prev':'v0.6.0    /    PBR','now':'v0.7.0    /    PBR'}
+names={'prev':'v0.7.0    /    PBR','now':'v0.8.0    /    PBR','dry':'DRY    /    0.00','wet':'WET    /    1.75'}
 def run(args):
  subprocess.run(['ffmpeg','-y','-loglevel','error','-filter_complex_threads','2','-filter_threads','2']+args,check=True)
 def deco(title,tag,right=False):
@@ -24,14 +24,11 @@ def wipe(n,title,states):
   filters.append(f'[{prev}][src{i}]xfade=transition=wipeleft:duration=0.97:offset={offset:.2f}[mix{i}]')
   offset+=1.27;prev=f'mix{i}'
  run(args+['-filter_complex',';'.join(filters),'-map','['+prev+']']+target())
-def track(n,title,look):
- run(['-framerate','30','-i',str(base/('cut%d-%%03d.jpg'%n)),'-vf','fps=30,scale=in_range=full:out_range=tv,format=yuv444p,'+deco(title,'v0.7.0    /    '+look)]+target())
 wipe(0,'MERIDIAN    /    ORBITAL SERVICE BAY',['prev','now'])
-wipe(25,'01    /    VISOR     +     HIGHLIGHT ROLLOFF',['prev','now'])
-wipe(11,'02    /    ARMOUR     +     DEPTH OF FIELD',['prev','now'])
-track(0,'02    /    PAINT TO BACKGROUND','FOCUS PULL')
-wipe(26,'03    /    DECK LIGHTS     +     HALATION',['prev','now'])
-track(1,'03    /    DECK TO STAIRS','FOCUS PULL')
-wipe(27,'04    /    ORBITAL WINDOW     +     FINE EDGES',['prev','now'])
+wipe(28,'01    /    WET DECK     +     CONTACT',['prev','now'])
+wipe(29,'02    /    GUIDE LIGHTS     +     PAINT',['prev','now'])
+wipe(30,'03    /    DRAINAGE     +     SCORING',['prev','now'])
+wipe(31,'04    /    BRUSHED METAL',['prev','now'])
+wipe(29,'05    /    SURFACE FILM     +     COVERAGE',['dry','wet'])
 (base/'reel.txt').write_text(''.join('file '+f.name+'\n' for f in clips))
 run(['-f','concat','-safe','0','-i',str(base/'reel.txt'),'-c','copy','-movflags','+faststart',out])

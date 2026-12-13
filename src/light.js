@@ -87,7 +87,7 @@ float lobe(vec3 N,vec3 V,vec3 L,float rough){
  float d=max(0.,dot(N,H));float t=(d*a2-d)*d+1.;
  return min(26.,a2/(3.14159*t*t+.00003))*.24;
 }
-`+stageLight+`
+`+stageLight+deckFinish+`
 void main(){
  vec3 P=pos;vec3 N=normalize(nrm),V=normalize(cameraPosition-P);float dist=distance(cameraPosition,P);
  float k=floor(code+.5);
@@ -161,7 +161,7 @@ void main(){
    float marks=shape(d.x-.151,.033,aa)*shape(d.y-.193,.053,aa)*step(.41,fract(d.y*44.));
    albedo*=1.-marks*.42;
  }
- if(k==13.){
+ if(k==13.&&(deckFX<.5||rig<.5)){
    // Grooves, expansion joints, maintenance covers and yellow runway lines.
    uv=P.xz;vec2 d=abs(fract(uv/vec2(2.35,2.98)+.5)-.5)*vec2(2.35,2.98);
    float e=min(d.x,d.y);
@@ -257,13 +257,19 @@ void main(){
    vec3 skylight=vec3(3.34,3.72,4.17)*nl*s*(.12+.88*arch);
    vec3 front=vec3(.51,.419,.317)*(nf+.18)*(.096+.93*stage+1.34*lift+.37*beam);
    vec3 reflection=boxReflection(P,R,rough);
+   if(deckFX>.5&&alloyPower>0.&&k==2.&&dist<18.){
+    float polish=ns(uv*vec2(.038,.76))-.5;
+    reflection=brushed(P,R,N,rough,reflection,polish);
+    spec*=1.+alloyPower*(.092+.29*polish);
+   }
    vec3 schlick=f0+(1.-f0)*hi*.63;
    indirect=reflectionPower*(reflection*(.79+metal*.64)+env(R,P,rough)*(.14+.24*lift))*schlick*(1.-.76*rough);
    diffuse=vec3(.035,.052,.06)+gi*vec3(1.65,1.55,1.24)+cold+skylight+front+spill;
    spec=spec*(.57+.77*stage)+amber*work.y*(f0+.01);
    rim=vec3(.67,.844,1.)*fres*(.03+.87*nl*s*arch+.39*hatch*slant);
    if(k==13.){
-     glow=waterline(P,V,albedo,rough,fine,s,gi)+spill*vec3(.115,.1,.09);
+     if(deckFX>.5)glow=serviceFloor(P,V,s,gi,spill,albedo);
+     else glow=waterline(P,V,albedo,rough,fine,s,gi)+spill*vec3(.115,.1,.09);
      diffuse=spec=indirect=rim=vec3(0.);
    }
  }

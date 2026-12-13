@@ -1,5 +1,5 @@
 <!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MERIDIAN / ORBITAL SERVICE BAY · v0.7.0</title>
+<title>MERIDIAN / ORBITAL SERVICE BAY · v0.8.0</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:#080e15;color:#f9fbff;font:13px system-ui,"Yu Gothic UI",sans-serif;-webkit-user-select:none;user-select:none}body{--safeX:max(22px,env(safe-area-inset-left),env(safe-area-inset-right));--safeY:max(20px,env(safe-area-inset-bottom));--a:#ffb65c;--glass:rgba(8,15,22,.78);--line:1px solid #c3dfff40}
 #view,#ref,#hud{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none}#view{cursor:grab}#view:active{cursor:grabbing}#hud{pointer-events:none;background:linear-gradient(180deg,#0006,transparent 13%,transparent 84%,#020913a8)}
@@ -98,6 +98,15 @@ button:hover{background:#9cc2fc21}button:focus-visible{outline:2px solid var(--a
 @media(max-width:1390px){#bayCompare span{display:none}}
 @media(max-width:1220px) and (min-width:1061px){#tools button{padding:0 6px}}
 @media(max-width:700px){#tools #filmCompare{display:none}}
+#deckSection{border-bottom:var(--line);margin-bottom:14px}
+#deckSection label[for]{display:grid;grid-template-columns:1fr 42px auto}
+#deckSection input[type=range]{width:clamp(101px,33vw,128px)}
+#deckViews,#deckActions{display:grid;gap:4px;grid-template-columns:1fr 1fr;margin:6px 0}
+#deckActions{grid-template-columns:1.6fr 1fr}
+#deckSection button{background:#192a36;border:var(--line);border-radius:4px;height:33px;padding:0 5px;font-size:12px}
+#deckSection button:hover{background:#334853}
+#deckSection #deckButton{background:#33291f;color:#ffd49e;border-color:#b98c55}
+#deckSection p{color:#bed2df;line-height:1.64}
 </style></head>
 <body>
 <canvas id="view" aria-label="軌道ステーションの第1整備格納庫"></canvas>
@@ -136,6 +145,15 @@ button:hover{background:#9cc2fc21}button:focus-visible{outline:2px solid var(--a
 <div class="group"><button id="compare" title="正面で目標画と比較 C" aria-label="目標画と比較"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 2v20M8 9l-2 3 2 3m8-6 2 3-2 3"/></svg><span>目標画と比較</span></button></div>
 </div>
 <aside hidden id="help">
+<div id="deckSection"><h2>甲板と金属</h2>
+<div id="deckViews"><button data-floor="28">29　水膜</button><button data-floor="29">30　誘導灯</button><button data-floor="30">31　排水溝</button><button data-floor="31">32　ロッド</button></div>
+<label>新しい床と金属　−<input type="checkbox" id="deckFX" checked></label>
+<label for="wetPower">濡れ<output id="wetPowerOut" for="wetPower">100%</output><input type="range" id="wetPower" min="0" max="2" step=".05" value="1"></label>
+<label for="grainPower">擦り傷・汚れ<output id="grainPowerOut" for="grainPower">100%</output><input type="range" id="grainPower" min="0" max="2" step=".05" value="1"></label>
+<label for="alloyPower">金属の光沢<output id="alloyPowerOut" for="alloyPower">100%</output><input type="range" id="alloyPower" min="0" max="2" step=".05" value="1"></label>
+<label for="runwayPower">誘導灯の反射<output id="runwayPowerOut" for="runwayPower">100%</output><input type="range" id="runwayPower" min="0" max="2" step=".05" value="1"></label>
+<div id="deckActions"><button id="deckButton">床と金属の比較</button><button id="deckReset">初期値</button></div>
+<p>「,」で4視点を巡回。Shift＋Enter で左右比較、N で左の条件を変更。ピントは下の「映像とレンズ」から指定できます。</p></div>
 <div id="filmSection"><h2>映像とレンズ</h2>
 <div id="filmViews"><button data-film="25">26　バイザー</button><button data-film="26">27　誘導灯</button><button data-film="27">28　軌道</button></div>
 <label>映像処理　v0.7.0　/<input type="checkbox" id="cinema" checked></label>
