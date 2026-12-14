@@ -1,6 +1,6 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict');
 const source=['weight','gait','run','boost','jump','pilot','lock','range'].map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n');
-const {rangeState,rangeAdvance,kiteRange,kiteAt,selectKite,arcDelta,fieldLimit}=vm.runInNewContext(source+';({rangeState,rangeAdvance,kiteRange,kiteAt,selectKite,arcDelta,fieldLimit})');
+const {rangeState,rangeAdvance,kiteRange,kiteAt,nearestKite,selectKite,arcDelta,kiteDirection,fieldLimit}=vm.runInNewContext(source+';({rangeState,rangeAdvance,kiteRange,kiteAt,nearestKite,selectKite,arcDelta,kiteDirection,fieldLimit})');
 const dt=1/120;
 for(const mode of ['hover','fast','hold','float']){
  for(const sign of [-1,1]){
@@ -49,3 +49,31 @@ for(const id of [1,2]){
  }
 }
 console.log('Rate independence, signed yaw, transitions, clearance and mobile targets OK');
+{
+ const p=rangeState(5.624,0);p.autoFocus=true;
+ assert(kiteDirection(p,1)===1&&kiteDirection(p,-1)===2);
+ p.x=94;p.z=10;p.yaw=p.camYaw=-Math.PI/2;
+ rangeAdvance(p,{},.28);assert.equal(p.focus,0);
+ rangeAdvance(p,{},.08);assert.equal(p.focus,1);
+ p.x=0;p.z=104;p.yaw=p.camYaw=Math.PI;p.focus=0;
+ rangeAdvance(p,{},.4);assert.equal(p.focus,-1);
+ p.z=84;
+ rangeAdvance(p,{},.12);assert.equal(p.focus,-1);
+ rangeAdvance(p,{},.1);assert.equal(p.focus,0);
+ selectKite(p,-1);p.autoFocus=false;
+ rangeAdvance(p,{},1);assert.equal(p.focus,-1);
+}
+console.log('Directional selection, hysteresis, transfer and explicit release OK');
+for(const id of [0,1,2]){
+ for(const time of [0,1.3,4.7,13.2]){
+  const p=rangeState(5.624,(id+1)%3);
+  selectKite(p,-1);
+  const a=kiteAt(id,time);
+  Object.assign(p,{time,x:a.x,z:a.z+9,y:28,yaw:0,camYaw:0});
+  // The nearest drone is directly behind, different from the previous lock.
+  assert.equal(nearestKite(p),id);
+  assert.equal(p.focus,-1);
+  assert.equal(p.lastFocus,(id+1)%3);
+ }
+}
+console.log('Nearest target independent of altitude, viewing direction and previous lock OK');

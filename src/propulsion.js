@@ -123,6 +123,7 @@ function makeBoostPack(){
     direction.set(s*.22+b.lateral*(small?.82:1.17),-.39-.62*(1.-Math.abs(b.forward)),
       small?-b.forward+brake*.63:Math.min(-.22,-b.forward));
    }
+   if(b.climb)direction.y-=.92*b.climb;
    if(b.vector){
     if(small||b.vector>0)direction.z-=1.72*b.vector;
     else direction.x-=s*.33*b.vector;

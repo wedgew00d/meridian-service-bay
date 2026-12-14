@@ -1,17 +1,21 @@
-// The camera looks along the nose. +strafe goes screen right, independent
-// of facing. Positions, event origins and velocities are in metres.
+// yaw is the movement and lock reference. The visual hull adds faceOffset.
+// +strafe goes screen right. Positions, event origins and velocities are in metres.
 const fieldLimit=104,rangeStep=1/120;
+// Scale the launch and gravity together to keep the original cancel rhythm.
+// Velocities are in m/s, acceleration and braking in m/s².
+const flightCeiling=28,launchSpeed=23.8,fallLimit=38;
 const hoverSpeed=12,fastHover=16,groundRecharge=1.65,airRecharge=.26;
-const boostCost=.213,cruiseDrain=.285,cruiseSpeed=29;
+const boostCost=.213,cruiseDrain=.285,cruiseSpeed=58;
 const radialClamp=(x,z,max=1)=>{const k=Math.min(1,max/(Math.hypot(x,z)||1));return [x*k,z*k]};
 const slew=(a,b,d)=>a+Math.max(-d,Math.min(d,b-a));
 function rangeState(scale=5.624,focus=-1){
  const p=pilotState(scale);
- Object.assign(p,{field:true,focus:-1,lastFocus:0,lockMix:0,nearFocus:0,panBias:0,aimPitch:0,x:0,z:43,y:0,vx:0,vz:0,vy:0,yaw:Math.PI,turn:0,steer:0,
+ Object.assign(p,{field:true,autoFocus:false,farPick:false,searchTime:0,contact:-1,lostTime:0,focus:-1,lastFocus:0,lockMix:0,nearFocus:0,panBias:0,aimPitch:0,x:0,z:43,y:0,vx:0,vz:0,vy:0,yaw:Math.PI,turn:0,steer:0,
   fuel:1,refill:0,boost:0,linked:false,sustain:false,needsRelease:false,boostDir:[0,-1],boostAge:5,jumpAge:4,
   pending:-1,air:false,lift:false,
-  bank:0,surge:0,camYaw:Math.PI,arc:'',carryJump:false,
-  stepAge:4,stepOpen:false,stepBuffer:0,stepDir:[0,0],nextStep:[0,0],nextBoost:[0,0],
+  facing:'auto',faceOffset:0,faceRate:0,faceHold:0,faceTail:0,faceSense:-1,
+  hullBank:0,hullDrive:0,tuck:0,bank:0,surge:0,camYaw:Math.PI,arc:'',carryJump:false,
+  carryMask:0,autoJet:false,hotBrake:false,stepAge:4,stepOpen:false,stepBuffer:0,stepDir:[0,0],nextStep:[0,0],nextBoost:[0,0],
   impulseAge:4,kickX:0,kickZ:0,impulse:0,stopAge:4,stopPower:0,brace:0,
   followX:0,followZ:0,stepLean:0,floatPose:0,coastPose:0,
   tiltCam:0,frontSpeed:0,rightSpeed:0,vent:0,glide:0,angular:0,braking:0,streak:0});
@@ -42,19 +46,25 @@ function kickFeedback(p,dir,intensity){
  vaporEvent(p,1,p.x,p.z,p.y,-dir[0],-dir[1],intensity);
  p.smokeClock=.051;
 }
-function startStep(p){
+// These bits record which continuous inputs actually started the step.
+// Returning to neutral disarms the link, even if the same key is tapped later.
+function startStep(p,i,dx,dz){
+ p.autoJet=false;p.hotBrake=true;
+ const dot=p.nextStep[0]*dx+p.nextStep[1]*dz;
+ p.carryMask=(dot>.28?1:0)|(i.evadeHeld?2:0);
  p.stepBuffer=p.jetBuffer=p.boost=0;p.stepAge=0;p.stepOpen=true;
  p.jetCool=.12;p.fuel-=stepCost;p.refill=.27;p.arc='';
  p.stepDir=p.nextStep;p.pending=-1;
- if(p.air)p.vy=Math.max(-2.7,p.vy*.38);
+ if(p.air)p.vy=Math.max(-5.4,p.vy*.38);
  kickFeedback(p,p.stepDir,.78);
 }
 function floatStep(p){
  const [ux,uz]=p.stepDir,ground=!p.air;
- const speed=Math.max(22,Math.min(26.8,p.vx*ux+p.vz*uz));
+ p.carryMask=0;
+ const speed=Math.max(31,Math.min(39,p.vx*ux+p.vz*uz));
  p.vx=ux*speed;p.vz=uz*speed;
  p.stepOpen=false;p.jumpBuffer=0;p.air=true;p.jumpAge=0;
- p.arc='float';p.vy=8.15+Math.max(0,p.vy)*.34;p.airUsed=false;
+ p.arc='float';p.vy=16.3+Math.max(0,p.vy)*.34;p.airUsed=false;
  p.fuel-=hopCost;p.refill=.23;
  if(ground)rangeEmit(p,2,.44);
  else vaporEvent(p,0,p.x,p.z,p.y,-ux,-uz,.55);
@@ -70,15 +80,52 @@ function carryArc(p,dx,dz,m,dt){
  const dot=nx*dx+nz*dz,cross=nx*dz-nz*dx;
  const a=steer*cross*dt*(soft?2.85:2.06),ca=Math.cos(a),sa=Math.sin(a);
  let next=v*Math.exp(-dt*(soft?.49:.43));
- if(dot<0)next=Math.max(0,next+dot*steer*dt*32);
+ if(dot<0)next=Math.max(0,next+dot*steer*dt*(p.hotBrake?64:32));
  if(next<7.9&&m>.05)return [dx*8.15,dz*8.15,24];
  return [(nx*ca-nz*sa)*next,(nz*ca+nx*sa)*next,55];
+}
+// Resolve the hull from actual travel, never from the raw stick. Project the
+// result back into hull space for the pose and nozzles, not for the controls.
+function bodyYaw(p){return p.yaw+p.faceOffset}
+function faceTravel(p,quick,dt){
+ const allowed=p.facing!=='fixed'&&(p.focus<0||p.facing==='auto')&&p.faceHold<=0;
+ p.faceHold=Math.max(0,p.faceHold-dt);
+ if(!allowed||p.stepOpen||(p.arc==='float'&&!quick))p.faceTail=0;
+ else if(quick)p.faceTail=.12;
+ else if(!(p.air&&p.arc==='coast'&&p.v>18))p.faceTail=Math.max(0,p.faceTail-dt);
+ const travel=p.faceTail>0&&(quick||p.v>14);
+ let angle=0;
+ if(travel){
+  angle=p.v>4?Math.atan2(-p.rightSpeed,p.frontSpeed):p.faceOffset;
+  // Exactly aft has two equivalent solutions. Carry the last turn side
+  // through the seam so stick noise cannot reverse the initial pivot.
+  if(Math.abs(angle)<2.95&&Math.abs(angle)>.16)p.faceSense=Math.sign(angle);
+  if(Math.abs(angle)>Math.PI-.035)angle=p.faceSense*Math.PI;
+ }
+ let delta=arcDelta(angle-p.faceOffset);
+ if(Math.abs(delta)>Math.PI-.09){
+  const side=travel?(Math.abs(p.faceRate)>1?Math.sign(p.faceRate):p.faceSense):-Math.sign(p.faceOffset);
+  delta=Math.abs(delta)*side;
+ }
+ // Ease into and out of a finite turn even for a 180-degree direction flip.
+ const limit=travel?16:12;
+ const desired=Math.max(-limit,Math.min(limit,delta*(travel?23:18)));
+ p.faceRate+=(desired-p.faceRate)*(1-Math.exp(-dt*64));
+ p.faceOffset+=p.faceRate*dt;
+ if(Math.abs(delta)<.0002&&Math.abs(p.faceRate)<.01){p.faceOffset=angle;p.faceRate=0}
+ const c=Math.cos(p.faceOffset),s=Math.sin(p.faceOffset);
+ const across=p.rightSpeed*c+p.frontSpeed*s,ahead=p.frontSpeed*c-p.rightSpeed*s;
+ const gain=gaitEase((1-c)*4);
+ const lateral=across/Math.max(13,p.v),forward=ahead/Math.max(14,p.v);
+ p.hullBank=slew(p.hullBank,p.bank+(lateral-p.bank)*gain,dt*9.5);
+ p.hullDrive=slew(p.hullDrive,p.surge+(forward-p.surge)*gain,dt*9.5);
 }
 function rangeTick(p,i){
  const dt=rangeStep;
  p.time+=dt;p.footAge+=dt;p.land+=dt;p.jetCool-=dt;p.jumpBuffer-=dt;p.jetBuffer-=dt;
  p.refill-=dt;p.airJet+=dt;p.boostAge+=dt;p.jumpAge+=dt;p.smokeClock-=dt;
  p.history=p.history.filter(e=>p.time-e.birth<e.life);
+ if(p.autoFocus)assistKite(p,dt);
  const yaw0=p.yaw;
  p.lockMix=slew(p.lockMix,p.focus>=0?1:0,dt*2.9);
  const target=p.focus>=0?trackKite(p,i,dt):null;
@@ -93,23 +140,36 @@ function rangeTick(p,i){
  const si=Math.sin(p.yaw),co=Math.cos(p.yaw);
  const [side,fw]=radialClamp(i.side||0,i.forward||0);
  const dx=si*fw-co*side,dz=co*fw+si*side,m=Math.hypot(dx,dz);
+ if(!i.evadeHeld)p.carryMask&=~2;
+ if(m<.18||(!p.autoJet&&p.stepOpen&&dx*p.stepDir[0]+dz*p.stepDir[1]<.1))p.carryMask&=~1;
  if(!i.boostHeld)p.linked=false;
- if(p.refill<=0&&!p.lift&&!p.linked)p.fuel=Math.min(1,p.fuel+dt*(p.air?airRecharge:groundRecharge));
+ // Transfer thrust before processing a same-tick release of the step input.
+ if(p.autoJet&&i.boostHeld&&p.jetBuffer>0){
+  p.linked=true;p.autoJet=false;p.carryMask=0;p.jetBuffer=0;
+ }
+ if(!p.carryMask)p.autoJet=false;
+ if(p.refill<=0&&!p.lift&&!p.linked&&!p.carryMask)p.fuel=Math.min(1,p.fuel+dt*(p.air?airRecharge:groundRecharge));
  p.stepAge+=dt;p.stepBuffer-=dt;p.impulseAge+=dt;p.stopAge+=dt;
- if(p.stepAge>stepWindow)p.stepOpen=false;
+ // Let a buffered jump or a second step win through the last cancel tick.
+ if(p.stepOpen&&p.stepAge>stepWindow){
+  p.stepOpen=false;
+  if(p.carryMask&&!p.linked&&p.fuel>0&&p.jumpBuffer<=0){
+   p.autoJet=true;p.boostDir=p.stepDir.slice();p.arc='';
+  }else p.carryMask=0;
+ }
  if(p.stepBuffer>0&&p.stepAge>=.245&&p.jetCool<.16&&p.fuel>=stepCost){
-  startStep(p);
+  startStep(p,i,dx,dz);
  }else if(p.jetBuffer>0&&p.jetCool<=0&&p.fuel>=boostCost){
   p.jetBuffer=0;p.jetCool=.256;p.boost=.315;p.boostAge=0;p.fuel-=boostCost;p.refill=.32;
-  p.linked=!!i.boostHeld;
+  p.linked=!!i.boostHeld;p.autoJet=false;p.carryMask=0;p.hotBrake=true;
   p.boostDir=p.nextBoost;p.arc='';p.stepOpen=false;p.stepBuffer=0;
-  if(p.air){p.vy=Math.max(-2,p.vy*.66);p.airJet=0}
+  if(p.air){p.vy=Math.max(-4,p.vy*.66);p.airJet=0}
   kickFeedback(p,p.boostDir,1);
  }
  // One ignition. A held button feeds the same jets without replaying
  // the launch, recoil, smoke burst or jump impulse. A step takes priority.
- if(p.fuel<=0)p.linked=false;
- p.sustain=p.linked&&p.boost<=0&&!p.stepOpen&&!(p.arc==='float'&&p.jumpAge<.235);
+ if(p.fuel<=0){p.linked=p.autoJet=false;p.carryMask=0}
+ p.sustain=(p.linked||p.autoJet)&&p.boost<=0&&!p.stepOpen&&!(p.arc==='float'&&p.jumpAge<.235);
  if(p.sustain){
   p.fuel=Math.max(0,p.fuel-cruiseDrain*dt);
   p.refill=.16;
@@ -124,7 +184,7 @@ function rangeTick(p,i){
  if(p.pending>=0){
   p.pending-=dt;
   if(p.pending<=0){
-   p.pending=-1;p.air=true;p.jumpAge=0;p.vy=11.9;p.airUsed=false;
+   p.pending=-1;p.air=true;p.jumpAge=0;p.vy=launchSpeed;p.airUsed=false;
    p.arc=p.carryJump?'coast':'';
    rangeEmit(p,2,.72);
   }
@@ -132,11 +192,13 @@ function rangeTick(p,i){
  const quick=p.boost>0||p.sustain,step=p.stepOpen&&p.stepAge<stepThrust;
  const speed=i.run?fastHover:hoverSpeed;
  let goalX=dx*speed,goalZ=dz*speed;
- let acceleration=quick?243:p.air?(m>.05?29:11):m>.05?59:44;
+ let acceleration=quick?486:p.air?(m>.05?29:11):m>.05?59:44;
+ // Scale the stop together with the impulse so the glide time does not double.
+ if(!quick&&p.hotBrake)acceleration*=2;
  if(step){
-  const pace=29.2-5.2*gaitEase((p.stepAge-.165)/.09);
+  const pace=58.4-10.4*gaitEase((p.stepAge-.165)/.09);
   goalX=p.stepDir[0]*pace;goalZ=p.stepDir[1]*pace;
-  acceleration=448;
+  acceleration=896;
  }else if(p.sustain){
   // Retain the last strafe angle at neutral. Turn with the pilot and
   // slew world velocity so a direction change has a finite braking arc.
@@ -146,17 +208,17 @@ function rangeTick(p,i){
    p.boostDir=[x*c+z*s,z*c-x*s];
   }
   goalX=p.boostDir[0]*cruiseSpeed;goalZ=p.boostDir[1]*cruiseSpeed;
-  acceleration=112;
+  acceleration=224;
  }else if(quick){
   const [bx,bz]=p.boostDir;
   const bend=.33*gaitEase(p.boostAge/.31);
-  goalX=bx*(29-7*bend)+dx*16*bend;goalZ=bz*(29-7*bend)+dz*16*bend;
+  goalX=bx*(58-14*bend)+dx*32*bend;goalZ=bz*(58-14*bend)+dz*32*bend;
  }else if(p.air&&p.arc){
   [goalX,goalZ,acceleration]=carryArc(p,dx,dz,m,dt);
  }else if(p.pending>0&&p.carryJump){
   goalX=p.vx;goalZ=p.vz;
  }else if(p.stepOpen&&!p.air){
-  acceleration=65;
+  acceleration=130;
  }
  const [ax,az]=radialClamp(goalX-p.vx,goalZ-p.vz,acceleration*dt);
  const v0=p.v,oldX=p.vx,oldZ=p.vz;
@@ -170,29 +232,39 @@ function rangeTick(p,i){
   p[axis]=Math.max(-fieldLimit,Math.min(fieldLimit,p[axis]+p[key]*dt));
  }
  p.v=Math.hypot(p.vx,p.vz);
+ if(!step&&!quick&&!p.air&&p.v<=speed*m+.001)p.hotBrake=false;
  p.rightSpeed=-co*p.vx+si*p.vz;p.frontSpeed=si*p.vx+co*p.vz;
  p.lift=!!(p.air&&i.jumpHeld&&p.jumpAge>(p.arc==='float'?.235:.155)&&p.fuel>.003);
  if(p.air){
   if(p.lift){p.fuel=Math.max(0,p.fuel-.33*dt);p.refill=.22}
-  const gravity=p.arc==='float'?12.7+6*gaitEase((p.jumpAge-.56)/.38):19.1;
-  p.vy=Math.max(-19,Math.min(11.9,p.vy+(p.lift?(p.arc==='float'?7.4:1.35):-gravity)*dt));
+  const soft=p.arc==='float';
+  const gravity=soft?25.4+12*gaitEase((p.jumpAge-.56)/.38):38.2;
+  if(p.lift){
+   // Re-engaging thrust during descent arrests the fall before climbing.
+   const accel=p.vy<0?100:p.vy<10?48:soft?14.8:2.7;
+   p.vy=Math.min(launchSpeed,p.vy+accel*dt);
+  }else p.vy=Math.max(-fallLimit,p.vy-gravity*dt);
+  // Limit the last few metres of upward travel only. No hover assist on release.
+  if(p.vy>0)p.vy=Math.min(p.vy,Math.sqrt(2*90*Math.max(0,flightCeiling-p.y)));
   p.y+=p.vy*dt;
-  if(p.y>=14){p.y=14;p.vy=0}
+  if(p.y>=flightCeiling){p.y=flightCeiling;p.vy=0}
   if(p.y<=0&&p.vy<0){
-   p.hit=Math.min(1.2,Math.abs(p.vy)/12);p.air=false;p.land=0;p.landings++;p.y=p.vy=0;
+   p.hit=Math.min(1.2,Math.abs(p.vy)/24);p.air=false;p.land=0;p.landings++;p.y=p.vy=0;
    p.arc='';p.stepOpen=false;
+   if(!p.autoJet)p.carryMask=0;
    if(!quick)p.refill=Math.min(p.refill,.05);
    rangeEmit(p,2,p.hit);
   }
  }
  // Keep the HUD continuous at the fixed tick where the paid burst ends.
- if(p.fuel<=0)p.linked=p.sustain=false;
+ if(p.fuel<=0){p.linked=p.autoJet=p.sustain=false;p.carryMask=0}
  if(p.boost>0&&p.boost<=dt&&p.linked)p.sustain=true;
  p.boost=Math.max(0,p.boost-dt);
  p.needsRelease=!!i.boostHeld&&!p.linked&&!p.boost&&p.jetBuffer<=0;
  p.run=slew(p.run,gaitSat((p.v-hoverSpeed)/(fastHover-hoverSpeed)),dt*6);
  p.bank=slew(p.bank,Math.max(-1,Math.min(1,p.rightSpeed/13)),dt*6.7);
  p.surge=slew(p.surge,Math.max(-1,Math.min(1,p.frontSpeed/14)),dt*6.7);
+ faceTravel(p,quick,dt);
  const stopping=!quick&&!step&&!p.air&&v0-p.v>.18;
  p.braking=slew(p.braking,stopping?1:0,dt*10);
  if(stopping&&v0>10&&p.stopAge>.44){
@@ -207,9 +279,9 @@ function rangeTick(p,i){
  p.coastPose=slew(p.coastPose,p.arc==='coast'?1:0,dt*6);
  // Every ground translation is carried on the jets. While standing
  // still the pads settle together. No alternating foot contacts or taps.
- const moving=p.v>.001||Math.abs(p.yaw-yaw0)>1e-6;
+ const moving=p.v>.001||Math.abs(p.yaw-yaw0)>1e-6||Math.abs(arcDelta(p.faceOffset))>.065||Math.abs(p.faceRate)>3;
  const thrust=moving?.245+.14*gaitSat(p.v/hoverSpeed)+.115*p.run:0;
- p.vent=slew(p.vent,step?.95:quick?1:p.lift?.74:p.air?.13:thrust,dt*(quick||step?16:3.35));
+ p.vent=slew(p.vent,step?.95:quick?1:p.lift?.88:p.air?.13+.63*(1-gaitEase(p.jumpAge/.23)):thrust,dt*(quick||step?16:3.35));
  p.streak=slew(p.streak,quick||step?1:0,dt*6);
  p.glide=slew(p.glide,quick||step||moving?1:0,dt*(moving?6.1:4.9));
  if(p.smokeClock<=0&&(quick||step||p.vent>.32||p.lift)){
@@ -221,27 +293,34 @@ function rangeTick(p,i){
 function rangePose(p,dt,omega){
  const k=p.scale;
  const gait=gaitSat(p.v/4),slide=p.glide||0,air=p.air;
- const lift=gaitEase(p.y/1.72),free=Math.max(lift,slide);
+ const lift=gaitEase(p.y/3.44),free=Math.max(lift,slide);
  const sink=p.hit*gaitSat(p.land/.132)*(2-gaitSat(p.land/.132))*(1-gaitEase((p.land-.13)/.43));
  const pre=p.arc==="float"?0:p.pending>=0?1-p.pending/.108:1-gaitEase(p.jumpAge/.153);
  p.angular=slew(p.angular,Math.max(-1,Math.min(1,omega/3)),dt*8);
  const yawRate=p.angular;
- const strafe=p.bank,drive=p.surge;
+ const strafe=p.hullBank,drive=p.hullDrive;
  const brace=p.brace,skid=p.stepLean,hover=p.floatPose,coast=p.coastPose;
  const twist=7*strafe+6*yawRate+4*skid*strafe;
  const pitch=4+12*drive-7*p.braking+10*sink+6*pre-4*brace+5*coast+4*skid-5*hover;
  const cmd={waist:twist*1.5,pitch,lean:(7+6*skid+3*hover)*strafe-4*yawRate,neck:-twist*.77+7*yawRate,nod:2-.63*pitch};
+ // The head leads a turn. In an orbit the shoulders and visor keep a
+ // partial sightline on the contact, fading out naturally when flying aft.
+ const sweep=p.tuck=slew(p.tuck,gaitEase((1-Math.cos(p.faceOffset))*1.35)*p.streak*gaitEase(p.v/32),dt*6.8);
+ const lead=p.faceRate/16,track=p.focus<0?0:-Math.sin(p.faceOffset);
+ cmd.waist+=4*lead+12*track;
+ cmd.neck+=13*lead+26*track;
+ cmd.lean-=3.5*lead;cmd.pitch+=3*sweep;
  const targets={};
  for(const s of [-1,1]){
-  cmd['shoulder'+s]=2-13*drive+19*p.braking+12*s*strafe+lift*(18*s-4)+8*brace-9*coast+9*s*skid;
+  cmd['shoulder'+s]=2-13*drive+19*p.braking+12*s*strafe+lift*(18*s-4)+8*brace-9*coast+9*s*skid-6*sweep;
   cmd['spread'+s]=7+6*gait+12*lift+8*sink+5*hover+4*skid+Math.max(0,-10*s*strafe);
   cmd['elbow'+s]=25+15*gait+12*lift+7*sink;
   cmd['twist'+s]=-8-9*gait;cmd['grip'+s]=44+32*gait+14*lift;
   cmd['roll'+s]=-8*s*strafe;cmd['wrist'+s]=-6;
   const ride=slide*(.068+.009*p.run+.0025*Math.sin(p.time*4.6));
-  const up=p.y/k+ride+lift*(s<0?.136+.043*hover:.068+.034*coast);
-  const step=free*(s<0?.135+.038*hover:-.211-.036*coast)+s*strafe*.038*free;
-  targets[s]={step,stepX:s*(skid*.072+brace*.039)*free,heading:0,lift:up,pitch:free*(s<0?2:16),
+  const up=p.y/k+ride+(s>0?.042:.013)*sweep*(1-lift)+lift*(s<0?.136+.043*hover:.068+.034*coast);
+  const step=free*(s<0?.135+.038*hover:-.211-.036*coast)+s*strafe*.038*free-(s>0?.17:.055)*sweep;
+  targets[s]={step,stepX:s*(skid*.072+brace*.039)*free,heading:0,lift:up,pitch:free*(s<0?2:16)+(s>0?8:3)*sweep,
    stage:up>1e-8?'swing':'flat',anchorZ:step,nextZ:step};
  }
  // Shape the upper body response independently from the controls.
@@ -253,10 +332,12 @@ function rangePose(p,dt,omega){
  }
  const hit=p.hit*Math.exp(-4.5*p.land);
  const boost={drive:p.vent,glide:0,brake:p.braking*.7,impact:hit,heat:Math.max(p.vent,hit),accel:0,wake:0,
-  lateral:strafe,forward:drive};
+  lateral:strafe,forward:drive,climb:p.air?gaitSat(p.vy/18):0};
  const jump={height:p.y,vy:p.vy,age:p.land,bank:strafe,wave:0,radius:0};
+ // Bound overlapping landing, braking and takeoff compression before IK.
+ const squat=Math.min(.159,.065+.016*gait+.061*pre+.105*sink-.042*slide+.047*brace+.048*skid);
  return {commands:cmd,targets,offset:[-.044*strafe,
-   p.y/k-.065-.016*gait-.061*pre-.105*sink+.042*slide-.047*brace-.048*skid+.003*Math.sin(2.2*p.time),-.032+.04*drive],
+   p.y/k-squat+.003*Math.sin(2.2*p.time),-.032+.04*drive],
    pelvisAngles:[0,-twist*.52,4*strafe],walk:{jump,boost,travel:0,speed:p.v/k,dir:1,total:0,stepLength:0,inAir:air||slide>.01}};
 }
 function rangeAdvance(p,input,dt){
@@ -285,8 +366,16 @@ function rangeStatus(p){
 function rangeTape(i){
  return {
   focus:i===0?0:undefined,snap:i===0,
-  side:i<142?1:i<245?-1:i<428?1:0,forward:i>=255&&i<290?.62:0,
-  evade:i===36||i===142,boost:i===250,boostHeld:i>=250&&i<425,
-  jump:i===55||i===158||i===352,jumpHeld:false
+  side:i<155?1:i<362?-1:0,evade:i===8||i===173,
+  jump:i===22||i===212,jumpHeld:i>=212&&i<410
+ };
+}
+// A separate input recording keeps the earlier climb regression intact.
+function facingTape(i){
+ const back=i>=197&&i<262,left=i>=344&&i<455;
+ return {
+  focus:i===0?0:undefined,snap:i===0,
+  side:i>=6&&i<124?1:left?-1:0,evade:i===6,
+  forward:back?-1:0,boost:i===197||i===344,boostHeld:back||left
  };
 }

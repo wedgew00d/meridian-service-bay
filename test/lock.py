@@ -54,9 +54,18 @@ with sync_playwright() as pw:
   run(f'ds.buttons[{key}].pressed=false')
   step(.05)
   return a
- assert press(11)['focus']==1
- assert press(10)['focus']==-1
  assert press(10)['focus']==1
+ assert press(11)['focus']==-1
+ assert press(10)['focus']==-1
+ assert press(11)['focus']==1
+ assert p.locator('#kiteLock kbd').text_content()=='R3'
+ assert p.locator('#kiteCycle kbd').text_content()=='L3'
+ for expected in (2,0,1):assert press(10)['focus']==expected
+ run("ds.mapping='';ds.axes=[0,0,0,-1,-1,0]")
+ assert press(11)['focus']==-1 and press(11)['focus']==1
+ assert press(10)['focus']==2
+ run("ds.mapping='standard';ds.axes=[0,0,0,0]")
+ k.press('r')
  assert step(1)['gamepad']=='DS4' and scope()
  run('ds.axes[0]=1');step(.08);run('ds.axes[0]=0');step(.09)
  run('ds.axes[0]=1');assert step(.095)['canFloat']

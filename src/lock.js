@@ -11,8 +11,21 @@ function kiteRange(p,id=p.focus){
  const a=kiteAt(id,p.time);
  return Math.hypot(a.x-p.x,a.z-p.z);
 }
+// One-click acquisition uses the same horizontal range as the HUD.
+// Explicit input can reach contacts behind the player or beyond auto range.
+function nearestKite(p){
+ let best=-1,min=Infinity;
+ for(let id=0;id<kiteNames.length;id++){
+  const distance=kiteRange(p,id);
+  if(distance<min){best=id;min=distance}
+ }
+ return best;
+}
 function selectKite(p,id,snap=false){
+ // Let the pilot read a new contact before turning back into a long dash.
+ if(id!==p.focus)p.faceHold=(id>=0&&!snap) ? .42 : 0;
  p.focus=id;p.steer=p.turn=p.panBias=0;
+ p.lostTime=p.searchTime=0;p.contact=-1;
  if(id<0)return;
  p.lastFocus=id;
  if(snap){
@@ -25,6 +38,7 @@ function trackKite(p,i,dt){
  const a=kiteAt(p.focus,p.time),x=a.x-p.x,z=a.z-p.z;
  const d=Math.hypot(x,z),heading=d>.01?Math.atan2(x,z):p.yaw;
  const err=arcDelta(heading-p.yaw);
+ if(p.faceHold>0&&Math.abs(err)>.18)p.faceHold=Math.max(p.faceHold,.19);
  // Shortest-arc acquisition even across the -PI / PI cut. Once caught up,
  // match bearing exactly so holding a lateral input has no radial leakage.
  const delta=slew(0,err,4.85*dt);
@@ -32,9 +46,9 @@ function trackKite(p,i,dt){
  p.panBias=Math.max(-.115,Math.min(.13,p.panBias+p.steer*.42-(i.turn||0)*dt*.82));
  p.steer=0;p.panBias*=Math.exp(-dt*3);
  p.camYaw+=(p.yaw-p.camYaw)*(1-Math.exp(-dt*15));
- const height=Math.atan2(5.6+.86*p.y-a.y,Math.max(16,d));
+ const height=Math.atan2(5.6+.94*p.y-a.y,Math.max(13,d));
  p.nearFocus+=(gaitEase((28-d)/15)-p.nearFocus)*(1-Math.exp(-dt*7));
- p.aimPitch+=(height-p.aimPitch)*(1-Math.exp(-dt*6));
+ p.aimPitch+=(height-p.aimPitch)*(1-Math.exp(-dt*(6+5*gaitSat(Math.abs(p.vy)/24))));
  if(Math.abs(err)<.075){
   const c=Math.cos(delta),s=Math.sin(delta);
   const rotate=([x,z])=>[x*c+z*s,z*c-x*s];
@@ -65,4 +79,44 @@ function orbitClearance(p,a,dt){
  // would accumulate a radial component on every airborne tick.
  p.vx+=(inward-rad)*nx;p.vz+=(inward-rad)*nz;
  p.x+=nx*correction*dt;p.z+=nz*correction*dt;
+}
+
+// Order by bearing relative to the current target, not by drone number.
+// Crossing the end of the visible set wraps to the other side of the pilot.
+function kiteDirection(p,sign){
+ const bearing=id=>{
+  const a=kiteAt(id,p.time);
+  return Math.atan2(a.x-p.x,a.z-p.z);
+ };
+ const from=p.focus>=0?bearing(p.focus):p.yaw;
+ let best=-1,angle=Infinity;
+ for(let id=0;id<kiteNames.length;id++){
+  if(id===p.focus)continue;
+  const delta=sign*arcDelta(from-bearing(id));
+  const distance=delta<0?delta+2*Math.PI:delta;
+  if(distance<angle){angle=distance;best=id}
+ }
+ return best;
+}
+// Acquisition is intentionally sticky. Crossing a closer drone at speed
+// cannot steal a valid lock. Use separate loss and reacquisition thresholds.
+function assistKite(p,dt){
+ if(p.focus>=0){
+  const far=kiteRange(p)>92;
+  if(!far)p.farPick=false;
+  if(p.farPick)return;
+  p.lostTime=far?p.lostTime+dt:0;
+  if(p.lostTime<.32)return;
+ }
+ let best=-1,score=Infinity;
+ for(let id=0;id<kiteNames.length;id++){
+  const a=kiteAt(id,p.time),dx=a.x-p.x,dz=a.z-p.z;
+  const range=Math.hypot(dx,dz),angle=Math.abs(arcDelta(Math.atan2(dx,dz)-p.yaw));
+  if(range>76||angle>.66)continue;
+  const cost=angle+range*.006;
+  if(cost<score){score=cost;best=id}
+ }
+ if(p.focus>=0){selectKite(p,best);return}
+ if(p.contact!==best){p.contact=best;p.searchTime=0}
+ if(best>=0&&(p.searchTime+=dt)>=.16)selectKite(p,best);
 }

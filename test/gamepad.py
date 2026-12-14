@@ -38,8 +38,12 @@ with sync_playwright() as pw:
  assert step(.3,(),(.6,0,0,0))['state']=='hover'
  assert step(.4,(6,12))['velocity']==16
  s=step(.3,(),(0,0,.9,.8))
- assert s['tilt']>.2 and s['yaw']<2.8 and step(.01,(11,))['tilt']==0
- for evade,jump in [(2,0),(4,5)]:
+ assert s['tilt']>.2 and s['yaw']<2.8 and step(.01,(10,))['tilt']==0
+ reset()
+ s=step(.2,(2,),(1,0,0,0))
+ assert s['state']=='hover' and s['attackHeld'] and not s['canFloat'] and s['energy']==1,s
+ assert not step(.05)['attackHeld']
+ for evade,jump in [(4,0),(4,5)]:
   reset()
   s=step(.125,(evade,),(1,0,0,0))
   assert s['canFloat'] and s['vx']>25
@@ -50,7 +54,7 @@ with sync_playwright() as pw:
   step(.12,(evade,),(-1,0,0,0))
   s=step(.18,(jump,))
   assert s['arc']=='float' and s['vx']< -17 and s['landings']==0
- print('Dead zones, analog hover, d-pad, look, Square/Cross and L1/R1 cancel OK')
+ print('Dead zones, analog hover, d-pad, look, Square reserved and L1/Cross or R1 cancel OK')
  # Two taps on the same source, including the air and diagonals.
  for button,axis,axisName,sign in [(12,(0,-1,0,0),'vz',-1),(13,(0,1,0,0),'vz',1),
                                    (14,(-1,0,0,0),'vx',-1),(15,(1,0,0,0),'vx',1)]:
@@ -60,7 +64,8 @@ with sync_playwright() as pw:
    assert not tap(.075)['canFloat']
    step(.1)
    s=tap(.1);assert s['canFloat'] and s[axisName]*sign>24,s
-   assert tap(.36)['energy']>.99  # no retrigger during a hold
+   s=tap(.36);assert s['autoJet'] and s['sustained'] and .82<s['energy']<.86,s
+   assert not step(.05)['sustained']
  reset()
  step(.05,(),(.86,-.78,0,0));step(.1)
  s=step(.12,(),(.73,-.89,0,0))
@@ -119,10 +124,12 @@ with sync_playwright() as pw:
  step(.4,(),(1,0,0,0))
  run('device.connected=false')
  s=step(.1);assert s['paused'] and not s['gamepad']
- assert '右クリック' in p.locator('#pilotBoost kbd').inner_text()
+ assert p.locator('#pilotBoost kbd').inner_text()=='X' and '□' not in p.locator('#pilotStepButton').inner_text()
  run("device.connected=true;device.mapping='';device.id='Wireless Controller (054c:05c4)'")
  reset()
- s=step(.13,(0,),(1,0,0,-1,-1,0));assert s['canFloat']
+ s=step(.13,(0,),(1,0,0,-1,-1,0));assert s['attackHeld'] and not s['canFloat']
+ reset()
+ s=step(.13,(4,),(1,0,0,-1,-1,0));assert s['canFloat'] and not s['attackHeld']
  assert step(.19,(1,),(0,0,0,-1,-1,-.7))['arc']=='float'
  reset()
  assert step(.14,(),(0,0,0,-1,1,0))['state']=='boost'
@@ -144,31 +151,30 @@ with sync_playwright() as pw:
  reset()
  print('Single impulse, hold, pause, focus, unplug, raw HID, lane and API denial OK')
  k=p.keyboard;m=p.mouse
- m.move(510,285);k.down('d');m.down(button='right');k.up('d')
- s=step(.19)
- assert s['state']=='boost' and s['vx']>24 and s['yaw']>3.14
- m.move(655,315);s=step(.45);m.up(button='right')
- assert s['sustained'] and s['yaw']>3.14 and s['tilt']==0
- assert not step(.05)['sustained']
+ m.move(510,285);m.down();m.move(655,315)
+ s=step(.32)
+ assert s['attackHeld'] and s['velocity']==0 and abs(s['yaw']-3.14159)<.001 and s['tilt']==0,s
+ m.up();assert not step()['attackHeld']
+ m.down(button='right');m.move(731,342,steps=2);m.up(button='right')
+ s=step(.19);assert s['yaw']<3 and s['tilt']>.04 and s['velocity']==0 and s['energy']==1,s
  reset()
  k.down('x');assert step(.9)['sustained']
  k.up('x');assert not step(.04)['sustained']
  reset()
  k.press('x');assert step(.17)['state']=='boost' and step(.31)['energy']==1
  reset()
- m.move(384,280);m.down();m.move(470,302,steps=2)
- m.down(button='right');m.move(550,318,steps=2)
+ m.move(384,280);m.down();m.down(button='right');m.move(550,318,steps=2)
  s=step(.15)
- assert step(.36)['sustained']
- m.up(button='right');assert not step(.1)['sustained']
- m.up()
- assert s['state']=='boost' and s['yaw']<2.7 and s['tilt']>.05,s
+ assert s['attackHeld'] and s['velocity']==0 and s['yaw']<2.7 and s['tilt']>.05,s
+ m.up(button='right');assert step(.1)['attackHeld']
+ run("window.dispatchEvent(new Event('blur'))");assert not step()['attackHeld']
+ m.up();run("window.dispatchEvent(new Event('focus'))")
  reset()
  p.locator('#cockpit [data-key=jump]').click(button='right')
- assert step(.23)['state']=='boost'
+ assert step(.23)['state']=='idle'
  assert not run("document.querySelector('#cockpit').dispatchEvent(new MouseEvent('contextmenu',{cancelable:true}))")
  assert not errors,errors
- print('Right-click on press, direction latch, left-drag chord and context menu OK')
+ print('Primary input isolation, right drag, chord, blur reset and context menu OK')
  if os.getenv('LIVE'):
   p.set_viewport_size({'width':640,'height':360})
   p.goto(url)

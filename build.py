@@ -92,13 +92,13 @@ page = page.replace('/*BUNDLE*/', '\n/*\n' + licenses + '\n*/\n' + js.replace('<
 output('index.html', page)
 # The cockpit opens on actual frames of the same motion in script-free readers.
 # Its seven time codes come from the 30 Hz WebGL take in test/capture-lab.py.
-lab_stills = [(0, '待機', 'KITE 01 をロックオン'), (10, '旋回', 'KITE 01 を中心に右へ旋回'), (21, '浮上', '右ステップの勢いで浮き上がる'),
-              (40, '左へ', '着地前に逆方向へフワステ'), (83, '噴射', 'ブーストを長押しして旋回'),
-              (103, '慣性', '噴射を切って慣性で飛ぶ'), (131, '制動', '着地して膝と腰で制動する')]
+lab_stills = [(0, '待機', 'KITE 01 をロックオン'), (7, '回避', '正対したまま右へステップ'), (23, '右へ', '自動噴射で右へ旋回'),
+              (55, '反転', '後方へのブーストで振り返る'), (64, '離脱', 'ロックを維持して後方へ離脱'),
+              (100, '左へ', '左ブーストで回り込む'), (142, '停止', '減速して再び敵機に正対')]
 lab_tiles = []
 for i, (frame, label, caption) in enumerate(lab_stills, 1):
-    src = image(P(f'media/orbit/{frame:03d}.webp'))
-    checked = ' checked' if i == 4 else ''
+    src = image(P(f'media/turn/{frame:03d}.webp'))
+    checked = ' checked' if i == 5 else ''
     lab_tiles.append(
         f'<input type="radio" id="cut{i}" name="still" aria-label="{caption}"{checked}>'
         f'<label for="cut{i}"><b>{i:02d}</b><span>{label}</span></label>'
@@ -110,7 +110,7 @@ lab_body = lab_body.replace('COLD START', 'FLIGHT DECK').replace('起動映像�
 lab_body = lab_body.replace('/meridian-service-bay/?openExternalBrowser=1', '/meridian-service-bay/motion.html?openExternalBrowser=1')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.10.0', 'AT-12 FLIGHT DECK · v1.10.0', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.10.4', 'AT-12 FLIGHT DECK · v1.10.4', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
-assert '着地前に逆方向へフワステ' in motion
+assert 'ロックを維持して後方へ離脱' in motion
 output('motion.html', motion)

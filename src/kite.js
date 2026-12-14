@@ -86,30 +86,66 @@ function flyKites(p){
   deck.beacons[id].set(a.x,a.z,id===p.focus?1:0);
  }
 }
+// Use the rendered hull, including the clearance manoeuvre of unselected
+// drones. Picking is in CSS pixels regardless of the WebGL render scale.
+function projectKites(p){
+ cam.updateMatrixWorld();
+ const focal=innerHeight*.5*cam.projectionMatrix.elements[5];
+ cockpit.spots=cockpit.yard.kites.map((hull,id)=>{
+  const a=hull.position,q=V(a.x-p.x,a.y,a.z-p.z).applyMatrix4(cam.matrixWorldInverse);
+  const depth=-q.z,dir=q.x<0?-1:1;
+  q.applyMatrix4(cam.projectionMatrix);
+  const x=depth>0?(1+q.x)*innerWidth/2:innerWidth*(.5+.52*dir);
+  const y=depth>0?(1-q.y)*innerHeight/2:innerHeight*.44;
+  const scale=focal/Math.max(1,depth);
+  const w=Math.min(innerWidth*.22,4.75*scale+15),h=Math.min(innerHeight*.22,2.6*scale+16);
+  const visible=depth>1&&x>=0&&x<innerWidth&&y>=0&&y<innerHeight;
+  return {id,x,y,depth,dir,scale,w,h,visible};
+ });
+}
+function pickKite(x,y){
+ let best=-1,score=Infinity;
+ for(const a of cockpit.spots||[]){
+  if(!a.visible)continue;
+  const d=Math.hypot((a.x-x)/a.w,(a.y-y)/a.h);
+  if(d<=1.05&&d<score){score=d;best=a.id}
+ }
+ return best;
+}
+function kiteHover(p){
+ const m=cockpit.hover;
+ const target=m&&!cockpit.pan&&!paused?pickKite(m.x,m.y):-1;
+ $('cockpit').classList.toggle('pointing',target>=0);
+ for(const a of cockpit.spots){
+  const marker=$('pick'+a.id);
+  const hover=target===a.id;
+  marker.hidden=!a.visible||a.id===p.focus||a.y<58||a.y>innerHeight-25;
+  if(marker.hidden)continue;
+  marker.classList.toggle('lit',hover);
+  marker.style.left=a.x+'px';
+  marker.style.top=(a.y-a.h+6)+'px';
+ }
+}
 function syncKiteHUD(p){
  const active=p.focus>=0,pad=!!pilotPad.name;
  const scope=$('kiteScope'),toggle=$('kiteLock'),cycle=$('kiteCycle');
  const label=(el,text)=>{if(el.textContent!==text)el.textContent=text};
  toggle.setAttribute('aria-pressed',String(active));
- label(toggle.querySelector('span'),active?'解除':'ロック');
- label(toggle.querySelector('kbd'),pad?'L3':'T');
- label(cycle.querySelector('kbd'),pad?'R3':'Y');
+ label(toggle.querySelector('span'),active?'解除':p.autoFocus?'探索中':'ロック');
+ label(toggle.querySelector('kbd'),pad?'R3':'T');
+ label(cycle.querySelector('kbd'),pad?'L3':'Y');
+ if(!pad)label($('courseHint'),active?'右クリックで指定・送り　右長押しで解除':'右クリックで指定・最寄り　右ドラッグで視点移動');
  cycle.disabled=!active;
  for(let i=0;i<3;i++){
   const a=kiteAt(i,p.time),marker=$('blip'+i);
   marker.style.left=(50+a.x/fieldLimit*41)+'%';marker.style.top=(50+a.z/fieldLimit*41)+'%';
   marker.classList.toggle('chosen',i===p.focus);
  }
+ projectKites(p);kiteHover(p);
  scope.hidden=!active;
  if(!active)return;
- const a=kiteAt(p.focus,p.time),q=V(a.x-p.x,a.y,a.z-p.z);
- cam.updateMatrixWorld();
- const depth=-q.applyMatrix4(cam.matrixWorldInverse).z;
- const dir=q.x<0?-1:1;
- q.applyMatrix4(cam.projectionMatrix);
- const size=Math.max(56,Math.min(innerHeight*.48,innerWidth*.42,innerHeight*cam.projectionMatrix.elements[5]*7.1/Math.max(1,depth)));
- const left=depth>0?(1+q.x)*innerWidth/2:innerWidth*(.5+.52*dir);
- const top=depth>0?(1-q.y)*innerHeight/2:innerHeight*.44;
+ const {depth,dir,x:left,y:top,scale}=cockpit.spots[p.focus];
+ const size=Math.max(56,Math.min(innerHeight*.48,innerWidth*.42,scale*14.2));
  const edge=depth<=0||left<size*.45||left>innerWidth-size*.45||top<38||top>innerHeight-40;
  scope.classList.toggle('edge',edge);
  scope.style.setProperty('--bearing',dir<0?'180deg':'0deg');

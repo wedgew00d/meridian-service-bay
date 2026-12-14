@@ -2,7 +2,7 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import time, os, subprocess, base64, sys
-out=Path(os.getenv('OUT','../orbit30'));out.mkdir(exist_ok=True,parents=True)
+out=Path(os.getenv('OUT','../turn30'));out.mkdir(exist_ok=True,parents=True)
 fps=int(os.getenv('FPS','30'))
 w,h=map(int,os.getenv('SIZE','800x450').split('x'))
 with sync_playwright() as pw:
@@ -16,14 +16,18 @@ with sync_playwright() as pw:
   path=out/('%03d.jpg'%f)
   if path.exists() and not os.getenv('REDRAW'):continue
   data=p.evaluate("""t=>{
-    pilotTake(t);
+    pilotTake(t,'facing');
     // Use the on-screen SVG and its true projected position, no screen-space keyframes.
     const c=document.createElement('canvas'),src=document.getElementById('view');
     c.width=innerWidth;c.height=innerHeight;
     const g=c.getContext('2d');
     g.drawImage(src,0,0,c.width,c.height);
     const scope=document.getElementById('kiteScope'),r=scope.getBoundingClientRect();
-    if(scope.hidden||scope.classList.contains('edge'))throw Error('lost lock at '+t);
+    if(scope.hidden||scope.classList.contains('edge')||r.left<0||r.right>c.width||r.top<0||r.bottom>c.height)throw Error('lost lock at '+t);
+    const pixels=g.getImageData(0,0,c.width,c.height).data;
+    let lit=0;
+    for(let k=1;k<pixels.length;k+=256)if(pixels[k]>36)lit++;
+    if(lit<c.width*c.height/640)throw Error('dark frame at '+t);
     g.save();g.translate(r.x,r.y);g.scale(r.width/100,r.height/100);
     g.shadowColor='#111a';g.shadowBlur=2;g.shadowOffsetY=1;
     g.strokeStyle=g.fillStyle='#ffd18c';
@@ -64,8 +68,9 @@ def stamp(frame):
  return f'0:00:{t//100:02d}.{t%100:02d}'
 def cue(a,b,style,text):
  return f'Dialogue: 0,{stamp(a)},{stamp(b)},{style},,0,0,0,,{text}\n'
-for a,b,line in [(0,34,'01   距離を保って右へフワステ'),(34,62,'02   空中で左へ切り返す'),
-                 (62,89,'03   ブーストで右へ旋回'),(89,107,'04   噴射を続けて跳躍'),(107,144,'05   慣性で離れながら追従')]:
+for a,b,line in [(0,11,'01   正対を保って右ステップ'),(11,32,'02   自動噴射で右へ旋回'),
+                 (32,50,'03   減速して敵へ向き直る'),(50,70,'04   振り返って後方へ離脱'),(70,86,'05   ロック対象に再び正対'),
+                 (86,115,'06   左ブーストで回り込む'),(115,144,'07   姿勢を戻して停止')]:
  script+=cue(a,b,'Label',line)
 script+=cue(0,144,'Mono',r'{\an9\pos(775,25)}REPLAY   /   0.5x')
 for j,(_,state,speed,height,keys,energy) in enumerate(frames):
@@ -82,10 +87,10 @@ filters=('[0:v]scale=in_range=full:out_range=tv,format=yuv420p,split[real][slow]
  '[1:a]afade=t=in:d=0.15,afade=t=out:st=4.48:d=0.32,volume=-1.4dB,asplit[clean][replay];'
  '[replay]asetrate=22050,aresample=44100,volume=-2dB[half];'
  '[first][clean][second][half]concat=n=2:v=1:a=1[v][a]')
-subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_complex_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-i','../orbit30/servo.wav','-filter_complex',filters,'-map','[v]','-map','[a]','-c:a','aac','-b:a','192k','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v1100.mp4'],check=True)
+subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_complex_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-i',str(out/'servo.wav'),'-filter_complex',filters,'-map','[v]','-map','[a]','-c:a','aac','-b:a','192k','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v1104.mp4'],check=True)
 
 # Encode offline fallback images from the WebGL frame sequence.
 if fps==30 and (w,h)==(800,450):
- Path('media/orbit').mkdir(exist_ok=True)
- for f in [0,10,21,40,83,103,131]:
-  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-vf','scale=640:360:flags=lanczos','-c:v','libwebp','-quality','90','-threads','1',f'media/orbit/{f:03d}.webp'],check=True)
+ Path('media/turn').mkdir(exist_ok=True)
+ for f in [0,7,23,55,64,100,142]:
+  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-vf','scale=640:360:flags=lanczos','-c:v','libwebp','-quality','90','-threads','1',f'media/turn/{f:03d}.webp'],check=True)

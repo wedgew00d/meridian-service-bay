@@ -51,7 +51,7 @@ with sync_playwright() as pw:
  assert step(4.8)['landings']==1 and step()['trail']==0
  k.press('l');assert step()['ratio']==1
  k.press('r');assert step()['energy']==1
- p.mouse.move(430,320);p.mouse.down();p.mouse.move(504,365,steps=4);p.mouse.up()
+ p.mouse.move(430,320);p.mouse.down(button='right');p.mouse.move(504,365,steps=4);p.mouse.up(button='right')
  assert step(.17)['yaw']<3
  k.press('f');assert step()['view']==1
  k.down('d');step(.5);run("window.dispatchEvent(new Event('blur'))");assert step()['paused']

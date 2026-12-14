@@ -4,7 +4,7 @@ const pilotPad={index:null,name:'',prev:0,side:0,forward:0,turn:0,holds:new Set(
 function clearPadMotion(){
  const pad=pilotPad;
  pad.side=pad.forward=pad.turn=0;pad.holds.clear();
- pad.flick=null;pad.pressedDir=false;
+ pad.flick=null;pad.pressedDir=false;pad.switchHeld=false;
  if(cockpit.stickId==null){
   $('rangeKnob').style.transform='';
   $('rangeStick').classList.remove('fast');
@@ -13,13 +13,13 @@ function clearPadMotion(){
 function padLegend(name){
  const root=$('cockpit'),hint=$('courseHint');
  root.classList.toggle('hasPad',!!name);
- const symbols={go:'L →',back:'L ←',run:'L2',evade:'□ / L1',jump:'× / R1',boost:'○ / R2'};
+ const symbols={go:'L →',back:'L ←',run:'L2',evade:'L1',jump:'× / R1',boost:'○ / R2'};
  for(const key of root.querySelectorAll('[data-key] kbd')){
   key.dataset.pc??=key.textContent;
   key.textContent=name?symbols[key.parentElement.dataset.key]:key.dataset.pc;
  }
  hint.dataset.pc??=hint.textContent;
- hint.textContent=name?name+'　同方向2回でステップ　R2 長押しで継続':hint.dataset.pc;
+ hint.textContent=name?name+'　R3 ロック／解除　L3 送り　右スティック左右で切替':hint.dataset.pc;
  $('pilotPause').title='再生・停止　'+(name?'OPTIONS':'C');
  $('pilotView').title='視点切替　'+(name?'△':cockpit.field?'F':'Q');
 }
@@ -77,14 +77,16 @@ function pollPilotPad(dt,now=performance.now()){
  // Standard Web Gamepad order is × ○ □ △. Raw Sony HID reports □ × ○ △.
  const trigger=(i,a,bit)=>down(i)||(raw&&axes[a]>(pad.prev&bit?.06:.15));
  const jump=down(raw?1:0)||down(5),boost=down(raw?2:1)||trigger(7,4,2);
- const step=down(raw?0:2)||down(4),fast=trigger(6,3,64);
- const bits=+jump|boost<<1|step<<2|down(3)<<3|down(9)<<4|down(11)<<5|fast<<6|down(10)<<7;
+ const attack=down(raw?0:2),step=down(4),fast=trigger(6,3,64);
+ const l3=down(10),r3=down(11);
+ const bits=+jump|boost<<1|step<<2|down(3)<<3|down(9)<<4|r3<<5|fast<<6|l3<<7;
  const onset=bits&~pad.prev;pad.prev=bits;
  if(onset&16){pilotPause();return}
  if(paused)return;
+ const lockPressed=onset&32,nextPressed=onset&128;
  if(cockpit.field){
-  if(onset&128)pilotChange('lock');
-  else if((onset&32)&&lab.pilot.focus>=0)pilotChange('cycle');
+  if(lockPressed)pilotChange('lock');
+  else if(nextPressed&&lab.pilot.focus>=0)pilotChange('cycle');
  }
  let [x,y]=padAxes(axes[0],axes[1],.16);
  let dx=0,dy=0;
@@ -100,6 +102,7 @@ function pollPilotPad(dt,now=performance.now()){
  const dpad=!!(dx||dy);
  if(dpad)[x,y]=radialClamp(dx,dy);
  pad.holds.clear();
+ if(attack&&cockpit.field)pad.holds.add('attack');
  if(jump)pad.holds.add('jump');
  if(fast)pad.holds.add('run');
  if(boost)pad.holds.add('boost');
@@ -107,9 +110,16 @@ function pollPilotPad(dt,now=performance.now()){
  if(cockpit.field){
   pad.side=x;pad.forward=-y;
   const [rx,ry]=padAxes(axes[2],axes[raw?5:3],.18);
-  pad.turn=rx*(.52+.48*Math.abs(rx));
   const p=lab.pilot;
-  p.tiltCam=onset&32?0:Math.max(-.399,Math.min(.49,p.tiltCam+ry*dt*1.26));
+  // A horizontal throw selects once. The stick must return towards centre
+  // to re-arm. Do not interpret vertical camera adjustment as a switch.
+  if(Math.abs(rx)<.27)pad.switchHeld=false;
+  if(!pad.switchHeld&&Math.abs(rx)>.62&&Math.abs(rx)>Math.abs(ry)*1.22){
+   pad.switchHeld=true;
+   if(p.focus>=0&&!r3&&!nextPressed&&!(onset&8))pilotFocus(kiteDirection(p,Math.sign(rx)));
+  }
+  pad.turn=p.focus<0?rx*(.52+.48*Math.abs(rx)):0;
+  p.tiltCam=nextPressed&&p.focus<0?0:Math.max(-.399,Math.min(.49,p.tiltCam+ry*dt*1.26));
   if(cockpit.stickId==null){
    $('rangeKnob').style.transform='translate('+x*101+'%,'+y*101+'%)';
    $('rangeStick').classList.toggle('fast',fast);
