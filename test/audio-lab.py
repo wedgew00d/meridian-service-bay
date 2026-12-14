@@ -1,0 +1,45 @@
+"""Bounce the Web Audio graph for the READY motion in the lab."""
+import base64, os, wave, json
+from pathlib import Path as P
+from playwright.sync_api import sync_playwright
+
+schedule='[(0,0,100)]'
+fx=P('src/input.js').read_text().split('ctx=new AudioContext();')[1].split("document.addEventListener('visibilitychange',serviceSound)")[0]
+fx=fx.replace('now=ctx.currentTime','now=at')
+env=P('src/ignition.js').read_text().split('const powerRig=')[0]+P('src/service.js').read_text().split('function makeService')[0]+P('src/score.js').read_text()+P('src/weight.js').read_text()+P('src/kinematics.js').read_text()
+rng=P('src/geometry.js').read_text().split('let seed=')[1].split('const tau')[0]
+src='''async ()=>{
+ const rate=44100,shots='''+schedule.replace('(','[').replace(')',']')+''';
+ let at=0,master,swirl,serviceSound,paused=false,service={},projection={active:false,power:false,t:0};
+ const ctx=new OfflineAudioContext(2,rate*10,rate);
+ let seed='''+rng+env+fx+'''
+ master.gain.setTargetAtTime(.64,0,.09);
+ for(const [view,t,n] of shots)for(let s=0;s<n*4;s++){
+    const clock=t+s/40+1.2;
+    Object.assign(lab,{active:true,index:4,t:at,response:2,rate:1});
+    service.info={active:false,u:cycleAt(clock)};
+    serviceSound();
+    swirl.frequency.setTargetAtTime(370+Math.cos(clock*.38)*166+Math.sin(clock*1.8)*41,at,.18);
+    at+=.025;
+ }
+ const audio=await ctx.startRendering(),channels=[audio.getChannelData(0),audio.getChannelData(1)];
+ const result=new Int16Array(audio.length*2);
+ let peak=0;
+ for(const c of channels)for(const a of c)peak=Math.max(peak,Math.abs(a));
+ if(!(peak>.001))throw Error("No output");
+ for(let c=0;c<2;c++)for(let i=0;i<audio.length;i++)result[2*i+c]=Math.round(channels[c][i]*28900/peak);
+ let str='',bytes=new Uint8Array(result.buffer);
+ for(let j=0;j<bytes.length;j+=8192)str+=String.fromCharCode(...bytes.subarray(j,j+8192));
+ return btoa(str);
+}'''
+with sync_playwright() as p:
+ b=p.chromium.launch(executable_path=os.getenv("CHROME","/tmp/chromium"),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
+ page=b.new_page(viewport={'width':400,'height':225})
+ page.goto('about:blank')
+ pcm=base64.b64decode(page.evaluate(src))
+ P('../weight-frames').mkdir(exist_ok=True)
+ with wave.open('../weight-frames/servo.wav','wb') as w:
+  w.setparams((2,2,44100,0,'NONE','NONE'))
+  w.writeframes(pcm)
+ b.close()
+ print('Stereo PCM',len(pcm),'bytes')

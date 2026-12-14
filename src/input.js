@@ -559,8 +559,10 @@ async function sound(){
   const motor=ctx.createOscillator();motor.type='triangle';motor.frequency.value=136;motor.start();
   const torch=zone(src,2450,1.43,.36),valve=zone(src,972,.61,0),drive=zone(motor,195,.8,0);
   const score=inspectionSound(ctx,master,reverb,src),ignitionScore=ignitionSound(ctx,master,reverb,src);
+  const rigSound=motionSound(ctx,master,reverb,src);
   serviceSound=()=>{
-   const {u,arc,vent,move,scan,active,live,task}=service.info,now=ctx.currentTime;
+   const {u=0,arc,vent,move,scan,active,live,task}=service.info,now=ctx.currentTime;
+   rigSound(lab,now,!paused&&!document.hidden);
    const v=active&&!document.hidden&&!paused?1:0;
    const power=projection.active&&projection.power;
    score(projection.active&&!power?projection.t:-1,now,!paused&&!document.hidden);
@@ -575,7 +577,7 @@ async function sound(){
 
  }
  await ctx.resume();let on=$('sound').getAttribute('aria-pressed')!=='true';
- press('sound',on);master.gain.setTargetAtTime(on?.64:0,ctx.currentTime,.18)
+ press('sound',on);press('labSound',on);master.gain.setTargetAtTime(on?.64:0,ctx.currentTime,.18)
 }
 $('finalPass').onchange=e=>{
  uniforms.finalPass.value=Number(e.target.checked);lastShadow=-1000;dirty=true
@@ -674,7 +676,7 @@ function loop(now){
    if(next!==autoTier){autoTier=next;layout()}
    const aa=!uniforms.cinema.value||!uniforms.edgeAA.value||uniforms.diagnostic.value?'AA OFF':
     (capture.samples?'MSAA 4×':'AA')+(uniforms.stableEdge.value?' ＋ 安定化':'');
-   $('status').textContent='v1.1.0   /   '+canvas.width+' × '+canvas.height+'   /   '+(paused?'HOLD':fps.toFixed(0)+' FPS')+'   /   '+(hdr?'HDR':'LDR')+'   /   '+aa;
+   $('status').textContent='v1.2.0   /   '+canvas.width+' × '+canvas.height+'   /   '+(paused?'HOLD':fps.toFixed(0)+' FPS')+'   /   '+(hdr?'HDR':'LDR')+'   /   '+aa;
    start=now;frames=0
  }
  requestAnimationFrame(loop)
@@ -703,7 +705,7 @@ if(!test){
  else if(location.hash==='#start-up'||film==='2')enterReel(true);
  else if(location.hash==='#film'||film==='1')enterReel();
 }
-window.meridian={motion:labAPI,service:setService,setChannel,opView,inspection:()=>service.info,floorFinish,floorGain,version:'1.1.0',get finalPass(){return !!uniforms.finalPass.value},reel:{play:enterReel,ignite:()=>enterReel(true),exit:leaveReel,seek:jumpReel,info:reelState},setStudy,studyView,gust,quiet,windState:wind.status,cinema,lensGain,focusAt,air,airGain,equipment,lighting,lightGain,select:seek,style,assembly,treatment,channel,stats:()=>({ink:!!uniforms.inkOn.value,volume:!!uniforms.volumeOn.value,studyGains:studyKeys.map(k=>uniforms[k].value),floor:!!uniforms.deckFX.value,floorGains:deckKeys.map(k=>uniforms[k].value),cinema:!!uniforms.cinema.value,focus:uniforms.manualFocus.value||uniforms.shotFocus.value,samples:capture.samples,air:!!(uniforms.airModel.value&&uniforms.rig.value&&uniforms.atmo.value),airGains:airKeys.map(k=>uniforms[k].value),equipment:works.mask,lighting:!!uniforms.rig.value,gains:gainKeys.map(k=>uniforms[k].value),view,mode,revision,finishMode,wear:uniforms.useLevel.value,channel:uniforms.diagnostic.value,fly,comp,pair,paused,tour,clock,position:cam.position.toArray(),yaw,pitch,frames,triangles:renderer.info.render.triangles,hdr})};
+window.meridian={motion:labAPI,service:setService,setChannel,opView,inspection:()=>service.info,floorFinish,floorGain,version:'1.2.0',get finalPass(){return !!uniforms.finalPass.value},reel:{play:enterReel,ignite:()=>enterReel(true),exit:leaveReel,seek:jumpReel,info:reelState},setStudy,studyView,gust,quiet,windState:wind.status,cinema,lensGain,focusAt,air,airGain,equipment,lighting,lightGain,select:seek,style,assembly,treatment,channel,stats:()=>({ink:!!uniforms.inkOn.value,volume:!!uniforms.volumeOn.value,studyGains:studyKeys.map(k=>uniforms[k].value),floor:!!uniforms.deckFX.value,floorGains:deckKeys.map(k=>uniforms[k].value),cinema:!!uniforms.cinema.value,focus:uniforms.manualFocus.value||uniforms.shotFocus.value,samples:capture.samples,air:!!(uniforms.airModel.value&&uniforms.rig.value&&uniforms.atmo.value),airGains:airKeys.map(k=>uniforms[k].value),equipment:works.mask,lighting:!!uniforms.rig.value,gains:gainKeys.map(k=>uniforms[k].value),view,mode,revision,finishMode,wear:uniforms.useLevel.value,channel:uniforms.diagnostic.value,fly,comp,pair,paused,tour,clock,position:cam.position.toArray(),yaw,pitch,frames,triangles:renderer.info.render.triangles,hdr})};
 if(test){
  $('start').hidden=true;
  window.reelStep=dt=>{if(projection.active&&!paused)stepReel(dt);return reelState()};

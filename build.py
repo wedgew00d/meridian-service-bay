@@ -71,7 +71,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck light plume air finish optics service render motion sequence score player adaptive kinematics rig-at12 lab input')
+           'illumination deck light plume air finish optics service render motion sequence score player adaptive weight kinematics rig-at12 lab input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -92,12 +92,12 @@ page = page.replace('/*BUNDLE*/', '\n/*\n' + licenses + '\n*/\n' + js.replace('<
 output('index.html', page)
 # The lab opens on actual frames of the same motion in script-free readers.
 # Its seven time codes come from the 12 Hz WebGL take in test/capture-lab.py.
-lab_stills = [(0, '直立', '基準姿勢'), (17, '旋回', '上体を左へ'), (36, '屈伸', '両膝を曲げる'),
-              (55, '移動', '左脚に荷重'), (65, '右足', '右足を上げる'),
-              (84, '復帰', '両足を接地'), (110, '左足', '左足を上げる')]
+lab_stills = [(0, '待機', '臨戦待機'), (12, '索敵', '視線を右へ'), (21, '旋回', '右へ荷重'),
+              (45, '反転', '左へ向き直る'), (60, '移動', '左へ荷重'),
+              (76, '制動', '沈み込みと制動'), (88, '復帰', '構え直し')]
 lab_tiles = []
 for i, (frame, label, caption) in enumerate(lab_stills, 1):
-    src = image(P(f'media/motion/{frame:03d}.webp'))
+    src = image(P(f'media/weight/{frame:03d}.webp'))
     checked = ' checked' if i == 5 else ''
     lab_tiles.append(
         f'<input type="radio" id="cut{i}" name="still" aria-label="{caption}"{checked}>'
@@ -107,10 +107,11 @@ for i, (frame, label, caption) in enumerate(lab_stills, 1):
     )
 lab_body = preview_body.replace('\n'.join(shots), '\n'.join(lab_tiles))
 lab_body = lab_body.replace('COLD START', 'MOTION LAB').replace('起動映像の静止画', '全身動作の静止画')
-lab_body = lab_body.replace('公開版を開く', '格納庫の公開版を開く')
+lab_body = lab_body.replace('公開版を開く', 'ラボの公開版を開く')
+lab_body = lab_body.replace('/meridian-service-bay/?openExternalBrowser=1', '/meridian-service-bay/motion.html?openExternalBrowser=1')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.1.0', 'AT-12 MOTION LAB · v1.1.0', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.2.0', 'AT-12 MOTION LAB · v1.2.0', 1)
 motion = motion.replace('格納庫を描画中…', '全身リグを描画中…')
-assert '右足を上げる' in motion
+assert '左へ荷重' in motion
 output('motion.html', motion)

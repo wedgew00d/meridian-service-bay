@@ -107,18 +107,73 @@
  #openLab{height:28px;font-size:10px;top:calc(var(--safeY) + 88px)}
 }
 @media(max-width:359px){#labRoot #labNav button{padding:0 4px}#labHead small{display:none}#labRoot #labCounter{font-size:10px;min-width:68px;margin:0 2px}}
+#labRoot #labGroup{margin-bottom:13px}
+#labRoot #labGroup button[aria-pressed=true]{background:#94e9fa;color:#081624}
+#labRoot #labClips button{height:36px;gap:6px;padding:0 7px;font-size:11px}
+#labRoot #labClips button b{font-size:10px}
+#labRoot #labPanel hr,#labRoot #labInspector hr{margin:11px 0}
+#labRoot #labPanel h3,#labRoot #labInspector h3{margin-bottom:7px}
+#labRoot #labPanel,#labRoot #labInspector{scrollbar-gutter:auto}
+#labRoot h3 span{letter-spacing:.03em}
+#labRoot #labGhostLabel small,#labRoot #labGhostLabel{color:var(--amber)}
+#labRoot #labGhostLabel small{font-size:20px}
+#labRoot #labGhostLabel.dim{opacity:.4}
+#labRoot #labGhostLabel input:checked{background:#a7673044;border-color:#ffbd7080}
+#labRoot #labGhostLabel input:checked:before{background:var(--amber)}
+#labRoot #labShare{display:flex;justify-content:space-between;height:22px;color:var(--ice)}
+#labRoot #labShare output{font-weight:bold;font-size:12px}
+#labRoot #labBeam{height:6px;background:#546d7e;position:relative;margin-bottom:4px}
+#labBeam:before{content:"";position:absolute;left:0;top:0;bottom:0;background:var(--ice);width:var(--share)}
+#labBeam:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,#0b1623 0,#0b1623 1px,transparent 1px,transparent 5%)}
+#labBeam i{position:absolute;width:3px;height:12px;background:var(--amber);top:-3px;left:var(--share);transform:translateX(-50%);z-index:1;box-shadow:0 0 3px #05111a}
+#labRoot #labBeam.invalid i{display:none}
+#labRoot #labPanel .check{height:28px}
+#labRoot #labPanel .check input{margin-right:1px}
+#labRoot #labGhostLabel{margin-top:4px}
+#labRoot .labContact{height:21px}
+@media(max-height:750px){
+ #labRoot #labPanel,#labRoot #labInspector{padding:13px}
+ #labRoot #labGroup{margin-bottom:10px}
+ #labRoot #labPanel hr,#labRoot #labInspector hr{margin:9px 0}
+ #labRoot #labPanel .check{height:27px}
+}
+@media(max-height:676px){
+ #labRoot #labGroup{margin-bottom:7px}
+ #labRoot #labClips button{height:29px}
+ #labRoot #labPanel hr,#labRoot #labInspector hr{margin:7px 0}
+ #labRoot #labPanel .check{height:25px}
+ #labRoot #labPanel h3,#labRoot #labInspector h3{margin-bottom:4px}
+ #labRoot #labDeg{font-size:24px;margin-top:7px}
+}
+@media(max-height:575px){
+ #labRoot #labPanel .check{height:32px}
+ #labRoot #labClips button{height:34px}
+}
+#labRoot #labSound{padding:0;width:40px;height:42px}
+#labRoot #labSound[aria-pressed=false] .on,#labRoot #labSound[aria-pressed=true] .off{display:none}
+#labRoot #labSound[aria-pressed=true]{color:#9cecff;background:#142933}
+@media(max-width:960px),(max-height:575px),(max-aspect-ratio:159/100){#labRoot #labSound{height:38px;width:34px}}
+@media(max-width:389px){#labRoot #labNav button{padding:0 4px;min-width:24px}#labRoot #labNav{gap:3px}#labRoot #labSound{width:29px}}
+@media(max-width:359px){#labRoot #labHead strong{font-size:11px;letter-spacing:.6px}#labRoot #labLooks{gap:0}}
 </style>
 <section hidden id="labRoot" aria-label="モーションラボ">
  <div id="labStage" aria-label="ドラッグで回転、ホイールかピンチでズーム"></div>
  <svg id="labBones" aria-hidden="true"></svg>
- <div id="labHead"><svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　/　1.1.0</small><strong>MOTION LAB</strong></div></div>
+ <div id="labHead"><svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　/　1.2.0</small><strong>MOTION LAB</strong></div></div>
  <div id="labNav">
   <div class="glass row" id="labLooks"><button>PBR</button><button>HYBRID</button><button>CEL</button></div>
+  <button id="labSound" class="glass" title="駆動音と環境音　M" aria-label="駆動音と環境音" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="off" d="M16 9l6 6m0-6-6 6"/><path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg></button>
   <button id="labExit" class="glass" title="Esc"><svg viewBox="0 0 24 24"><path d="M9 5 2 12l7 7M2 12h19"/></svg>格納庫へ</button>
  </div>
  <aside class="glass" id="labPanel">
-  <h3>MOTION <span>01 — 04</span></h3>
+  <div id="labGroup" class="choice"><button>全身連動</button><button>可動域</button></div>
+  <h3>MOTION <span id="labPhase"></span></h3>
   <div id="labClips"></div>
+  <div id="labDynamics">
+   <hr><h3>RESPONSE <span>慣性</span></h3>
+   <div id="labResponse" class="choice"><button title="各部を同時に動かす　1">同期</button><button title="軽い追従と制動　2">標準</button><button title="部位別の遅れと制動　3">重量</button></div>
+   <label class="check" id="labGhostLabel"><input type="checkbox" id="labGhost">同期姿勢と比較<small>┄</small></label>
+  </div>
   <hr>
   <h3>RIG PROFILE</h3>
   <div id="labProfiles" class="choice"><button>AT-12</button><button title="脚の長さを16％伸ばした同型機">脚長 +16%</button></div>
@@ -141,6 +196,9 @@
   <h3>FOOT CONTACT</h3>
   <div class="labContact">右足<output id="labRight"></output></div>
   <div class="labContact">左足<output id="labLeft"></output></div>
+  <hr><h3>LOAD <span>推定荷重</span></h3>
+  <div id="labShare"><output id="labShareR"></output><output id="labShareL"></output></div>
+  <div id="labBeam" title="推定重心から求めた左右の静的な荷重比"><i></i></div>
  </aside>
  <div id="labBottom" class="glass">
   <div id="labTimeline"><div id="labTicks"></div><input type="range" aria-label="フレーム" id="labTime" min="0" max="360" step="1"></div>

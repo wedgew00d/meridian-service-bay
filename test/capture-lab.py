@@ -1,8 +1,8 @@
-"""Render the full-body clip at exact times and encode a silent MP4 preview."""
+"""Render the full-body clip at exact times and encode an MP4 preview with synthesised drive sounds."""
 from pathlib import Path
 from playwright.sync_api import sync_playwright
-import time, os, subprocess, base64
-out=Path(os.getenv('OUT','../motion-frames'));out.mkdir(exist_ok=True,parents=True)
+import time, os, subprocess, base64, sys
+out=Path(os.getenv('OUT','../weight-frames'));out.mkdir(exist_ok=True,parents=True)
 fps=int(os.getenv('FPS','12'))
 w,h=map(int,os.getenv('SIZE','640x360').split('x'))
 with sync_playwright() as pw:
@@ -12,7 +12,7 @@ with sync_playwright() as pw:
  p.goto(Path('index.html').resolve().as_uri()+'?test=1')
  p.evaluate("""()=>{let q=document.querySelector('#quality');q.value='mid';q.onchange();meridian.motion.enter()}""")
  start=time.time()
- for f in range(fps*12):
+ for f in range(fps*10):
   path=out/('%03d.jpg'%f)
   if path.exists() and not os.getenv('REDRAW'):continue
   data=p.evaluate("""t=>{labTake(t);return document.getElementById('view').toDataURL('image/jpeg',.995)}""",f/fps)
@@ -20,10 +20,11 @@ with sync_playwright() as pw:
   path.write_bytes(base64.b64decode(data.split(',')[1]))
   if f%6==0:print(f,round(time.time()-start,1),flush=True)
  b.close()
-subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-vf','scale=in_range=full:out_range=tv,fps=24,format=yuv420p','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v110.mp4'],check=True)
+subprocess.run([sys.executable,'test/audio-lab.py'],check=True)
+subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-i','../weight-frames/servo.wav','-af','afade=t=in:d=0.15,afade=t=out:st=9.68:d=0.32,volume=-1.4dB','-c:a','aac','-b:a','192k','-vf','scale=in_range=full:out_range=tv,fps=24,format=yuv420p','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v120.mp4'],check=True)
 
 # Encode offline fallback images from the WebGL frame sequence.
 if fps==12 and (w,h)==(640,360):
- Path('media/motion').mkdir(exist_ok=True)
- for f in [0,17,36,55,65,84,110]:
-  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-c:v','libwebp','-quality','90','-threads','1',f'media/motion/{f:03d}.webp'],check=True)
+ Path('media/weight').mkdir(exist_ok=True)
+ for f in [0,12,21,45,60,76,88]:
+  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-c:v','libwebp','-quality','90','-threads','1',f'media/weight/{f:03d}.webp'],check=True)

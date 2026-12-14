@@ -34,7 +34,7 @@ function enterLab(){
   autoTier,picking,restore:$('restore').hidden,help:$('help').hidden,manual:uniforms.manualFocus.value,
   focus:uniforms.shotFocus.value,diagnostic:uniforms.diagnostic.value};
  Object.assign(lab,{active:true,recording:false,prior,az:0,el:-.122,zoom:1,camId:0,lock:true,override:{},t:0,
-  index:0,rate:1,repeat:true,chosen:'knee',side:-1,bones:true,balance:false,clean:false});
+  index:4,response:2,ghost:false,rate:1,repeat:true,chosen:'knee',side:-1,bones:false,balance:false,clean:false});
  setPick(false);tour=fly=false;paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
  $('hud').hidden=$('help').hidden=$('restore').hidden=true;$('labRoot').hidden=false;
  clearTimeout(logTimer);$('toast').style.opacity=0;
@@ -42,7 +42,7 @@ function enterLab(){
  uniforms.labActive.value=1;uniforms.manualFocus.value=uniforms.diagnostic.value=0;
  $('labRoot').classList.remove('clean');$('labRoot').dataset.drawer='';$('labRate').value='1';
  document.activeElement?.blur();lastShadow=-1000;
- labProfile(1);layout();chooseClip(0);prev=performance.now();
+ labProfile(1);layout();chooseClip(4);prev=performance.now();
 }
 function leaveLab(){
  if(!lab.active)return;
@@ -59,7 +59,7 @@ function leaveLab(){
 function seekLab(t){
  if(!lab.active||!Number.isFinite(t))return;
  lab.t=labClamp(t,0,labClips[lab.index].duration);
- lab.frame=lab.rig.sample(time=>driveClip(lab.index,time),lab.t,lab.override,lab.lock);
+ lab.frame=lab.rig.sample(time=>driveClip(lab.index,time,lab.response),lab.t,lab.override,lab.lock);
  clock=lab.t+1.2;
  model.root.updateWorldMatrix(true,false);
  const mat=model.root.matrixWorld;
@@ -78,6 +78,10 @@ function tickLab(dt){
  seekLab(lab.repeat?t%end:t);
 }
 function stepLab(n){if(!lab.active)return;paused=true;seekLab((Math.round(lab.t*30)+n)/30)}
+function setResponse(i){
+ if(!lab.active||!Number.isInteger(i)||i<0||i>2)return;
+ lab.response=i;seekLab(lab.t);
+}
 function chooseClip(index){
  if(!lab.active||!labClips[index])return;
  lab.index=index;lab.override={};lab.lock=true;markClip();seekLab(0);
@@ -90,10 +94,10 @@ function labView(i){
 function labInfo(){
  if(!lab.active)return {active:false};
  const {t,index,ratio,frame,rate,repeat,lock,chosen,side}=lab;
- return {active:true,t,index,ratio,rate,repeat,paused,lock,chosen,side,values:frame.values,
+ return {active:true,t,index,ratio,rate,repeat,paused,lock,chosen,side,response:lab.response,support:frame.support,values:frame.values,
   low:[-1,1].map(s=>frame.contacts[s].low),com:frame.centroid.toArray(),reach:frame.reach};
 }
-const labAPI={enter:enterLab,exit:leaveLab,seek:seekLab,step:stepLab,clip:chooseClip,view:labView,
+const labAPI={enter:enterLab,exit:leaveLab,seek:seekLab,step:stepLab,clip:chooseClip,response:setResponse,view:labView,
  profile:labProfile,info:labInfo,render:()=>{if(lab.active){render(clock,true);drawLabOverlay()}}};
 const channels={
  waist:['腰の旋回','waist'],pitch:['前傾','waist'],lean:['側屈','waist'],neck:['首の旋回','neck'],nod:['首の上下','neck'],
@@ -126,6 +130,8 @@ function labKey(e){
   else leaveLab();
   return;
  }
+ if(/^Digit[123]$/.test(e.code)&&lab.index>=4){setResponse(+e.code.slice(-1)-1);return}
+ if(e.code==='KeyM'){if(!e.repeat)sound();return}
  if(e.code==='KeyH'){if(!e.repeat)labClean();return}
  if(e.target.nodeName==='SELECT'&&['Space','ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(e.code))return;
  if(e.target.id==='labValue'&&e.code.startsWith('Arrow'))return;
@@ -139,6 +145,10 @@ function markClip(){
  $('labTime').max=c.duration*30;
  $('labNow').textContent=c.code;
  $('labTicks').innerHTML=c.marks.slice(1,-1).map(t=>'<i style="left:'+100*t/c.duration+'%"></i>').join('');
+ const dynamic=lab.index>=4;
+ $('labDynamics').hidden=!dynamic;
+ labChoice('labGroup',dynamic?0:1);
+ Array.from($('labClips').children).forEach((b,i)=>b.hidden=dynamic!==(i>=4));
  labChoice('labClips',lab.index);
 }
 function labLabels(){
@@ -147,6 +157,18 @@ function labLabels(){
  const [min,max]=lab.rig.profile.limits[chosen],val=frame.values[key];
  const show=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text};
  const fill=(id,n)=>$(id).style.setProperty('--pos',(100*n).toFixed(3)+'%');
+ const c=labClips[lab.index];
+ const beat=c.marks.slice(1,-1).filter(m=>m<=t).length;
+ show('labPhase',c.phases?c.phases[beat]:'01 — 04');
+ labChoice('labResponse',lab.response);
+ const ghost=$('labGhost');ghost.disabled=lab.response===0;
+ ghost.checked=lab.ghost&&!ghost.disabled;
+ $('labGhostLabel').classList.toggle('dim',ghost.disabled);
+ const left=frame.support===null?null:Math.round(100*frame.support);
+ show('labShareR',left===null?'右  —':'右 '+(100-left)+'%');
+ show('labShareL',left===null?'左  —':'左 '+left+'%');
+ $('labBeam').classList.toggle('invalid',left===null);
+ $('labBeam').style.setProperty('--share',left===null?'0%':(100-left)+'%');
  const range=$('labValue');
  if(+range.min!==min||+range.max!==max){range.min=min;range.max=max}
  range.value=val;fill('labValue',(val-min)/(max-min));
@@ -180,7 +202,8 @@ function labLabels(){
 }
 function drawLabOverlay(){
  const svg=$('labBones');lab.points=[];
- if(lab.clean||(!lab.bones&&!lab.balance)){svg.replaceChildren();return}
+ const ghost=lab.index>=4&&lab.response>0&&lab.ghost;
+ if(lab.clean||(!lab.bones&&!lab.balance&&!ghost)){svg.replaceChildren();return}
  const {joints,centroid}=lab.frame;
  const point=v=>{
    const p=v.clone().applyMatrix4(model.root.matrixWorld).project(cam);
@@ -189,12 +212,18 @@ function drawLabOverlay(){
  const xy=Object.fromEntries(Object.entries(joints).map(([k,v])=>[k,point(v)]));
  const r=innerWidth<560?3.2:4.2;
  let html='';
- if(lab.bones){
+ if(lab.bones||ghost){
   const selected=channels[lab.chosen][1]+sideId();
   const paths=[['neck','waist']];
   for(const s of [-1,1]){
    paths.push(['neck',...['shoulder','elbow','wrist','grip'].map(k=>k+s)]);
    paths.push(['waist',...['hip','knee','ankle','toe'].map(k=>k+s)]);
+  }
+  if(ghost){
+   // Compare both responses in the same rig, manual overrides and world camera.
+   const ref=lab.rig.sample(t=>driveClip(lab.index,t,0),lab.t,lab.override,lab.lock);
+   const trace=paths.map(keys=>'M'+keys.map(k=>point(ref.joints[k]).join(' ')).join('L')).join('');
+   html+='<path fill="none" stroke="#160a06" stroke-width="3.7" stroke-opacity=".59" d="'+trace+'"/><path fill="none" stroke="#ffc47d" stroke-width="2.3" stroke-dasharray="5 4" d="'+trace+'"/>';
   }
   const d=paths.map(keys=>'M'+keys.map(k=>xy[k].join(' ')).join('L')).join('');
   html+='<path fill="none" stroke="#082237" stroke-opacity=".62" stroke-width="3.2" d="'+d+'"/><path fill="none" stroke="#86f1ff" stroke-opacity=".9" stroke-width="1.45" d="'+d+'"/>';
@@ -207,6 +236,19 @@ function drawLabOverlay(){
   }
  }
  if(lab.balance){
+  // Project the recent path using the current camera, independently of playback speed.
+  // Cache at fixed clock positions so a slow-motion replay reuses samples.
+  const fps=15,n=labClips[lab.index].duration*fps,curve=[];
+  const signature=JSON.stringify([lab.index,lab.ratio,lab.response,lab.lock,lab.override]);
+  if(lab.pathKey!==signature){lab.pathKey=signature;lab.pathPoints=new Array(n)}
+  for(let k=12;k>0;k--){
+   const index=(Math.ceil(lab.t*fps)-k+n)%n;
+   const pos=lab.pathPoints[index]??=lab.rig.sample(
+    t=>driveClip(lab.index,t,lab.response),index/fps,lab.override,lab.lock).centroid;
+   curve.push(point(pos));
+  }
+  curve.push(point(centroid));
+  html+='<path fill="none" stroke="#ffc47d" stroke-opacity=".82" stroke-width="2" d="M'+curve.map(p=>p.join(' ')).join('L')+'"/>';
   const [x,y]=point(centroid),[u,v]=point(centroid.clone().setY(0));
   html+='<g stroke="#ffca79" stroke-width="1.7" fill="none"><path stroke-dasharray="4 4" d="M'+x+' '+y+'L'+u+' '+v+'"/><ellipse cx="'+u+'" cy="'+v+'" rx="13" ry="4"/><g transform="translate('+x+' '+y+')"><circle r="8" fill="#311f08aa"/><path d="M-13 0h26M0 -13v26"/></g></g>';
  }
@@ -228,12 +270,16 @@ function pickJoint(x,y){
 }
 function setupLab(){
  const root=$('labRoot'),stage=$('labStage');
+ $('labSound').onclick=sound;
  $('openLab').onclick=enterLab;$('labExit').onclick=leaveLab;
  $('labHide').onclick=$('labReveal').onclick=labClean;
  const bind=(id,f)=>Array.from($(id).children).forEach((el,i)=>el.onclick=()=>f(i));
  const drawer=k=>{root.dataset.drawer=root.dataset.drawer===k?'':k};
  $('labShowClips').onclick=()=>drawer('clips');$('labShowJoint').onclick=()=>drawer('joint');
- $('labClips').innerHTML=labClips.map((c,i)=>'<button><b>0'+(i+1)+'</b>'+c.name+'<small>'+c.duration+'s</small></button>').join('');
+ $('labClips').innerHTML=labClips.map((c,i)=>'<button><b>0'+(i>=4?i-3:i+1)+'</b>'+c.name+'<small>'+c.duration+'s</small></button>').join('');
+ bind('labGroup',i=>{if((lab.index<4)!==!!i)chooseClip(i?0:4)});
+ bind('labResponse',setResponse);
+ $('labGhost').onchange=e=>{lab.ghost=e.target.checked;dirty=true};
  bind('labClips',i=>{chooseClip(i);root.dataset.drawer=''});
  bind('labLooks',i=>{style(i);labLabels()});
  bind('labViews',labView);$('labCamSelect').onchange=e=>{labView(e.target.selectedIndex);e.target.blur()};

@@ -31,11 +31,21 @@ with sync_playwright() as pw:
     }
     return ''
   }""",sel)
- assert run("meridian.version")=='1.1.0'
+ assert run("meridian.version")=='1.2.0'
  run("meridian.select(9);meridian.style(2);meridian.assembly('frame');meridian.channel(2)")
  press("Space");base=phase()
  tap('openLab');assert state()['active'] and phase()['revision']=='full'
  assert state()['paused'];tap('labPlay');assert not state()['paused']
+ assert state()['index']==4 and state()['response']==2
+ run('meridian.motion.seek(4.07)')
+ orig=state();tap('labGhost')
+ tap('labResponse button:first-child');sync=state()
+ assert sync['response']==0 and sync['t']==orig['t']
+ assert abs(sync['values']['waist']-12.06935128)<.001 and abs(orig['values']['waist']-11.40385605)<.001
+ tap('labSound');p.wait_for_selector('#labSound[aria-pressed=true]');press('m');p.wait_for_selector('#labSound[aria-pressed=false]')
+ press('2');assert state()['response']==1
+ press('3');assert state()['values']==orig['values']
+ tap('labGroup button:last-child')
  run('meridian.motion.seek(5.4)');assert state()['low'][0]>.8 and abs(state()['low'][1])<.001
  tap('labNext');assert abs(state()['t']-5.4-1/30)<1e-6 and state()['paused']
  tap('labPrev');tap('labProfiles button:last-child')
@@ -47,7 +57,8 @@ with sync_playwright() as pw:
  tap('labReset');assert state()['lock']
  tap('labLoop');assert not state()['repeat']
  p.select_option('#labRate','.25');assert state()['rate']==.25
- for i,d in enumerate([12,6,5,8]):
+ for i,d in enumerate([12,6,5,8,10,8,6]):
+  if i==4:tap("labGroup button:first-child")
   tap('labClips button:nth-child('+str(i+1)+')')
   assert state()['index']==i and state()['t']==0
   for ratio in [1,1.16]:
@@ -69,7 +80,7 @@ with sync_playwright() as pw:
  for name in ['view','mode','revision','finishMode','channel','clock','tour','paused','yaw','pitch','position']:
   assert now[name]==base[name],(name,now,base)
  assert not state()['active'] and run("sampleService(0).live && rigTest().fixed")
- for w,h in [(1440,900),(1024,640),(960,540),(844,390),(667,375),(412,915),(390,844),(360,740),(320,568)]:
+ for w,h in [(1440,900),(1024,640),(1024,768),(960,540),(844,390),(667,375),(412,915),(390,844),(360,740),(320,568)]:
   p.set_viewport_size({'width':w,'height':h})
   check=fit('#brand,#finish,#openLab,#tools,#model')
   print(w,h,'bay',check or 'OK',flush=True)
@@ -77,7 +88,7 @@ with sync_playwright() as pw:
   check=fit('#labHead,#labNav,#labPanel,#labInspector,#labBottom') or fit('#labPlay,#labPrev,#labNext,#labCounter,#labRate,#labLoop,#labViews,#labCamSelect,#labShowClips,#labShowJoint,#labHide')
   assert not check,(w,h,check)
   if p.is_visible('#labShowClips'):
-   tap('labShowClips');tap('labClips button:last-child');assert state()['index']==3
+   tap('labShowClips');tap('labClips button:last-child');assert state()['index']==6
    tap('labShowJoint');assert p.is_visible('#labJoint');press('Escape')
   tap('labExit');assert not state()['active']
  p.close()

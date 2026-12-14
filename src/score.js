@@ -81,3 +81,53 @@ function ignitionSound(ctx,master,reverb,noise){
   }
  };
 }
+
+// Servo envelopes are sampled in animation time. A jump on the timeline
+// never turns the distance from the previous pose into a spurious impact.
+function driveSignature(index,t,mode){
+ const sec=labClips[index].duration;
+ const sample=u=>driveClip(index,(u+sec)%sec,mode);
+ const now=sample(t),a=sample(t-.04),b=sample(t+.04);
+ const sat=x=>Math.max(0,Math.min(1,x));
+ const speed=k=>Math.abs(b.commands[k]-a.commands[k])/.08;
+ const fall=(b.offset[1]-a.offset[1])/.08;
+ const travel=(b.offset[0]-a.offset[0])/.08;
+ const weight=sat(2.4*Math.hypot(fall,travel));
+ const down=sat((-now.offset[1]-.05)*10);
+ const stop=sat(((a.offset[1]+b.offset[1]-2*now.offset[1])/.0016-.7)*.34)*down;
+ const neck=sat((speed('neck')+speed('waist'))/210);
+ return {weight,neck,stop,pressure:sat(Math.abs(fall)*3.2),
+   arm:[-1,1].map(s=>sat((speed('shoulder'+s)+speed('elbow'+s))/165))};
+}
+function motionSound(ctx,master,reverb,noise){
+ function voice(type,hz,q,pan,send){
+  const source=type==='air'?noise:ctx.createOscillator();
+  if(source!==noise){source.type=type;source.frequency.value=hz;source.start()}
+  const tone=ctx.createBiquadFilter(),stereo=ctx.createStereoPanner(),gain=ctx.createGain(),wet=ctx.createGain();
+  tone.type='bandpass';tone.Q.value=q;tone.frequency.value=hz;
+  stereo.pan.value=pan;gain.gain.value=0;wet.gain.value=send;
+  source.connect(tone);tone.connect(gain);gain.connect(stereo);stereo.connect(master);stereo.connect(wet);wet.connect(reverb);
+  return {volume:gain.gain,freq:source===noise?tone.frequency:source.frequency};
+ }
+ const servo=[voice('triangle',177,.56,-.42,.77),voice('triangle',182,.56,.42,.77)];
+ const lower=voice('triangle',97,.68,0,.4),hydraulics=voice('air',610,.79,0,.82);
+ const stop=voice('sine',59,1,0,.54),clamp=voice('air',338,2.2,0,.9),scanner=voice('air',1680,4.1,0,.44);
+ let active=false;
+ return (lab,now,run)=>{
+  const live=lab.active&&run;
+  if(!live&&!active)return;
+  active=live;
+  const s=live?driveSignature(lab.index,lab.t,lab.response):{pressure:0,weight:0,neck:0,arm:[0,0],stop:0};
+  const rpm=live?Math.sqrt(lab.rate):1;
+  const apply=(v,hz,amt,tau=.047)=>{
+   v.freq.setTargetAtTime(hz,now,tau);
+   v.volume.setTargetAtTime(amt*rpm,now,tau);
+  };
+  for(let i=0;i<2;i++)apply(servo[i],132+9*i+rpm*(99*s.arm[i]+46*s.weight),.032*s.arm[i]);
+  apply(lower,68+56*s.weight*rpm,.08*s.weight,.055);
+  apply(hydraulics,415+628*s.pressure,.124*s.pressure+.075*s.weight);
+  apply(scanner,1140+740*s.neck,.051*s.neck,.023);
+  apply(stop,47+16*s.stop,.146*s.stop,.036);
+  apply(clamp,235+79*s.stop,.19*s.stop,.025);
+ };
+}

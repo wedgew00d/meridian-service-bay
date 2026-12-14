@@ -30,7 +30,7 @@ function createBiped(T,profile){
  }
  const legs=[side(-1),side(1)];
  const sample=(clip,t,overrides={},lock=true)=>{
-  const {commands,targets,offset}=clip(t);
+  const {commands,targets,offset,pelvisAngles}=clip(t);
   const values={},transforms={},joints={},contacts={},reach={},centroid=vec([0,0,0]);
   let total=0;
   const weigh=(a,b,w)=>{centroid.addScaledVector(a,.5*w);centroid.addScaledVector(b,.5*w);total+=w};
@@ -40,7 +40,19 @@ function createBiped(T,profile){
    return values[id]=clamp(val,lim[0],lim[1]);
   };
   const delta=vec(offset).multiplyScalar(scale);
-  const pelvis=transforms.pelvis=shift(delta);
+  const middle=legs[0].H.clone().lerp(legs[1].H,.5);
+  const hipRotation=pelvisAngles?rotate(middle,turn(...pelvisAngles)):mat();
+  // A twist shortens the vertical reach of the unloaded leg. Solve the
+  // common pelvis height first, then independently place each knee.
+  let correction=0;
+  if(lock&&pelvisAngles)for(const {H,A,s,maxD} of legs){
+   const diff=H.clone().applyMatrix4(hipRotation).add(delta).sub(A);
+   const z=diff.z-targets[s].step*scale;
+   const rise=Math.sqrt(Math.max(0,maxD*maxD-diff.x*diff.x-z*z));
+   correction=Math.min(correction,rise+targets[s].lift*scale-diff.y);
+  }
+  delta.y+=correction;
+  const pelvis=transforms.pelvis=shift(delta).multiply(hipRotation);
   const trunk=transforms.waist=pelvis.clone().multiply(rotate(body,
     turn(command('pitch'),command('waist'),command('lean'))));
   transforms.neck=trunk.clone().multiply(rotate(neck,turn(command('nod'),command('neck'),0)));
@@ -58,7 +70,7 @@ function createBiped(T,profile){
    const handP=joints['wrist'+s]=hand.applyMatrix4(wrist);
    joints['grip'+s]=point('grip').applyMatrix4(wrist);command('grip',s);
    weigh(shoulderP,elbowP,mass.arm);weigh(elbowP,handP,mass.fore);
-   const h=joints['hip'+s]=H.clone().add(delta);
+   const h=joints['hip'+s]=H.clone().applyMatrix4(pelvis);
    const {lift,step,pitch}=targets[s];
    const target=A.clone().add(vec([0,lift*scale,step*scale]));
    const line=target.clone().sub(h),length=line.length(),d=clamp(length,minD,maxD);
@@ -95,20 +107,26 @@ function createBiped(T,profile){
    weigh(h,k,mass.thigh);weigh(k,ankle,mass.shin);weigh(ankle,sole,mass.foot);
   }
   centroid.multiplyScalar(1/total);
-  return {transforms,joints,contacts,reach,values,centroid};
+  // Static lateral load estimate. An airborne shoe cannot bear a load.
+  const a=contacts[-1],b=contacts[1];
+  const left=clamp((centroid.x-a.centre.x)/(b.centre.x-a.centre.x),0,1);
+  const support=!lock?null:a.low>.005?(b.low>.005?null:1):b.low>.005?0:left;
+  return {transforms,joints,contacts,reach,values,centroid,support,correction};
  };
  return {sample,legs,profile};
 }
 
 // Absolute time in seconds, translations normalised by hip-to-ankle height.
-// Each clip starts and ends in the bind pose. Side +1 is the machine's left.
+// Each clip closes on its initial pose. Side +1 is the machine's left.
 const labClips=[
  {name:'全身チェック',code:'SYSTEM CHECK',duration:12,marks:[0,1.5,3,5.2,7,9.2,12]},
  {name:'上体の旋回',code:'TORSO',duration:6,marks:[0,1.5,3,4.5,6]},
  {name:'両脚の屈伸',code:'COMPRESSION',duration:5,marks:[0,1.2,2.7,4.3,5]},
- {name:'片脚支持',code:'TRANSFER',duration:8,marks:[0,1.9,4,5.9,8]}
+ {name:'片脚支持',code:'TRANSFER',duration:8,marks:[0,1.9,4,5.9,8]},
+ ...weightScores
 ];
-function driveClip(index,seconds){
+function driveClip(index,seconds,mode=2){
+ if(index>=4)return weightDrive(index,seconds,mode);
  const t=Math.min(labClips[index].duration,Math.max(0,seconds));
  const ease=(a,b)=>{const x=Math.max(0,Math.min(1,(t-a)/(b-a)));return x*x*x*(10+x*(6*x-15))};
  const pulse=(a,b,c,d)=>ease(a,b)*(1-ease(c,d));
