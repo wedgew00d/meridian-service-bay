@@ -31,11 +31,33 @@ with sync_playwright() as pw:
     }
     return ''
   }""",sel)
- assert run("meridian.version")=='1.5.0'
+ assert run("meridian.version")=='1.6.0'
  run("meridian.select(9);meridian.style(2);meridian.assembly('frame');meridian.channel(2)")
  press("Space");base=phase()
  tap('openLab');assert state()['active'] and phase()['revision']=='full'
  assert state()['paused'];tap('labPlay');assert not state()['paused']
+ assert state()['index']==16 and state()['response']==2 and not state()['repeat']
+ tap('labFlight')
+ j=state()
+ assert abs(j['t']-1.70)<1e-7 and j['paused'] and j['support'] is None
+ assert abs(j['gait']['jump']['height']-3.1392)<1e-6 and min(j['low'])>3
+ assert p.inner_text('#labPosition')=='3.14 m'
+ assert p.inner_text('#labPhase')=='頂点'
+ press('g')
+ assert state()['guides'] and p.inner_text('#labGuide')=='軌道'
+ run("meridian.motion.render()")
+ assert p.locator('#jumpGuide circle').count()==1
+ assert 'NaN' not in p.inner_html('#jumpGuide')
+ press('g')
+ run("meridian.motion.stride(1.15)")
+ assert abs(state()['gait']['jump']['height']-3.1392*1.15)<1e-7
+ run("meridian.motion.stride(1)")
+
+ press('Shift+ArrowRight')
+ assert state()['t']==2.5 and state()['stages']==['heel','heel']
+ press('a')
+ assert abs(state()['t']-1.7)<1e-7
+ tap('labGroup button:nth-child(2)')
  assert state()['index']==13 and state()['response']==2 and not state()['repeat']
  assert state()['exhaust'] and state()['wash']
  run('meridian.motion.seek(1.08)')
@@ -46,7 +68,7 @@ with sync_playwright() as pw:
  assert state()['values']==pose['values'] and state()['travel']==pose['travel']
  press('b');tap('labWash')
  assert state()['exhaust'] and state()['wash']
- tap('labGroup button:nth-child(2)')
+ tap('labGroup button:nth-child(3)')
  assert state()['index']==10 and state()['response']==2 and not state()['repeat']
  tap('labFlight')
  assert state()['gait']['inAir'] and min(state()['low'])>.05 and state()['paused']
@@ -55,7 +77,7 @@ with sync_playwright() as pw:
  press('a');assert abs(state()['t']-2.05)<.0001
  press('Shift+ArrowRight');assert abs(state()['t']-2.20)<.0001
  assert state()['stages']==['swing','heel']
- tap('labGroup button:nth-child(3)')
+ tap('labGroup button:nth-child(4)')
  assert state()['index']==7 and state()['response']==2
  run("meridian.motion.seek(1.1)")
  assert state()['stages']==['swing','flat'] and state()['low'][0]>.65
@@ -71,7 +93,7 @@ with sync_playwright() as pw:
  press('f');press('g')
  assert state()['follow'] and not state()['guides']
  tap('labClips button:nth-child(9)');assert not state()['repeat']
- tap('labGroup button:nth-child(4)')
+ tap('labGroup button:nth-child(5)')
  assert state()['index']==4 and state()['repeat']
  run('meridian.motion.seek(4.07)')
  orig=state();tap('labGhost')
@@ -93,11 +115,12 @@ with sync_playwright() as pw:
  tap('labReset');assert state()['lock']
  tap('labLoop');assert not state()['repeat']
  p.select_option('#labRate','.25');assert state()['rate']==.25
- for i,d in enumerate([12,6,5,8,10,8,6,14.4,7.2,3.6,6,4.2,5.4,4.8,5.6,4.2]):
-  if i==4:tap("labGroup button:nth-child(4)")
-  if i==7:tap("labGroup button:nth-child(3)")
-  if i==10:tap("labGroup button:nth-child(2)")
-  if i==13:tap("labGroup button:first-child")
+ for i,d in enumerate([12,6,5,8,10,8,6,14.4,7.2,3.6,6,4.2,5.4,4.8,5.6,4.2,4.8,4.6,6]):
+  if i==4:tap("labGroup button:nth-child(5)")
+  if i==7:tap("labGroup button:nth-child(4)")
+  if i==10:tap("labGroup button:nth-child(3)")
+  if i==13:tap("labGroup button:nth-child(2)")
+  if i==16:tap("labGroup button:first-child")
   tap('labClips button:nth-child('+str(i+1)+')')
   assert state()['index']==i and state()['t']==0
   for ratio in [1,1.16]:
@@ -131,7 +154,7 @@ with sync_playwright() as pw:
    tap('labShowClips')
    assert p.is_visible('#labStride')
    tap('labGuide');assert state()['guides']
-   tap('labClips button:last-child');assert state()['index']==15
+   tap('labClips button:last-child');assert state()['index']==18
    tap('labShowJoint');assert p.is_visible('#labJoint');press('Escape')
   tap('labExit');assert not state()['active']
  p.close()

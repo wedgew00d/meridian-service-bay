@@ -11,13 +11,13 @@ void main(){
 }`;
 const common=circuitLight+`
 uniform float finalPass;
-uniform vec4 boostFlux,boostZone;
+uniform vec4 boostFlux,boostZone,jumpFx;
 vec3 nearRunner(vec3 p){
  vec2 a=p.xz-boostZone.xy;
  return vec3(dot(a,vec2(boostZone.w,-boostZone.z)),p.y,dot(a,boostZone.zw));
 }
 vec3 boostLight(vec3 p){
- vec3 r=nearRunner(p);r.x=abs(r.x);
+ vec3 r=nearRunner(p);r.x=abs(r.x);r.y-=jumpFx.x;
  vec3 aft=(r-vec3(1.28,9.05,-2.87))*vec3(.41,.34,.51);
  vec3 lower=(r-vec3(2.61,1.15,-.96))*vec3(.52,.42,.37);
  vec3 front=(r-vec3(2.8,1.02,1.54))*vec3(.54,.44,.38);

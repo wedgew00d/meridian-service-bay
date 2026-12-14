@@ -98,19 +98,25 @@ function makeBoostPack(){
  const axial=V(0,0,1);
  function update(){
   const f=lab.frame,b=lab.active&&f?.gait?.boost;
+  uniforms.jumpFx.value.set(0,0,0,0);
   flux.set(0,0,0,0);root.visible=!!b;
   if(!b)return;
   const {drive,glide,brake,heat,wake,impact}=b;
   const glow=lab.exhaust?Math.min(1,drive+.33*glide+.14*heat):0;
   const reverse=lab.exhaust?brake:0;
   flux.set(glow,reverse,lab.wash?wake:0,lab.wash?impact:0);
+  const j=f.gait.jump;
+  // x = vertical excursion, y = front radius, z = expansion time, w = jump mode.
+  if(j)uniforms.jumpFx.value.set(j.height,j.radius,Math.max(0,j.wave),1);
   const m=model.root.matrixWorld;
   zone.set(m.elements[12],m.elements[14],m.elements[8],m.elements[10]);
   for(const {base,jet,U,s,size,small} of mounts){
    const position=small?V(s*(lab.rig.profile.centres.ankle[0]+1.08),1.05,.01).applyMatrix4(f.transforms['ankle'+s])
      :V(s*1.16,9.51+lab.rig.profile.dy,-2.012).applyMatrix4(f.transforms.waist);
    base.position.copy(position.applyMatrix4(m));
-   const direction=small?V(s*.24,-.55-.36*glide,-.96+brake*2.6):V(s*.142,-.32-.16*drive,-1);
+   const direction=j?
+    (small?V(s*.29,-1,-.16+.55*brake):V(s*.19-.12*j.bank,-1,-.21-.33*drive+.12*brake)):
+    small?V(s*.24,-.55-.36*glide,-.96+brake*2.6):V(s*.142,-.32-.16*drive,-1);
    direction.transformDirection(m);base.quaternion.setFromUnitVectors(axial,direction);
    jet.position.copy(base.position).addScaledVector(direction,size*.703);
    jet.scale.setScalar(size);jet.quaternion.copy(base.quaternion);

@@ -141,7 +141,8 @@ function motionSound(ctx,master,reverb,noise){
   const boosted=live&&lab.index>=13;
   let thrust=0,heat=0,reverse=0;
   if(boosted){
-   const b=lab.frame?.gait?.boost||boostDrive(lab.index,lab.t,lab.response,lab.stride).walk.boost;
+   const jumping=lab.index>=16;
+   const b=lab.frame?.gait?.boost||(jumping?jumpDrive:boostDrive)(lab.index,lab.t,lab.response,lab.stride).walk.boost;
    heat=b.heat;
    reverse=b.brake;
    thrust=b.drive+.39*b.glide;
@@ -149,9 +150,13 @@ function motionSound(ctx,master,reverb,noise){
    braking=b.brake*.86;
    if(lab.lock!==false){
     for(let j=0;j<2;j++){
-     const dt=lab.t-labClips[lab.index].ground-.18*j;
+     const dt=lab.t-labClips[lab.index].ground-(jumping?.095:.18)*j;
      if(dt<0||dt>.85)continue;
-     const volume=j?.57:1.12;
+     const volume=jumping?(j?.92:1.28)*Math.sqrt(lab.stride||1):j?.57:1.12;
+     if(jumping){
+      impact+=.38*volume*Math.exp(-dt*4.4);
+      braking+=.72*volume*dt*14*Math.exp(-dt*9);
+     }
      feet[j]=volume*Math.exp(-dt*17);
      impact+=volume*Math.exp(-dt*7.4);
     }

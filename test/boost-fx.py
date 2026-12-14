@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     p.on('pageerror',lambda e:errors.append(str(e)))
     p.on('console',lambda m:errors.append(m.text[:500]) if m.type=='error' else None)
     p.goto(Path('index.html').resolve().as_uri()+'?test=1')
-    p.evaluate("meridian.motion.enter(); meridian.motion.step(0); meridian.motion.seek(1.1)")
+    p.evaluate("meridian.motion.enter(); meridian.motion.clip(13); meridian.motion.step(0); meridian.motion.seek(1.1)")
     def snap(light,steam):
         data,info=p.evaluate("""args=>{
           const m=meridian.motion;
@@ -33,6 +33,20 @@ with sync_playwright() as pw:
     p.evaluate('meridian.motion.seek(2.33);meridian.motion.render();meridian.motion.seek(1.1)')
     replay,_=snap(True,True)
     assert change(replay)<.5,change(replay)
+    for t in [1.12,2.88]:
+        p.evaluate("t=>{meridian.motion.clip(16);meridian.motion.seek(t)}",t)
+        a,pose=snap(True,True)
+        dry,clear=snap(True,False)
+        dark,off=snap(False,True)
+        print('Jump',t,'pixel differences',change(dark),change(dry),flush=True)
+        assert change(dry)>.12 and (t>2 or change(dark)>.23)
+        for frame in [off,clear]:
+            for key in ('values','com','travel','low','t'):
+                assert frame[key]==pose[key]
+        p.evaluate("meridian.motion.seek(0);meridian.motion.render()")
+        p.evaluate("t=>meridian.motion.seek(t)",t)
+        replay,_=snap(True,True)
+        assert change(replay)<.5,change(replay)
     p.evaluate("meridian.motion.clip(10);meridian.motion.render();meridian.motion.exit();sampleService(0)")
     assert p.evaluate('!meridian.motion.info().active && rigTest().fixed')
     assert not errors,errors

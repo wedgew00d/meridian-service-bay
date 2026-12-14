@@ -12,9 +12,15 @@ function labCamera(){
  const short=labClamp((490-innerHeight)/150,0,1);
  const destination=V(0,5.37+(ratio-1)*2.8-(film?0:innerWidth<=559?.72:compact?.65+short*.43:.4),0);
  const walking=lab.index>=7,follow=walking&&lab.follow;
+ const fixedJump=lab.index>=16&&!follow;
+ if(fixedJump)destination.y+=compact?1.47-.49*short:2.31;
  if(follow){
   destination.add(model.root.position);
-  if(lab.index>=13){
+  if(lab.index>=16){
+   const j=lab.frame?.gait?.jump;
+   const a=j?.age??-1,shock=a<0?0:.149*Math.sin(27*a)*Math.exp(-8*a);
+   destination.y+=(film?.38:.64)+(film?.67:.83)*(j?.height||0)-shock;
+  }else if(lab.index>=13){
    destination.y+=film?.62:.93;
    const aft=film?1.21*(1-gaitEase((lab.t-1.45)/1.1)):.77;
    destination.addScaledVector(V(.4023,0,.9155),-aft);
@@ -30,7 +36,10 @@ function labCamera(){
  const extension=walking&&!follow?(lab.frame?.gait?.distance||0)/2:0;
  const along=Math.abs(Math.cos(az-.414)),lateral=Math.abs(Math.sin(az-.414));
  const adjust=1/(1-Math.min(.51,extension*along/d));
- const size=film?(lab.index>=13?18.1:16.65)+(ratio-1)*6:Math.max(depth+(ratio-1)*6+2.3*oblique,(across+1.65*lateral*extension)/(cam.aspect*clear))*adjust/zoom;
+ // Leave room for the entire 115% arc and the planned shoe marks,
+ // even with the transport visible on a landscape phone.
+ const jumpGate=fixedJump?(compact?24.3+2.55*short:23.87)+2.57*oblique+(ratio-1)*6:0;
+ const size=film?(lab.index>=16?18.85:lab.index>=13?18.1:16.65)+(ratio-1)*6:Math.max(jumpGate,depth+(ratio-1)*6+2.3*oblique,(across+1.65*lateral*extension)/(cam.aspect*clear))*adjust/zoom;
  cam.position.set(Math.sin(az)*d*Math.cos(el),Math.max(.72-destination.y,d*Math.sin(el)),Math.cos(az)*d*Math.cos(el)).add(destination);
  cam.lookAt(destination);cam.fov=2*Math.atan(size/(2*d))*180/Math.PI;
  uniforms.shotFocus.value=d;cam.updateProjectionMatrix();dirty=true;
@@ -48,8 +57,8 @@ function enterLab(){
  const prior={pos:cam.position.clone(),yaw,pitch,fov,view,fly,clock,paused,tour,travel,mode,revision,
   autoTier,picking,restore:$('restore').hidden,help:$('help').hidden,manual:uniforms.manualFocus.value,
   focus:uniforms.shotFocus.value,diagnostic:uniforms.diagnostic.value};
- Object.assign(lab,{active:true,recording:false,prior,az:-2.09,el:.05,zoom:1,camId:0,lock:true,override:{},t:0,
-  index:13,exhaust:true,wash:true,stride:1,follow:true,guides:false,response:2,ghost:false,rate:1,repeat:false,chosen:'knee',side:-1,bones:false,balance:false,clean:false});
+ Object.assign(lab,{active:true,recording:false,prior,az:-.085,el:-.034,zoom:1,camId:0,lock:true,override:{},t:0,
+  index:16,exhaust:true,wash:true,stride:1,follow:true,guides:false,response:2,ghost:false,rate:1,repeat:false,chosen:'knee',side:-1,bones:false,balance:false,clean:false});
  setPick(false);tour=fly=false;paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
  $('hud').hidden=$('help').hidden=$('restore').hidden=true;$('labRoot').hidden=false;
  clearTimeout(logTimer);$('toast').style.opacity=0;
@@ -57,7 +66,7 @@ function enterLab(){
  uniforms.labActive.value=1;uniforms.manualFocus.value=uniforms.diagnostic.value=0;
  $('labRoot').classList.remove('clean');$('labRoot').dataset.drawer='';$('labRate').value='1';
  document.activeElement?.blur();lastShadow=-1000;
- labProfile(1);layout();chooseClip(13);prev=performance.now();
+ labProfile(1);layout();chooseClip(16);prev=performance.now();
 }
 function leaveLab(){
  if(!lab.active)return;
@@ -121,14 +130,14 @@ function setResponse(i){
 function chooseClip(index){
  if(!lab.active||!labClips[index])return;
  if(index!==lab.index)lab.repeat=index<8;
- if(lab.camId===0&&(index>=13)!==(lab.index>=13)){
-  lab.az=index>=13?-2.09:labCameraAngles[0];lab.el=index>=13?.05:-.122;
+ if(lab.camId===0&&((index>=13)!==(lab.index>=13)||(index>=16)!==(lab.index>=16))){
+  lab.az=index>=16?-.085:index>=13?-2.09:labCameraAngles[0];lab.el=index>=16?-.034:index>=13?.05:-.122;
  }
  lab.index=index;lab.override={};lab.lock=true;markClip();seekLab(0);
 }
 function labView(i){
  if(!lab.active||!(i in labCameraAngles))return;
- Object.assign(lab,{camId:i,az:i===0&&lab.index>=13?-2.09:labCameraAngles[i],zoom:1,el:i===0&&lab.index>=13?.05:i<2?-.122:.014});
+ Object.assign(lab,{camId:i,az:i===0&&lab.index>=16?-.085:i===0&&lab.index>=13?-2.09:labCameraAngles[i],zoom:1,el:i===0&&lab.index>=16?-.034:i===0&&lab.index>=13?.05:i<2?-.122:.014});
  labCamera();labLabels();
 }
 function labStride(x){
@@ -201,7 +210,7 @@ function labKey(e){
  }
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)labPlay()}
 }
-const labGroupFor=i=>i>=13?0:i>=10?1:i>=7?2:i>=4?3:4;
+const labGroupFor=i=>i>=16?0:i>=13?1:i>=10?2:i>=7?3:i>=4?4:5;
 function markClip(){
  const c=labClips[lab.index];
  $('labTime').max=c.duration*30;
@@ -213,10 +222,14 @@ function markClip(){
  const dynamic=lab.index>=4;
  $('labDynamics').hidden=!dynamic;
  const group=labGroupFor(lab.index);
- $('labWalk').hidden=group>2;
- $('labFx').hidden=group!==0;
- $('labMeasure').textContent=group===0?'距離':'歩幅';
- $('labStride').setAttribute('aria-label',group===0?'移動距離の倍率（%）':'歩幅倍率（%）');
+ $('labWalk').hidden=group>3;
+ $('labGuide').textContent=group===0?'軌道':'足跡';
+ $('labGuide').title=group===0?'跳躍軌道と着地点を表示　G':'接地位置と次の着地点を表示　G';
+ $('labAxis').textContent=group===0?'高度':'位置';
+ $('labFlightLabel').textContent=group===0?'頂点へ':'次の滞空へ';
+ $('labFx').hidden=group>1;
+ $('labMeasure').textContent=group===0?'最高点':group===1?'距離':'歩幅';
+ $('labStride').setAttribute('aria-label',group===0?'跳躍高度の倍率（%）':group===1?'移動距離の倍率（%）':'歩幅倍率（%）');
  labChoice('labGroup',group);
  Array.from($('labClips').children).forEach((b,i)=>b.hidden=labGroupFor(i)!==group);
  labChoice('labClips',lab.index);
@@ -229,22 +242,22 @@ function labLabels(){
  const fill=(id,n)=>$(id).style.setProperty('--pos',(100*n).toFixed(3)+'%');
  const c=labClips[lab.index];
  if(frame.gait){
-  const {step,speed,distance}=frame.gait;
+  const {step,speed,distance,jump}=frame.gait;
   $('labReadout').classList.toggle('flying',!!(frame.gait.inAir&&lock));
   const boost=frame.gait.boost;
   const g=boost?boost.accel/9.81:0;
   const pressure=Math.abs(g)>.005;
   $('labVelocityLabel').classList.toggle('pressure',pressure);
-  show('labVelocityLabel',boost?(pressure?(g>0?'+':'')+g.toFixed(2)+' G':'速度'):frame.gait.inAir&&lock?'滞空':'速度');
+  show('labVelocityLabel',jump?(jump.vy>0?'上昇':jump.vy<0?'降下':'鉛直速度'):boost?(pressure?(g>0?'+':'')+g.toFixed(2)+' G':'速度'):frame.gait.inAir&&lock?'滞空':'速度');
   press('labThrust',lab.exhaust);press('labWash',lab.wash);
-  show('labPosition',Math.max(0,frame.travel+distance/2).toFixed(2)+' m');
-  show('labSpeed',(Math.abs(speed)*lab.rate).toFixed(2)+' m/s');
-  show('labLength',step.toFixed(2)+' m · '+Math.round(100*lab.stride)+'%');
+  show('labPosition',(jump?jump.height:Math.max(0,frame.travel+distance/2)).toFixed(2)+' m');
+  show('labSpeed',(Math.abs(jump?jump.vy:speed)*lab.rate).toFixed(2)+' m/s');
+  show('labLength',(jump?jump.max:step).toFixed(2)+' m · '+Math.round(100*lab.stride)+'%');
   $('labStride').value=Math.round(100*lab.stride);fill('labStride',(lab.stride-.75)/.4);
   labChoice('labTrack',lab.follow?0:1);press('labGuide',lab.guides);
  }
  const beat=c.marks.slice(1,-1).filter(m=>m<=t).length;
- show('labPhase',c.phases?c.phases[beat]:'01 — 04');
+ show('labPhase',c.apex&&!c.hold&&Math.abs(t-c.apex)<.045?'頂点':c.phases?c.phases[beat]:'01 — 04');
  labChoice('labResponse',lab.response);
  const ghost=$('labGhost');ghost.disabled=lab.response===0;
  ghost.checked=lab.ghost&&!ghost.disabled;
@@ -304,6 +317,22 @@ function drawLabOverlay(){
  const r=innerWidth<560?3.2:4.2;
  let html='';
  if(guides){
+  if(lab.frame.gait.jump){
+   // Project the reference trajectory relative to the takeoff deck plane.
+   // Separate shoe outlines and estimated centre of mass remain independent.
+   const clip=labClips[lab.index];
+   const position=t=>{
+    const p=jumpPath(clip,t,lab.stride);
+    return point(V(0,p.height+.035,p.travel-lab.frame.travel));
+   };
+   const path=Array.from({length:49},(_,i)=>position(clip.off+clip.air*i/48).join(' ')).join('L');
+   const [x,y]=position(lab.t),[ax,ay]=position(clip.apex),[bx,by]=point(V(0,.035,0));
+   html+='<g id="jumpGuide" fill="none" stroke-width="1.6"><path stroke="#081725" stroke-width="3" d="M'+path+'"/>'+
+    '<path stroke="#ffcb80" stroke-dasharray="6 4" d="M'+path+'"/>'+
+    '<path stroke="#9defff" stroke-dasharray="2 3" d="M'+x+' '+y+'L'+bx+' '+by+'"/>'+
+    '<path stroke="#ffcb80" d="M'+ax+' '+ay+'m-7 0h14m-7 -7v14"/>'+
+    '<circle fill="#071b24" stroke="#83eafa" cx="'+x+'" cy="'+y+'" r="4.5"/></g>';
+  }
   // Draw the support targets in deck space, including the toe-out. The
   // dashed target is the landing point, not the moving swing-foot pose.
   const {pad:[w,l,depth],toeOut}=lab.rig.profile;
@@ -388,8 +417,8 @@ function setupLab(){
  const bind=(id,f)=>Array.from($(id).children).forEach((el,i)=>el.onclick=()=>f(i));
  const drawer=k=>{root.dataset.drawer=root.dataset.drawer===k?'':k};
  $('labShowClips').onclick=()=>drawer('clips');$('labShowJoint').onclick=()=>drawer('joint');
- $('labClips').innerHTML=labClips.map((c,i)=>'<button><b>0'+(i>=13?i-12:i>=10?i-9:i>=7?i-6:i>=4?i-3:i+1)+'</b>'+c.name+'<small>'+c.duration+'s</small></button>').join('');
- bind('labGroup',i=>{if(labGroupFor(lab.index)!==i)chooseClip([13,10,7,4,0][i])});
+ $('labClips').innerHTML=labClips.map((c,i)=>'<button><b>0'+(i>=16?i-15:i>=13?i-12:i>=10?i-9:i>=7?i-6:i>=4?i-3:i+1)+'</b>'+c.name+'<small>'+c.duration+'s</small></button>').join('');
+ bind('labGroup',i=>{if(labGroupFor(lab.index)!==i)chooseClip([16,13,10,7,4,0][i])});
  const compact=matchMedia('(max-width: 1110px), (max-height: 575px), (max-aspect-ratio: 159/100)');
  const dock=()=>compact.matches?$('labClips').after($('labWalk')):$('labPanel').before($('labWalk'));
  dock();compact.addEventListener('change',dock);

@@ -163,7 +163,42 @@ void main(){
  }
  // Wash rolls out along the deck. Sample the pressure-projected
  // vapour cache in two diverging lanes, clipped by the opaque depth.
- if(boostFlux.z>.001&&steamPower>0.){
+ if(jumpFx.w>.5&&boostFlux.z>.001&&steamPower>0.){
+  // An expanding wall jet rolls back at the upper lip. Warp the ring
+  // in world space, then sample all three slices of the vapour atlas.
+  vec3 o=nearRunner(eye),rd=nearRunner(eye+d)-o;
+  float age=jumpFx.z,rad=jumpFx.y;
+  vec2 path=bounds(o-vec3(0.,1.48,0.),rd,vec3(rad+2.9,1.48,rad+2.9),hit);
+  if(path.y>path.x){
+   int steps=quality>.5?38:23;
+   float inc=(path.y-path.x)/float(steps);
+   for(int i=0;i<38;i++){
+    if(i>=steps)break;
+    vec3 p=o+rd*(path.x+(float(i)+.39+.21*jitter)*inc);
+    float r=length(p.xz),h=p.y,b=r-rad;
+    if(r<.2||b>2.82||b< -4.65)continue;
+    vec2 dir=p.xz/max(r,.2);
+    vec3 field=vec3(.58*p.x-.8*dir.x*age,.89*h-age,.58*p.z-.8*dir.y*age);
+    float eddy=fb(field*.68)-.5;
+    float phase=b*2.15-age*6.3+4.1*eddy;
+    float roll=.29*sin(phase)+.61*eddy;
+    float x=(b+.37*sin(4.*h-age*5.)+1.95*eddy)/(.71+age*.72);
+    float y=(h-.37-.42*age-roll)/(.44+.48*age);
+    float front=exp(-x*x-y*y);
+    float skirt=.35*exp(-.39*(b+1.6)*(b+1.6)-6.6*h*h);
+    float k=(front+skirt)*smoothstep(.34,1.7,r)*(1.-smoothstep(1.72,2.91,h));
+    if(k<.003)continue;
+    float n=.64*fb(field*1.44+roll)+.36*fb(field*3.7+eddy);
+    float cloud=rho(vec3((1.5+sin(phase)+.23*x)/3.,clamp(.06+.24*h+.13*eddy,.02,.48),.5+.37*dir.y));
+    float den=k*(.076+.85*smoothstep(.38,.65,n)+cloud*1.9)*boostFlux.z;
+    float opacity=1.-exp(-inc*1.72*den*steamPower);
+    vec3 tint=vec3(.37,.50,.64)*(.52+n+eddy*.49)+vec3(.085,.47,1.18)*boostFlux.x+
+      vec3(1.,.44,.12)*(.38*boostFlux.y+.26*boostFlux.w+.12*max(0.,dir.x));
+    L+=through*tint*opacity;
+    through*=1.-opacity;
+   }
+  }
+ }else if(boostFlux.z>.001&&steamPower>0.){
   vec3 o=nearRunner(eye),rd=nearRunner(eye+d)-o;
   vec2 path=bounds(o-vec3(0.,1.47,-2.),rd,vec3(6.9,1.47,8.5),hit);
   if(path.y>path.x){

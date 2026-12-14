@@ -8,11 +8,11 @@ with sync_playwright() as pw:
  p.route('https://**',lambda r:r.abort())
  p.goto(Path('motion.html').resolve().as_uri())
  assert 'MOTION LAB' in p.title()
- assert '背部ノズルから噴射して加速' in p.locator('#start figure:visible').inner_text()
+ assert '片膝を引き上げて空中姿勢を保つ' in p.locator('#start figure:visible').inner_text()
  for i in range(1,8):
   p.tap(f'label[for=cut{i}]')
   assert p.locator('#start figure:visible img').evaluate('img=>img.naturalWidth===640&&img.naturalHeight===360')
   assert p.locator('#start figure:visible').count()==1
- assert '排熱と残留する蒸気' in p.locator('#start figure:visible').inner_text()
+ assert '床を走る蒸気と姿勢の復帰' in p.locator('#start figure:visible').inner_text()
  print('Seven offline poses OK')
  b.close()

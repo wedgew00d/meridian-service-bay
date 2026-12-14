@@ -128,7 +128,7 @@ function createBiped(T,profile){
   const support=!lock||walk?.inAir?null:a.low>.005?(b.low>.005?null:1):b.low>.005?0:left;
   const travel=walk?walk.travel*scale:0;
   return {transforms,joints,contacts,reach,values,centroid,support,correction,travel,
-   gait:walk?{boost:walk.boost,inAir:!!walk.inAir,dir:walk.dir,speed:walk.speed*scale,step:walk.stepLength*scale,distance:walk.total*scale}:null};
+   gait:walk?{jump:walk.jump,boost:walk.boost,inAir:!!walk.inAir,dir:walk.dir,speed:walk.speed*scale,step:walk.stepLength*scale,distance:walk.total*scale}:null};
  };
  return {sample,legs,profile};
 }
@@ -140,9 +140,10 @@ const labClips=[
  {name:'上体の旋回',code:'TORSO',duration:6,marks:[0,1.5,3,4.5,6]},
  {name:'両脚の屈伸',code:'COMPRESSION',duration:5,marks:[0,1.2,2.7,4.3,5]},
  {name:'片脚支持',code:'TRANSFER',duration:8,marks:[0,1.9,4,5.9,8]},
- ...weightScores,...walkClips,...runs,...boosts
+ ...weightScores,...walkClips,...runs,...boosts,...jumps
 ];
 function driveClip(index,seconds,mode=2,stride=1,scale){
+ if(index>=16)return jumpDrive(index,seconds,mode,stride,scale);
  if(index>=13)return boostDrive(index,seconds,mode,stride,scale);
  if(index>=10)return runDrive(index,seconds,mode,stride,scale);
  if(index>=7)return walkDrive(index,seconds,mode,stride);

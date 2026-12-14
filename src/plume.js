@@ -63,7 +63,10 @@ void fieldMarch(inout vec3 L,inout float through,vec3 d,float id,float hit,float
   if(boostFlux.z>0.){
    vec3 r=nearRunner(pos);
    float push=boostFlux.z*exp(-.119*r.x*r.x-.097*(r.z+1.8)*(r.z+1.8))*smoothstep(.03,.73,h);
-   q.xz+=push*(boostZone.zw*(1.08-1.9*boostFlux.y)-vec2(boostZone.w,-boostZone.z)*.49*sign(r.x));
+   if(jumpFx.w>.5){
+    float delta=length(r.xz)-jumpFx.y;
+    q.xz-=(pos.xz-boostZone.xy)*(.38*boostFlux.z*exp(-.32*delta*delta)*smoothstep(.02,.58,h));
+   }else q.xz+=push*(boostZone.zw*(1.08-1.9*boostFlux.y)-vec2(boostZone.w,-boostZone.z)*.49*sign(r.x));
    q.y+=push*.34;
   }
   if(draft>0.){
