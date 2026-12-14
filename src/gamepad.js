@@ -13,7 +13,7 @@ function clearPadMotion(){
 function padLegend(name){
  const root=$('cockpit'),hint=$('courseHint');
  root.classList.toggle('hasPad',!!name);
- const symbols={go:'L →',back:'L ←',run:'L2',evade:'L1',jump:'× / R1',boost:'○ / R2'};
+ const symbols={go:'L →',back:'L ←',run:'L2',attack:'□',evade:'L1',jump:'× / R1',boost:'○ / R2'};
  for(const key of root.querySelectorAll('[data-key] kbd')){
   key.dataset.pc??=key.textContent;
   key.textContent=name?symbols[key.parentElement.dataset.key]:key.dataset.pc;
@@ -79,7 +79,7 @@ function pollPilotPad(dt,now=performance.now()){
  const jump=down(raw?1:0)||down(5),boost=down(raw?2:1)||trigger(7,4,2);
  const attack=down(raw?0:2),step=down(4),fast=trigger(6,3,64);
  const l3=down(10),r3=down(11);
- const bits=+jump|boost<<1|step<<2|down(3)<<3|down(9)<<4|r3<<5|fast<<6|l3<<7;
+ const bits=+jump|boost<<1|step<<2|down(3)<<3|down(9)<<4|r3<<5|fast<<6|l3<<7|attack<<8;
  const onset=bits&~pad.prev;pad.prev=bits;
  if(onset&16){pilotPause();return}
  if(paused)return;
@@ -124,6 +124,8 @@ function pollPilotPad(dt,now=performance.now()){
    $('rangeKnob').style.transform='translate('+x*101+'%,'+y*101+'%)';
    $('rangeStick').classList.toggle('fast',fast);
   }
+  if(onset&256)cockpit.fire=true;
+  if(onset&64)queueQuick();
   if(step)pad.holds.add('evade');
   const double=padDoubleTap(pad,x,y,dpad?'dpad':'stick',now);
   if(onset&4||double){pad.flick=null;queueStep()}

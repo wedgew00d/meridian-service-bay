@@ -111,6 +111,8 @@ function motionSound(ctx,master,reverb,noise){
  }
  // Separate the first edge contact from the delayed weight on the whole pad.
  const deck=voice('sine',61,.85,0,.47);
+ const pulse=voice('triangle',460,.64,.14,.35),snap=voice('air',2200,1,.09,.24);
+ const chime=voice('sine',1370,1,.27,.4),crack=voice('air',760,.64,.25,.6);
  const jet=voice('air',810,.86,0,.61),damper=voice('air',460,1.8,0,1.1);
  // Separate the low spool, broadband thrust and brief reverse hiss.
  const spool=voice('triangle',112,.56,0,.31),core=voice('sine',51,.62,0,.36);
@@ -125,6 +127,14 @@ function motionSound(ctx,master,reverb,noise){
   if(!live&&!active)return;
   active=live;
   const flight=live&&lab.pilot;
+  const volley=flight&&flight.combat;
+  const shot=volley?Math.exp(-23*(flight.time-volley.report)):0;
+  const hit=volley?Math.exp(-18*(flight.time-volley.contact)):0;
+  pulse.freq.setTargetAtTime(122+930*shot,now,.009);
+  pulse.volume.setTargetAtTime(.23*shot,now,.006);
+  snap.volume.setTargetAtTime(.54*shot,now,.006);
+  chime.volume.setTargetAtTime(.058*hit,now,.006);
+  crack.volume.setTargetAtTime(.39*hit,now,.006);
   const speed=flight?Math.min(1,Math.abs(flight.v)/(flight.field?22:5.8)):0;
   const s=flight?{arm:[speed*.79,speed*.79],pressure:Math.min(1,speed*.62+flight.pose.walk.boost.impact),
    weight:speed,stop:(flight.field?flight.braking:flight.brake)*.46,neck:speed*.21}:live?driveSignature(lab.index,lab.t,lab.response,lab.stride,lab.rig?.profile.scale):{pressure:0,weight:0,neck:0,arm:[0,0],stop:0};

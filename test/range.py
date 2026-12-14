@@ -36,7 +36,8 @@ with sync_playwright() as pw:
  k.press('r')
  print('Double tap, step, airborne float, coasting and G toggle OK',flush=True)
  k.down('w');k.down('d');step(.28);k.down('Shift')
- assert step(.32)['state']=='glide'
+ assert step(.12)['state']=='quick'
+ a=step(.2);assert a['state']=='brake' and 55<a['velocity']<58
  k.press('x');a=step(.28)
  assert a['state']=='boost' and a['velocity']>24 and a['trail']>0
  k.up('d');k.up('w');k.up('Shift');k.down('a');k.press('x');k.down('Space')

@@ -2,7 +2,7 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import time, os, subprocess, base64, sys
-out=Path(os.getenv('OUT','../turn30'));out.mkdir(exist_ok=True,parents=True)
+out=Path(os.getenv('OUT','../pulse30'));out.mkdir(exist_ok=True,parents=True)
 fps=int(os.getenv('FPS','30'))
 w,h=map(int,os.getenv('SIZE','800x450').split('x'))
 with sync_playwright() as pw:
@@ -16,7 +16,7 @@ with sync_playwright() as pw:
   path=out/('%03d.jpg'%f)
   if path.exists() and not os.getenv('REDRAW'):continue
   data=p.evaluate("""t=>{
-    pilotTake(t,'facing');
+    pilotTake(t,'pulse');
     // Use the on-screen SVG and its true projected position, no screen-space keyframes.
     const c=document.createElement('canvas'),src=document.getElementById('view');
     c.width=innerWidth;c.height=innerHeight;
@@ -41,6 +41,8 @@ with sync_playwright() as pw:
     g.fillStyle='#ffbf68';g.fillRect(-49,7,98,1);
     g.font='bold 10px monospace';g.fillText(document.getElementById('kiteName').textContent,-43,2);
     g.fillStyle='#f4faff';g.fillText(document.getElementById('kiteMeters').textContent,6,2);
+    const hit=document.getElementById('pulseHit');
+    if(!hit.hidden){g.fillStyle='#071320dc';g.fillRect(-24,-r.height-12,48,16);g.fillStyle='#acf6ff';g.fillText(hit.textContent,-20,-r.height);}
     return c.toDataURL('image/jpeg',.995);
   }""",f/fps)
   assert not errors,str(errors)[:800]
@@ -68,9 +70,9 @@ def stamp(frame):
  return f'0:00:{t//100:02d}.{t%100:02d}'
 def cue(a,b,style,text):
  return f'Dialogue: 0,{stamp(a)},{stamp(b)},{style},,0,0,0,,{text}\n'
-for a,b,line in [(0,11,'01   正対を保って右ステップ'),(11,32,'02   自動噴射で右へ旋回'),
-                 (32,50,'03   減速して敵へ向き直る'),(50,70,'04   振り返って後方へ離脱'),(70,86,'05   ロック対象に再び正対'),
-                 (86,115,'06   左ブーストで回り込む'),(115,144,'07   姿勢を戻して停止')]:
+for a,b,line in [(0,7,'01   ロックして射撃開始'),(7,16,'02   右ステップから連射'),(16,39,'03   自動噴射で回り込む'),
+                 (39,53,'04   急加速から慣性滑走'),(53,77,'05   逆方向へ切り返しながら射撃'),
+                 (77,112,'06   空中で射撃を継続'),(112,144,'07   入力を離して滑走')]:
  script+=cue(a,b,'Label',line)
 script+=cue(0,144,'Mono',r'{\an9\pos(775,25)}REPLAY   /   0.5x')
 for j,(_,state,speed,height,keys,energy) in enumerate(frames):
@@ -87,10 +89,10 @@ filters=('[0:v]scale=in_range=full:out_range=tv,format=yuv420p,split[real][slow]
  '[1:a]afade=t=in:d=0.15,afade=t=out:st=4.48:d=0.32,volume=-1.4dB,asplit[clean][replay];'
  '[replay]asetrate=22050,aresample=44100,volume=-2dB[half];'
  '[first][clean][second][half]concat=n=2:v=1:a=1[v][a]')
-subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_complex_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-i',str(out/'servo.wav'),'-filter_complex',filters,'-map','[v]','-map','[a]','-c:a','aac','-b:a','192k','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v1104.mp4'],check=True)
+subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_complex_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-i',str(out/'servo.wav'),'-filter_complex',filters,'-map','[v]','-map','[a]','-c:a','aac','-b:a','192k','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v1110.mp4'],check=True)
 
 # Encode offline fallback images from the WebGL frame sequence.
 if fps==30 and (w,h)==(800,450):
- Path('media/turn').mkdir(exist_ok=True)
- for f in [0,7,23,55,64,100,142]:
-  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-vf','scale=640:360:flags=lanczos','-c:v','libwebp','-quality','90','-threads','1',f'media/turn/{f:03d}.webp'],check=True)
+ Path('media/pulse').mkdir(exist_ok=True)
+ for f in [0,11,29,41,70,90,134]:
+  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-vf','scale=640:360:flags=lanczos','-c:v','libwebp','-quality','90','-threads','1',f'media/pulse/{f:03d}.webp'],check=True)

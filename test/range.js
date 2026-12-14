@@ -162,7 +162,7 @@ for(const hz of [24,30,60,90,120,144]){
  const p=rangeState();
  rangeAdvance(p,{evade:true,side:1},1/hz);
  rangeAdvance(p,{},1-1/hz);
- assert(p.v===0&&p.x>24.51&&p.x<24.54);
+ assert(p.v===0&&p.x>28.23&&p.x<28.25);
 }
 {
  const p=rangeState();p.fuel=0;
@@ -182,9 +182,9 @@ function runHeld(hz){
   if(i>=hz/2)assert(p.sustain&&Math.abs(p.v-58)<.0001);
   assert(p.history.filter(e=>e.type===1&&e.power===1).length<=1);
  }
- assert(p.landings===1&&p.fuel>.29&&p.fuel<.32);
+ assert(p.landings===1&&p.fuel>.62&&p.fuel<.64);
  assert(p.x>30&&p.boostAge>1.98);
- rangeAdvance(p,{},.13);assert(!p.sustain&&p.v<50&&p.history.length>0);
+ rangeAdvance(p,{},.13);assert(!p.sustain&&p.v<51&&p.history.length>0);
  return [p.x,p.z,p.y,p.v,p.time,p.fuel,p.landings,p.history.length];
 }
 const heldRun=runHeld(120);
@@ -192,15 +192,15 @@ for(const hz of [24,30,60,90,144])assert.deepEqual(runHeld(hz),heldRun);
 {
  const p=rangeState();
  let start=null,empty=null,full=null;
- for(let i=0;i<120*5;i++){
+ for(let i=0;i<120*11;i++){
   rangeAdvance(p,{boost:i===0,boostHeld:true},rangeStep);
   if(p.sustain&&!start)start=p.time;
   if(p.fuel===0&&!empty)empty=p.time;
   if(empty&&p.fuel===1&&!full)full=p.time;
   if(empty&&p.time>empty)assert(!p.sustain);
  }
- assert(start>.31&&start<.32&&empty>3.07&&empty<3.1&&full>empty&&full-empty<.8);
- assert(p.fuel===1&&p.v===0&&p.boostAge>4.9);
+ assert(start>.31&&start<.32&&empty>8.59&&empty<8.62&&full>empty&&full-empty<.8);
+ assert(p.fuel===1&&p.v===0&&p.boostAge>10.9);
  assert(p.history.every(e=>p.time-e.birth<e.life));
  rangeAdvance(p,{boostHeld:true},.4);assert.equal(p.history.length,0);
  console.log('Hold transition, empty, recharged, resting displacement',start,empty,full,43-p.z);
@@ -218,22 +218,22 @@ for(const hz of [24,30,60,90,144])assert.deepEqual(runHeld(hz),heldRun);
 }
 console.log('Hold / coast, energy depletion, step cancel and thrust resumption OK');
 
-// The end distance includes braking. Compare a single down edge at the same
-// point, no walls and no further direction, against the v1.10.0 reference.
-for(const [action,previous] of [['evade',12.262],['boost',15.211]]){
+// The end distance includes the longer neutral glide. Use the same
+// point, no walls and no further direction.
+for(const [action,previous] of [['evade',28.242],['boost',36.493]]){
  for(const hz of [24,30,60,90,120,144]){
   const p=rangeState();
   rangeAdvance(p,{side:1,[action]:true},1/hz);
   rangeAdvance(p,{},1.2-1/hz);
-  assert(Math.abs(p.x-2*previous)<.003&&p.v===0&&!p.autoJet);
+  assert(Math.abs(p.x-previous)<.003&&p.v===0&&!p.autoJet);
  }
 }
-// Move far enough away from the fence for a full-tank straight-line test.
+// A full tank now lasts beyond the length of the deck. The fence stops translation.
 {
  const p=rangeState();p.z=100;
  rangeAdvance(p,{boost:true,boostHeld:true},4);
- assert(Math.abs((100-p.z)-2*96.881)<.005&&!p.sustain);
- console.log('Full tank including stop',100-p.z);
+ assert(Math.abs(p.z+fieldLimit)<.005&&p.sustain&&p.v<1e-8);
+ console.log('Fence with cruise held',100-p.z);
 }
 for(const hz of [24,30,60,90,120,144]){
  const p=rangeState();
@@ -268,7 +268,7 @@ for(const sign of [1,-1]){
  assert(b.stepOpen&&!b.sustain&&b.stepAge<.1);
  rangeAdvance(b,{side:-sign},.39);
  assert(b.autoJet&&b.sustain);
- rangeAdvance(b,{side:-sign},4.3);
+ rangeAdvance(b,{side:-sign},10.3);
  assert(!b.autoJet&&!b.sustain&&b.fuel===1);
 }
 console.log('Distance scale, hold sources, direction release, late float, transfer and exhaustion OK');

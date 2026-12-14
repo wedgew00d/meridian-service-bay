@@ -79,10 +79,10 @@ function buildKites(horizon,material){
 function flyKites(p){
  const deck=cockpit.yard;
  for(const [id,hull] of deck.kites.entries()){
-  const a=kiteAt(id,p.time),dx=p.x-a.x,dz=p.z-a.z;
-  const avoid=id===p.focus?0:20*(1-gaitEase((Math.hypot(dx,dz)-11)/15));
-  hull.position.set(a.x,a.y+avoid,a.z);
-  hull.rotation.set(.08*Math.cos(p.time+id),Math.atan2(dx,dz),a.bank,'YXZ');
+  const a=dronePoint(p,id),dx=p.x-a.x,dz=p.z-a.z;
+  const ring=p.time-p.combat.flash[id],hit=Math.sin(ring*35)*Math.exp(-ring*14);
+  hull.position.set(a.x,a.y,a.z);
+  hull.rotation.set(.08*Math.cos(p.time+id)-hit*.23,Math.atan2(dx,dz),a.bank+hit*.18,'YXZ');
   deck.beacons[id].set(a.x,a.z,id===p.focus?1:0);
  }
 }
@@ -103,11 +103,14 @@ function projectKites(p){
   return {id,x,y,depth,dir,scale,w,h,visible};
  });
 }
-function pickKite(x,y){
+function pickKite(x,y,touch=false){
  let best=-1,score=Infinity;
  for(const a of cockpit.spots||[]){
   if(!a.visible)continue;
-  const d=Math.hypot((a.x-x)/a.w,(a.y-y)/a.h);
+  // Include the chevron and a fingertip margin. Do not inflate mouse picks.
+  const dx=a.x-x,dy=a.y-y;
+  const d=touch?Math.min(Math.hypot(dx/Math.max(36,a.w+10),dy/Math.max(34,a.h+12)),
+   Math.hypot(dx/27,(dy-a.h)/25)):Math.hypot(dx/a.w,dy/a.h);
   if(d<=1.05&&d<score){score=d;best=a.id}
  }
  return best;

@@ -203,9 +203,42 @@
  #cockpit.field #kiteRack{top:calc(var(--top) + 103px)}
  #cockpit #kiteRack button{font-size:10px;padding:0 6px;min-width:32px}
 }
+#cockpit:not(.field) #pilotFire{display:none}
+#cockpit.field #pilotFire{color:#bffaff;border-color:#7bdeefaa;background:linear-gradient(155deg,#14566ad9,#0b1a2ced)}
+#cockpit.field #pilotFire.held,#cockpit.field #pilotFire.firing{background:#a8f1ff;color:#092035}
+#cockpit.field #pilotFire.held kbd,#cockpit.field #pilotFire.firing kbd{color:#092035}
+#cockpit.field #pilotFire kbd{font:9px system-ui}
+#cockpit.field #quickButton::after{content:"";position:absolute;left:1px;bottom:0;height:2px;border-radius:1px;background:var(--ice);width:calc(var(--qb) - 2px)}
+#cockpit.field #quickButton.recharging{color:#7fa0ae}
+#pulseHit{position:absolute;left:50%;top:-17px;transform:translateX(-50%);padding:3px 7px;background:#082338e8;border-top:1px solid #99f6ff;font:700 11px monospace;letter-spacing:.08em;white-space:nowrap;color:#c4fbff}
+#kiteScope.edge #pulseHit{display:none}
+#kiteScope.hit{color:var(--ice)}
+#kiteScope.hit:after{position:absolute;content:"";inset:33%;background:linear-gradient(45deg,transparent 47%,currentColor 48% 52%,transparent 53%),linear-gradient(-45deg,transparent 47%,currentColor 48% 52%,transparent 53%);mask:radial-gradient(transparent 36%,#000 38% 62%,transparent 64%)}
+@media(min-width:661px){
+ #cockpit.field .pad.right{gap:clamp(3px,.45vw,7px)}
+ #cockpit.field #pilotBoost,#cockpit.field [data-key=jump]{width:calc(1.16 * var(--sz))}
+}
+@media(min-width:661px) and (max-width:1150px){
+ #cockpit.field .track{left:44%;width:25%}
+ #cockpit.field #courseHint{font:9px system-ui;letter-spacing:0}
+}
+@media(max-width:519px){
+ #cockpit.field #quickButton{display:flex}
+ #cockpit.field{--sz:clamp(42px,12vw,56px)}
+ #cockpit.field .pad.left{gap:4px}
+ #cockpit.field #pilotBoost,#cockpit.field [data-key=jump],#cockpit.field #pilotStepButton,#cockpit.field #pilotFire{width:var(--sz)}
+ #cockpit.field #pilotJump{font-size:9px;letter-spacing:-.05em}
+ #cockpit.field [data-key] span{font-size:10px}
+ #cockpit.field .pad.right{gap:3px}
+}
+@media(max-width:345px){
+ #cockpit.field{--sz:40px;--dial:63px}
+ #cockpit.field #pilotJump{font-size:8px}
+ #cockpit.field [data-key] span{font-size:9px;letter-spacing:-.035em}
+}
 </style>
 <section id="cockpit" hidden aria-label="AT-12 操縦">
- <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.10.4</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
+ <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.11.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
  <div id="courseBox"><div class="map"><div id="radarUnit"></div><i id="blip0"></i><i id="blip1"></i><i id="blip2"></i></div><div><small>FD / 208 M</small><output id="course"></output></div></div>
  <span class="kitePick" id="pick0" hidden aria-hidden="true"><b>KITE 01</b></span>
  <span class="kitePick" id="pick1" hidden aria-hidden="true"><b>KITE 02</b></span>
@@ -222,6 +255,7 @@
    <path d="M10 46V54M90 46V54M50 7V12M50 88V93" stroke-width="1.5"/>
    <path d="M46 16H54L50 21Z" fill="currentColor" stroke="none"/>
   </svg>
+  <span id="pulseHit" hidden></span>
   <div class="readout"><b id="kiteName"></b><span id="kiteMeters"></span></div>
  </div>
  <div class="pnav">
@@ -240,10 +274,11 @@
   <div id="rangeStick" role="group" aria-label="移動スティック　外周で高速ホバー"><div id="rangeKnob"></div></div>
   <button data-key="back" aria-label="後退"><svg viewBox="0 0 24 24"><path d="m16 4-8 8 8 8"/></svg><kbd>A</kbd></button>
   <button data-key="go" aria-label="前進"><svg viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></svg><kbd>D</kbd></button>
-  <button data-key="run"><svg viewBox="0 0 24 24"><path d="M3 17h5M2 12h9m-6-5h9m0-4 7 9-7 9"/></svg><span id="runLabel">走行</span><kbd>SHIFT</kbd></button>
+  <button id="quickButton" data-key="run"><svg viewBox="0 0 24 24"><path d="M3 17h5M2 12h9m-6-5h9m0-4 7 9-7 9"/></svg><span id="runLabel">走行</span><kbd>SHIFT</kbd></button>
  </div>
  <div class="track"><div><output id="pilotPhase">待機</output><span id="pilotCode">IDLE</span><output id="pilotRange"></output></div><div class="lane"><i id="pilotMarker"></i></div><span id="courseHint">右クリックで指定・送り　右長押しで解除</span></div>
  <div class="pad right">
+  <button data-key="attack" id="pilotFire" aria-label="メイン射撃" title="パルス射撃　左クリック / □　長押しで連射"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v7m0 8v7M1 12h7m8 0h7"/><circle cx="12" cy="12" r="1"/></svg><span>射撃</span><kbd>左クリック</kbd></button>
   <button data-key="boost" id="pilotBoost" title="ブースト　X / R2 / ○　長押しで継続"><svg viewBox="0 0 24 24"><path d="m3 4 8 8-8 8M12 4l8 8-8 8"/></svg><span id="pilotThrust">ブースト</span><kbd>X</kbd></button>
   <button data-key="jump"><svg viewBox="0 0 24 24"><path d="m4 12 8-8 8 8M12 4v14M6 21h12"/></svg><span id="pilotJump">跳躍</span><kbd>SPACE</kbd></button>
   <button data-key="evade" id="pilotStepButton" title="ステップ　Z / L1 または移動キー・左スティックを同方向に2回"><svg viewBox="0 0 24 24"><path d="M8 6 2 12l6 6m8-12 6 6-6 6M3 12h18"/></svg><span>ステップ</span><kbd>Z</kbd></button>

@@ -66,6 +66,10 @@ function rangeCamera(p,film){
  cam.fov=2*Math.atan(size/(2*distance))*180/Math.PI;
  cam.updateProjectionMatrix();uniforms.shotFocus.value=distance;dirty=true;
 }
+function queueQuick(){
+ const i=pilotKeys();
+ cockpit.quickInput={quick:true,quickSide:i.side,quickForward:i.forward};
+}
 function queueBoost(){
  cockpit.boost=true;
  if(cockpit.field){
@@ -83,7 +87,7 @@ function rangeKeys(keys){
  const side=Number(keys.has('right'))-Number(keys.has('left'))+cockpit.side+pilotPad.side;
  const forward=Number(keys.has('ahead'))-Number(keys.has('aft'))+cockpit.forward+pilotPad.forward;
  const turn=Math.max(-1,Math.min(1,Number(keys.has('cw'))-Number(keys.has('ccw'))+pilotPad.turn));
- return {side,forward,turn,evade:cockpit.evade,evadeHeld:keys.has('evade'),...cockpit.stepInput,...cockpit.boostInput,look:cockpit.look,run:keys.has('run')||cockpit.sprint,
+ return {side,forward,turn,attack:cockpit.fire,attackHeld:keys.has('attack')||cockpit.attackPointer!=null,evade:cockpit.evade,evadeHeld:keys.has('evade'),...cockpit.stepInput,...cockpit.boostInput,look:cockpit.look,...cockpit.quickInput,run:cockpit.sprint,
   jump:cockpit.jump,jumpHeld:keys.has('jump'),boost:cockpit.boost,boostHeld:keys.has('boost')};
 }
 const unlockHoldMs=360;
@@ -128,7 +132,7 @@ function setupRange(){
   const x=e.clientX,y=e.clientY;
   // Latch on press so the pilot can move during the click. A drag is
   // always a camera adjustment, even if it comes back to its origin.
-  const p=lab.pilot,mouse=e.pointerType==='mouse',hit=pickKite(x,y);
+  const p=lab.pilot,mouse=e.pointerType==='mouse',hit=pickKite(x,y,!mouse);
   const ptr=cockpit.pan={id:e.pointerId,x,y,drag:false,slop:e.pointerType==='touch'?13:6,
    hit:mouse&&hit<0&&p.focus<0?nearestKite(p):hit,mouse,since:e.timeStamp};
   if(mouse){
@@ -152,12 +156,12 @@ function setupRange(){
   if(ptr.hit>=0)pilotFocus(ptr.hit);
   else if(ptr.mouse)pilotChange('cycle');
  };
- // The play area reserves primary mouse / Square for a future attack.
+ // Latch short clicks even when both edges fall between rendered frames.
  // Record that state separately. A second button on one mouse sends
  // pointermove rather than another pointerdown, in either press order.
  const mouseButtons=e=>{
   if(e.button===0&&(e.buttons&1)&&canAim(e)){
-   cockpit.attackPointer=e.pointerId;
+   cockpit.attackPointer=e.pointerId;cockpit.fire=true;
    root.setPointerCapture(e.pointerId);
   }
   if(cockpit.attackPointer===e.pointerId&&!(e.buttons&1))cockpit.attackPointer=null;

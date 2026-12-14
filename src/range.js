@@ -5,12 +5,98 @@ const fieldLimit=104,rangeStep=1/120;
 // Velocities are in m/s, acceleration and braking in m/s².
 const flightCeiling=28,launchSpeed=23.8,fallLimit=38;
 const hoverSpeed=12,fastHover=16,groundRecharge=1.65,airRecharge=.26;
-const boostCost=.213,cruiseDrain=.285,cruiseSpeed=58;
+const boostCost=.213,cruiseDrain=.095,cruiseSpeed=58;
+const quickCost=.14,quickSpeed=86,quickWindow=.16,quickCooldown=.39;
 const radialClamp=(x,z,max=1)=>{const k=Math.min(1,max/(Math.hypot(x,z)||1));return [x*k,z*k]};
 const slew=(a,b,d)=>a+Math.max(-d,Math.min(d,b-a));
+// The input is one action. Keep its choice separate from motion, so different
+// attack animations can be selected later without changing the bindings.
+const mainPulse={name:'PULSE',interval:.195,speed:166,windup:.066,life:1.42};
+function actionFor(p){return mainPulse}
+function combatState(){
+ return {shots:0,hits:0,queue:0,reload:0,ready:0,raise:0,report:-10,
+  contact:-10,lastId:-1,bursts:[],rounds:[],flash:[-10,-10,-10]};
+}
+// Keep the unloaded drones' clearance manoeuvre identical to the rendered mesh.
+function dronePoint(p,id,time=p.time){
+ const a=kiteAt(id,time);
+ if(id!==p.focus)a.y+=20*(1-gaitEase((Math.hypot(p.x-a.x,p.z-a.z)-11)/15));
+ return a;
+}
+function driveAction(p,input,dt){
+ const f=p.combat;
+ f.reload-=dt;f.ready-=dt;
+ if((f.queue>0||input.attackHeld)&&f.reload<=0)f.ready=.23;
+ const raise=f.ready>0||f.queue>0||input.attackHeld;
+ f.raise=slew(f.raise,raise?1:0,dt*(raise?11:5.7));
+}
+function launchPulse(p,action){
+ const f=p.combat;
+ const from=p.socket?p.socket(p):{x:p.x,y:9+p.y,z:p.z};
+ let dx=Math.sin(bodyYaw(p)),dz=Math.cos(bodyYaw(p)),dy=-.025;
+ if(p.focus>=0){
+  const a=dronePoint(p,p.focus);
+  const eta=Math.hypot(a.x-from.x,a.y-from.y,a.z-from.z)/action.speed;
+  const b=dronePoint(p,p.focus,p.time+eta);
+  dx=b.x-from.x;dy=b.y-from.y;dz=b.z-from.z;
+ }
+ const scale=action.speed/(Math.hypot(dx,dy,dz)||1);
+ f.rounds.push({...from,id:++f.shots,birth:p.time,life:action.life,
+  vx:dx*scale,vy:dy*scale,vz:dz*scale});
+ f.queue=0;f.reload=action.interval;f.report=p.time;f.ready=.225;
+}
+function resolvePulses(p,i,dt){
+ const f=p.combat;
+ // Test the travelled segment in world space. A target switch does not steer
+ // an already emitted pulse, and the moving camera cannot drag a hit with it.
+ if(f.bursts.length)f.bursts=f.bursts.filter(h=>p.time-h.birth<.38);
+ for(let n=f.rounds.length-1;n>=0;n--){
+  const b=f.rounds[n],dx=b.vx*dt,dy=b.vy*dt,dz=b.vz*dt;
+  let at=2,contact=-1;
+  for(let id=0;id<kiteNames.length;id++){
+   const q=dronePoint(p,id);
+   const x=b.x-q.x,y=(b.y-q.y)*1.32,z=b.z-q.z;
+   const A=dx*dx+dy*dy*1.32*1.32+dz*dz,B=x*dx+y*dy*1.32+z*dz,C=x*x+y*y+z*z-3.18**2;
+   const disc=B*B-A*C;
+   if(disc<0)continue;
+   const t=C<=0?0:(-B-Math.sqrt(disc))/A;
+   if(t>=0&&t<=1&&t<at){at=t;contact=id}
+  }
+  if(b.y+dy<=0&&dy<0&&-b.y/dy<at){at=-b.y/dy;contact=-1}
+  b.x+=dx*Math.min(at,1);b.y+=dy*Math.min(at,1);b.z+=dz*Math.min(at,1);
+  if(at<=1){
+   f.bursts.push({x:b.x,y:b.y,z:b.z,id:b.id,birth:p.time,target:contact});
+   if(contact>=0){f.hits++;f.lastId=contact;f.flash[contact]=f.contact=p.time}
+  }
+  if(at<=1||p.time-b.birth>b.life)f.rounds.splice(n,1);
+ }
+ const action=actionFor(p);
+ if((f.queue>0||i.attackHeld)&&f.reload<=0&&f.raise>=action.windup*11){
+  // Let the rig clear the hull when the player reverses during a lock.
+  if(p.focus<0||Math.cos(p.faceOffset)>.34)launchPulse(p,action);
+ }
+ f.queue=Math.max(0,f.queue-dt);
+}
+function firingPose(p,cmd){
+ const f=p.combat,w=gaitEase(f.raise);
+ if(!w)return;
+ const age=p.time-f.report;
+ const recoil=(1-Math.exp(-age*128))*Math.exp(-age*18);
+ const angle=p.focus>=0?-arcDelta(p.faceOffset):0;
+ const twist=Math.max(-23,Math.min(23,angle*46));
+ const elevation=p.focus<0?0:Math.max(-30,Math.min(28,-p.aimPitch*57));
+ const set=(key,a)=>{cmd[key]+=(a-cmd[key])*w};
+ set('waist',twist+3.5*recoil);set('neck',angle*10);
+ set('nod',-elevation*.6-4);set('pitch',6+3*p.surge-4*recoil);
+ set('shoulder-1',46+elevation*.72+7*recoil);
+ set('spread-1',4);set('elbow-1',34+elevation*.28+9*recoil);
+ set('twist-1',-6);set('wrist-1',-2);set('grip-1',84);
+ set('shoulder1',cmd.shoulder1-6);set('elbow1',cmd.elbow1+10);
+}
 function rangeState(scale=5.624,focus=-1){
  const p=pilotState(scale);
- Object.assign(p,{field:true,autoFocus:false,farPick:false,searchTime:0,contact:-1,lostTime:0,focus:-1,lastFocus:0,lockMix:0,nearFocus:0,panBias:0,aimPitch:0,x:0,z:43,y:0,vx:0,vz:0,vy:0,yaw:Math.PI,turn:0,steer:0,
+ Object.assign(p,{field:true,combat:combatState(),autoFocus:false,farPick:false,searchTime:0,contact:-1,lostTime:0,focus:-1,lastFocus:0,lockMix:0,nearFocus:0,panBias:0,aimPitch:0,x:0,z:43,y:0,vx:0,vz:0,vy:0,yaw:Math.PI,turn:0,steer:0,
+  quickAge:1,quickCount:0,quickDir:[0,-1],quickRequest:null,
   fuel:1,refill:0,boost:0,linked:false,sustain:false,needsRelease:false,boostDir:[0,-1],boostAge:5,jumpAge:4,
   pending:-1,air:false,lift:false,
   facing:'auto',faceOffset:0,faceRate:0,faceHold:0,faceTail:0,faceSense:-1,
@@ -54,7 +140,7 @@ function startStep(p,i,dx,dz){
  p.carryMask=(dot>.28?1:0)|(i.evadeHeld?2:0);
  p.stepBuffer=p.jetBuffer=p.boost=0;p.stepAge=0;p.stepOpen=true;
  p.jetCool=.12;p.fuel-=stepCost;p.refill=.27;p.arc='';
- p.stepDir=p.nextStep;p.pending=-1;
+ p.stepDir=p.nextStep;p.pending=-1;p.quickAge=1;
  if(p.air)p.vy=Math.max(-5.4,p.vy*.38);
  kickFeedback(p,p.stepDir,.78);
 }
@@ -102,6 +188,10 @@ function faceTravel(p,quick,dt){
   if(Math.abs(angle)<2.95&&Math.abs(angle)>.16)p.faceSense=Math.sign(angle);
   if(Math.abs(angle)>Math.PI-.035)angle=p.faceSense*Math.PI;
  }
+ if(p.focus>=0&&p.combat.raise>0){
+  const limit=.37;
+  angle=arcDelta(angle)*(1-gaitEase(p.combat.raise))+Math.max(-limit,Math.min(limit,arcDelta(angle)))*gaitEase(p.combat.raise);
+ }
  let delta=arcDelta(angle-p.faceOffset);
  if(Math.abs(delta)>Math.PI-.09){
   const side=travel?(Math.abs(p.faceRate)>1?Math.sign(p.faceRate):p.faceSense):-Math.sign(p.faceOffset);
@@ -123,7 +213,7 @@ function faceTravel(p,quick,dt){
 function rangeTick(p,i){
  const dt=rangeStep;
  p.time+=dt;p.footAge+=dt;p.land+=dt;p.jetCool-=dt;p.jumpBuffer-=dt;p.jetBuffer-=dt;
- p.refill-=dt;p.airJet+=dt;p.boostAge+=dt;p.jumpAge+=dt;p.smokeClock-=dt;
+ p.quickAge+=dt;p.refill-=dt;p.airJet+=dt;p.boostAge+=dt;p.jumpAge+=dt;p.smokeClock-=dt;
  p.history=p.history.filter(e=>p.time-e.birth<e.life);
  if(p.autoFocus)assistKite(p,dt);
  const yaw0=p.yaw;
@@ -166,6 +256,15 @@ function rangeTick(p,i){
   if(p.air){p.vy=Math.max(-4,p.vy*.66);p.airJet=0}
   kickFeedback(p,p.boostDir,1);
  }
+ // A separate burst overlays cruise. Releasing its button never ends cruise.
+ if(p.quickRequest&&p.quickAge>=quickCooldown&&p.fuel>=quickCost&&p.stepAge>rangeStep){
+  p.quickDir=p.quickRequest;
+  p.quickAge=0;p.quickCount++;p.fuel-=quickCost;p.refill=.275;p.hotBrake=true;
+  p.stepOpen=false;if(!p.autoJet)p.carryMask=0;
+  p.boostDir=p.quickDir.slice();p.arc='';
+  kickFeedback(p,p.quickDir,1.18);
+ }
+ p.quickRequest=null;
  // One ignition. A held button feeds the same jets without replaying
  // the launch, recoil, smoke burst or jump impulse. A step takes priority.
  if(p.fuel<=0){p.linked=p.autoJet=false;p.carryMask=0}
@@ -178,7 +277,7 @@ function rangeTick(p,i){
   // Even a same-frame step + jump gets a few ticks of lateral push.
   if(p.stepAge>=.058)floatStep(p);
  }else if(p.jumpBuffer>0&&!p.air&&p.pending<0&&p.land>.105){
-  p.carryJump=p.boost>0||p.sustain||p.v>=10.4;
+  p.carryJump=p.quickAge<quickWindow||p.boost>0||p.sustain||p.v>=10.4;
   p.pending=p.carryJump?.052:.102;p.jumpBuffer=0;
  }
  if(p.pending>=0){
@@ -189,13 +288,21 @@ function rangeTick(p,i){
    rangeEmit(p,2,.72);
   }
  }
- const quick=p.boost>0||p.sustain,step=p.stepOpen&&p.stepAge<stepThrust;
+ const burst=p.quickAge<quickWindow,quick=burst||p.boost>0||p.sustain,step=p.stepOpen&&p.stepAge<stepThrust;
  const speed=i.run?fastHover:hoverSpeed;
  let goalX=dx*speed,goalZ=dz*speed;
  let acceleration=quick?486:p.air?(m>.05?29:11):m>.05?59:44;
- // Scale the stop together with the impulse so the glide time does not double.
- if(!quick&&p.hotBrake)acceleration*=2;
- if(step){
+ // Preserve a neutral glide. Deliberate reversal still gets full braking.
+ if(!quick){
+  if(p.hotBrake)acceleration*=2;
+  if(m<.05)acceleration=p.air?(p.hotBrake?13:7):(p.hotBrake?64:27);
+  else if(!p.air&&p.hotBrake&&p.v>speed&&p.vx*dx+p.vz*dz>.78*p.v*m)acceleration=78;
+  if(p.v>cruiseSpeed&&p.quickAge<.36)acceleration=Math.max(210,acceleration);
+ }
+ if(burst){
+  goalX=p.quickDir[0]*quickSpeed;goalZ=p.quickDir[1]*quickSpeed;
+  acceleration=1440;
+ }else if(step){
   const pace=58.4-10.4*gaitEase((p.stepAge-.165)/.09);
   goalX=p.stepDir[0]*pace;goalZ=p.stepDir[1]*pace;
   acceleration=896;
@@ -264,6 +371,7 @@ function rangeTick(p,i){
  p.run=slew(p.run,gaitSat((p.v-hoverSpeed)/(fastHover-hoverSpeed)),dt*6);
  p.bank=slew(p.bank,Math.max(-1,Math.min(1,p.rightSpeed/13)),dt*6.7);
  p.surge=slew(p.surge,Math.max(-1,Math.min(1,p.frontSpeed/14)),dt*6.7);
+ driveAction(p,i,dt);
  faceTravel(p,quick,dt);
  const stopping=!quick&&!step&&!p.air&&v0-p.v>.18;
  p.braking=slew(p.braking,stopping?1:0,dt*10);
@@ -289,6 +397,7 @@ function rangeTick(p,i){
  }
  if(v0>13&&p.v<=13&&!p.air)rangeEmit(p,1,.48);
  p.pose=rangePose(p,dt,(p.yaw-yaw0)/(dt||1));
+ resolvePulses(p,i,dt);
 }
 function rangePose(p,dt,omega){
  const k=p.scale;
@@ -323,6 +432,7 @@ function rangePose(p,dt,omega){
   targets[s]={step,stepX:s*(skid*.072+brace*.039)*free,heading:0,lift:up,pitch:free*(s<0?2:16)+(s>0?8:3)*sweep,
    stage:up>1e-8?'swing':'flat',anchorZ:step,nextZ:step};
  }
+ firingPose(p,cmd);
  // Shape the upper body response independently from the controls.
  if(p.pose?.commands&&dt){
   for(const key of Object.keys(cmd)){
@@ -343,6 +453,12 @@ function rangePose(p,dt,omega){
 function rangeAdvance(p,input,dt){
  if(input.focus!==undefined)selectKite(p,input.focus,input.snap);
  if(input.jump)p.jumpBuffer=.26;
+ if(input.attack)p.combat.queue=.335;
+ if(input.quick){
+  const x=input.quickSide??input.side??0,z=input.quickForward??input.forward??0;
+  p.quickRequest=Math.hypot(x,z)>.08?kick(p,x,z):
+   (p.boost>0||p.sustain)?p.boostDir.slice():kick(p,0,1);
+ }
  if(input.evade){
   p.stepBuffer=.128;
   p.nextStep=kick(p,input.stepSide??input.side??0,input.stepForward??input.forward??0);
@@ -356,6 +472,7 @@ function rangeAdvance(p,input,dt){
  return p.pose;
 }
 function rangeStatus(p){
+ if(p.quickAge<quickWindow)return 'quick';
  if(p.stepOpen&&p.stepAge<stepThrust)return 'step';
  if(p.sustain)return p.air?'dash':'boost';
  if(p.air&&p.arc==='float'&&!p.lift)return 'float';
@@ -377,5 +494,15 @@ function facingTape(i){
   focus:i===0?0:undefined,snap:i===0,
   side:i>=6&&i<124?1:left?-1:0,evade:i===6,
   forward:back?-1:0,boost:i===197||i===344,boostHeld:back||left
+ };
+}
+// Input for the side-by-side checks, offline reel and sound bounce.
+function pulseTape(i){
+ const left=i>=244&&i<446;
+ return {
+  focus:i===0?0:undefined,snap:i===0,
+  side:i>=26&&i<206?1:left?-1:0,evade:i===26,quick:i===154,
+  boost:i===244,boostHeld:left,jump:i===305,
+  attackHeld:i>=0&&(i<135||i>=211&&i<499)
  };
 }

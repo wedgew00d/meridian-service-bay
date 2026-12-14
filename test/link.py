@@ -55,7 +55,7 @@ with sync_playwright() as pw:
  s=step(.55);assert s['focus']==-1 and not s['assist'],s
  print('Empty clicks cycle, direct click keeps target, hold unlocks once, pause cancels OK')
  print('free contacts',run("Array.from(document.querySelectorAll('.kitePick'),a=>[a.hidden,a.style.left,a.style.top])"))
- # Primary press and drag are reserved even on a moving contact.
+ # Primary fire and drag never change the lock, even on a moving contact.
  assert p.locator('#pick1').is_visible()
  x,y=point(1)
  m.move(x+12,y)
@@ -98,7 +98,7 @@ with sync_playwright() as pw:
  m.up();m.up(button='right')
  a=step(.1);assert a['focus']==1 and not a['attackHeld'] and a['sustained'],a
  k.up('x')
- print('Right pick, empty click, right drag, wheel, left reservation and both chord orders OK')
+ print('Right pick, empty click, right drag, wheel, independent fire and both chord orders OK')
  k.press('r')
  k.down('d');k.press('z');s=step(.28);assert s['canFloat'] and not s['autoJet']
  s=step(.15);assert s['sustained'] and s['autoJet'] and s['velocity']>57

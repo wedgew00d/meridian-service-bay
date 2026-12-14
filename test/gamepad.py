@@ -36,7 +36,8 @@ with sync_playwright() as pw:
  assert s['gamepad']=='DS4' and s['velocity']==s['tilt']==0 and abs(s['yaw']-3.14159)<.001
  assert 'R2' in p.locator('#pilotBoost kbd').inner_text()
  assert step(.3,(),(.6,0,0,0))['state']=='hover'
- assert step(.4,(6,12))['velocity']==16
+ s=step(.12,(6,12));assert s['velocity']>82 and s['state']=='quick'
+ assert step(.28,(6,12))['quickCount']==1
  s=step(.3,(),(0,0,.9,.8))
  assert s['tilt']>.2 and s['yaw']<2.8 and step(.01,(10,))['tilt']==0
  reset()
@@ -54,7 +55,7 @@ with sync_playwright() as pw:
   step(.12,(evade,),(-1,0,0,0))
   s=step(.18,(jump,))
   assert s['arc']=='float' and s['vx']< -17 and s['landings']==0
- print('Dead zones, analog hover, d-pad, look, Square reserved and L1/Cross or R1 cancel OK')
+ print('Dead zones, analog hover, d-pad, look, Square independent of step and L1/Cross or R1 cancel OK')
  # Two taps on the same source, including the air and diagonals.
  for button,axis,axisName,sign in [(12,(0,-1,0,0),'vz',-1),(13,(0,1,0,0),'vz',1),
                                    (14,(-1,0,0,0),'vx',-1),(15,(1,0,0,0),'vx',1)]:
@@ -64,7 +65,7 @@ with sync_playwright() as pw:
    assert not tap(.075)['canFloat']
    step(.1)
    s=tap(.1);assert s['canFloat'] and s[axisName]*sign>24,s
-   s=tap(.36);assert s['autoJet'] and s['sustained'] and .82<s['energy']<.86,s
+   s=tap(.36);assert s['autoJet'] and s['sustained'] and .864<s['energy']<.89,s
    assert not step(.05)['sustained']
  reset()
  step(.05,(),(.86,-.78,0,0));step(.1)
@@ -94,7 +95,7 @@ with sync_playwright() as pw:
   reset()
   s=step(.15,(key,),(0,-1,0,0))
   assert s['state']=='boost' and s['vz']< -23
-  s=step(.48,(key,));assert s['sustained'] and .67<s['energy']<.78 and s['state']=='boost',s
+  s=step(.48,(key,));assert s['sustained'] and .74<s['energy']<.78 and s['state']=='boost',s
   assert p.locator('#pilotPhase').inner_text()=='継続噴射'
   assert step(.5,(key,),(1,0,0,0))['vx']>28
   s=step(.4,(key,5));assert s['height']>1 and s['sustained'] and s['state']=='dash'
@@ -109,7 +110,7 @@ with sync_playwright() as pw:
  assert step(.25,(7,))['sustained']
  reset()
  step(.4,(7,));assert step(.8,(7,))['sustained']
- assert not step(2,(7,))['sustained']
+ assert step(2,(7,))['sustained'] and not step(5.6,(7,))['sustained']
  s=step(1.3,(7,));assert s['energy']==1 and s['state']=='idle'
  assert p.locator('#pilotThrust').inner_text()=='押し直し'
  step(.02)

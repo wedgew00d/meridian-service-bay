@@ -173,5 +173,5 @@ function buildRange(){
   if(j%3===0)box(...arc(j,246,21),8,8,8,ink);
  }
  finish('mooring towers',horizon,worksMat);
- return {yard,horizon,floor,sky,kites:buildKites(horizon,material),beacons};
+ return {yard,horizon,floor,sky,kites:buildKites(horizon,material),beacons,pulses:makePulses(horizon)};
 }

@@ -1,6 +1,6 @@
 {
  "name":"meridian-service-bay",
- "version":"1.10.4",
+ "version":"1.11.0",
  "private":true,
  "scripts":{"build":"python build.py","test":"python test/check.py"},
  "dependencies":{"three":"0.170.0"},
