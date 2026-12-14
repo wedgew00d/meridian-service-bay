@@ -255,17 +255,20 @@
  #cockpit #beamSwitch span{font-size:10px}
 }
 #cockpit.field #pilotFire.blade{border-color:#f6c375;color:#ffe3a7;background:#392014ec}
-#cockpit.field #pilotFire.bank{border-color:#ffd59a;background:#ffbc6d;color:#1c1013;box-shadow:0 0 18px #ff805b66}
-#cockpit.field #pilotFire.bank kbd{color:#2e1325}
-#cockpit.field #beamSwitch.bank{--t:#ffcb82;background:#27170cef;border-color:#ffbb7399}
+#cockpit.field #pilotFire.rush{border-color:#ffd59a;background:#ffbc6d;color:#1c1013;box-shadow:0 0 18px #ff805b66}
+#cockpit.field #pilotFire.rush kbd{color:#2e1325}
+#cockpit.field #beamSwitch.rush{--t:#ffcb82;background:#27170cef;border-color:#ffbb7399}
 #cockpit.field #kiteScope.close #kiteMeters{color:#ffe0ae}
 #cockpit.field #pilotFire.blade .reticle,#cockpit.field #pilotFire:not(.blade) .sabre{display:none}
 #cockpit.field #pilotFire.blade.held,#cockpit.field #pilotFire.blade.held kbd{color:#ffcf8b}
 #cockpit.field #pilotFire.blade.held{background:#65412b}
-#cockpit.field #pilotFire.bank span{white-space:nowrap;font-size:10px}
+#cockpit.field #pilotFire.rush span{white-space:nowrap;font-size:10px}
+#cockpit.field #pilotFire.rush.held{background:#ffbc6d;color:#1c1013}
+#cockpit.field #pilotFire.rush.held kbd{color:#281426}
+#cockpit.field #pilotFire.blade span{white-space:nowrap;font-size:10px}
 </style>
 <section id="cockpit" hidden aria-label="AT-12 操縦">
- <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.13.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
+ <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.13.1</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
  <div id="courseBox"><div class="map"><div id="radarUnit"></div><i id="blip0"></i><i id="blip1"></i><i id="blip2"></i></div><div><small>FD / 208 M</small><output id="course"></output></div></div>
  <span class="kitePick" id="pick0" hidden aria-hidden="true"><b>KITE 01</b></span>
  <span class="kitePick" id="pick1" hidden aria-hidden="true"><b>KITE 02</b></span>
@@ -304,9 +307,9 @@
   <button data-key="go" aria-label="前進"><svg viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></svg><kbd>D</kbd></button>
   <button id="quickButton" data-key="run"><svg viewBox="0 0 24 24"><path d="M3 17h5M2 12h9m-6-5h9m0-4 7 9-7 9"/></svg><span id="runLabel">走行</span><kbd>SHIFT</kbd></button>
  </div>
- <div class="track"><button id="beamSwitch" data-action="charge" title="チャージ ON / OFF　J　満充電で離すと近距離は保持、再入力で溜め斬り　射撃距離では照射" aria-pressed="true"><b>CHARGE</b><i></i><span id="beamText">ON</span></button><div><output id="pilotPhase">待機</output><span id="pilotCode">IDLE</span><output id="pilotRange"></output></div><div class="lane"><i id="pilotMarker"></i></div><span id="courseHint">右クリックで指定・送り　右長押しで解除</span></div>
+ <div class="track"><button id="beamSwitch" data-action="charge" title="チャージ ON / OFF　J　満充電で離すと近距離は溜め斬り、圏外は移動照射" aria-pressed="true"><b>CHARGE</b><i></i><span id="beamText">ON</span></button><div><output id="pilotPhase">待機</output><span id="pilotCode">IDLE</span><output id="pilotRange"></output></div><div class="lane"><i id="pilotMarker"></i></div><span id="courseHint">右クリックで指定・送り　右長押しで解除</span></div>
  <div class="pad right">
-  <button data-key="attack" id="pilotFire" aria-label="攻撃" title="左クリック / □　押した瞬間に決定　20 m 以内で格闘、追加入力で3段　射撃は長押しで連射　満充電で離すと近距離は再入力で溜め斬り、それ以外は照射"><svg class="sabre" viewBox="0 0 24 24"><path d="M8 13 18 3l4-1-1 4-10 10M5 11l8 8M8 16l-5 5M2 20l2 2"/></svg><svg class="reticle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v7m0 8v7M1 12h7m8 0h7"/><circle cx="12" cy="12" r="1"/></svg><span id="attackLabel">射撃</span><kbd>左クリック</kbd></button>
+  <button data-key="attack" id="pilotFire" aria-label="攻撃" title="左クリック / □　押した瞬間に決定　20 m 以内で格闘、追加入力で3段　射撃は長押しで連射　満充電で離すと近距離は踏み込んで溜め斬り、それ以外は移動照射"><svg class="sabre" viewBox="0 0 24 24"><path d="M8 13 18 3l4-1-1 4-10 10M5 11l8 8M8 16l-5 5M2 20l2 2"/></svg><svg class="reticle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v7m0 8v7M1 12h7m8 0h7"/><circle cx="12" cy="12" r="1"/></svg><span id="attackLabel">射撃</span><kbd>左クリック</kbd></button>
   <button data-key="boost" id="pilotBoost" title="ブースト　X / R2 / ○　長押しで継続"><svg viewBox="0 0 24 24"><path d="m3 4 8 8-8 8M12 4l8 8-8 8"/></svg><span id="pilotThrust">ブースト</span><kbd>X</kbd></button>
   <button data-key="jump"><svg viewBox="0 0 24 24"><path d="m4 12 8-8 8 8M12 4v14M6 21h12"/></svg><span id="pilotJump">跳躍</span><kbd>SPACE</kbd></button>
   <button data-key="evade" id="pilotStepButton" title="ステップ　Z / L1 または移動キー・左スティックを同方向に2回"><svg viewBox="0 0 24 24"><path d="M8 6 2 12l6 6m8-12 6 6-6 6M3 12h18"/></svg><span>ステップ</span><kbd>Z</kbd></button>

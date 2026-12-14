@@ -104,16 +104,16 @@ for(const rapid of [true,false]){
   const x=p.x;
   move(p,{side:1,boostHeld:true},.16);
   assert.equal(f.beams,1);assert.equal(f.beamHits,1);assert.equal(f.beam.target,2);
-  assert.equal(p.v,0);assert.equal(f.chargeTicks,0);
+  assert(p.v>50&&p.sustain);assert.equal(f.chargeTicks,0);
   const pt=[p.x,p.y,p.z];
   move(p,{side:1,boostHeld:true},.54);
-  assert.deepEqual([p.x,p.y,p.z],pt);
+  assert(Math.hypot(p.x-pt[0],p.z-pt[2])>20&&p.sustain);
   move(p,{side:1,boostHeld:true},.25);
   assert(p.v>30&&p.sustain);
   move(p,{},1.25);assert.equal(f.beams,1);assert(!f.beam);
   assert.equal(f.hits,f.shots);assert.equal(f.power[2],f.hits+18);
  }
- console.log('24–144 Hz, 27 pulses, latched charge, one beam, restored movement and boost');
+ console.log('24–144 Hz, 27 pulses, latched charge, one beam, uninterrupted boost');
  for(const n of [0,1,30,179,180,254,480]){
   const p=deck(2),f=p.combat;
   move(p,{attackHeld:true},n*rangeStep);
@@ -186,26 +186,25 @@ for(const rapid of [true,false]){
   const p=deck(-1);move(p,{attackHeld:true},1.6);
   if(ticks)move(p,{attackHeld:true,evade:true,side:1},ticks*rangeStep);
   move(p,{evade:!ticks,side:1},.18);
-  assert.equal(p.combat.beam.slide,ticks<=43);
-  assert(ticks<=43?p.v>26:p.v===0);
+  assert(p.combat.beam.slide&&p.v>26);
  }
  const air=deck();move(air,{attackHeld:true},1.6);
  move(air,{attackHeld:true,jump:true},.48);
  const y=air.y;
  move(air,{},.60);
- assert(air.air&&!air.combat.beam.slide&&air.v===0&&air.y===y&&air.vy===0&&y>1);
+ assert(air.air&&air.combat.beam.slide&&air.v===0&&air.y<y&&air.vy<0&&y>1);
  for(const cancel of [{quick:true},{jump:true},{boost:true}]){
   const p=deck();move(p,{attackHeld:true},1.55);
   move(p,{attackHeld:true,evade:true,side:1},.14);
   move(p,{attackHeld:true,...cancel},.045);
-  move(p,{},.17);assert(!p.combat.beam.slide&&p.v===0);
+  move(p,{},.17);assert(p.combat.beam.slide&&p.v>27);
  }
  // A held direction may resume cruise after release. The beam itself costs no extra step.
  const hold=deck(-1);
  move(hold,{attackHeld:true},1.6);move(hold,{attackHeld:true,evade:true,side:-1},.13);
  const fuel=hold.fuel;
- move(hold,{side:-1},.73);assert.equal(hold.fuel,fuel);
- move(hold,{side:-1},.24);assert(hold.sustain&&hold.v>50&&hold.fuel>fuel-.03);
+ move(hold,{side:-1},.73);assert(hold.sustain&&hold.fuel<fuel);
+ move(hold,{side:-1},.24);assert(hold.sustain&&hold.v>50&&hold.fuel>fuel-.095);
  const edge=deck(-1);edge.x=99;move(edge,{attackHeld:true},1.55);
  move(edge,{evade:true,side:1,forward:1},.57);
  assert(edge.x<=104&&edge.z<32&&edge.v>22);
@@ -217,7 +216,7 @@ for(const rapid of [true,false]){
  move(reverse,{attackHeld:true,side:-1,boost:true,boostHeld:true},1.6);
  move(reverse,{evade:true,side:1},.20);
  assert(reverse.combat.beam.slide&&reverse.vx>46);
- console.log('642 ms beam, three detached waves, 24–144 Hz slides, 43-tick grace, air, cancel, restart, reversal, deck and lock limits OK');
+ console.log('642 ms beam, three detached waves, 24–144 Hz slides, no cut-off, air, cancel, restart, reversal, deck and lock limits OK');
 }
 // Same controls, same flight path. Only the capacitor is disabled on
 // the reference pilot. Compare each simulation tick through contact.
@@ -287,9 +286,10 @@ for(const rapid of [true,false]){
    for(let i=0;i<.60*hz;i++)move(p,{attackHeld:true,boost:!i,boostHeld:true,forward:1},1/hz);
    assert.equal(bladeTarget(p),0);assert.equal(f.kind,'pulse');assert.equal(f.swings,0);
    assert(f.shots>shots+4);assert.equal(f.beams,0);
-   move(p,{},.05);assert.equal(f.bank,full?0:-1);assert.equal(f.swings,0);
-   move(p,{attack:true},0);move(p,{},.39);
-   assert.equal(f.chargedCuts,+full);assert.equal(f.bank,-1);assert.equal(f.beams,0);
+   move(p,{},.05);assert.equal(f.chargedCuts,+full);assert.equal(f.swings,+full);
+   if(!full)move(p,{attack:true},0);
+   move(p,{},.39);
+   assert.equal(f.chargedCuts,+full);assert.equal(f.beams,0);
    assert.equal(f.cutHits,1);assert.equal(f.cutTarget,0);assert.equal(f.cutPower,full?32:7);
    assert.equal(f.power[0],f.hits+f.cutPower);
   }
@@ -298,7 +298,7 @@ for(const rapid of [true,false]){
  move(p,{attackHeld:true},.6);p.z=43;
  move(p,{attackHeld:true},.7);assert.equal(f.swings,1);assert.equal(f.shots,0);
  move(p,{},.03);move(p,{attack:true},.2);assert.equal(f.shots,1);
- console.log('Held attack identity, normal and charged re-press at 24–144 Hz OK');
+ console.log('Held attack identity, normal re-press and charged release at 24–144 Hz OK');
  // A nearby bystander must not take priority over a distant lock.
  const other=close(1);assert.equal(bladeTarget(other),-1);
  move(other,{attack:true},.7);assert.equal(other.combat.lastId,1);assert.equal(other.combat.swings,0);
@@ -313,19 +313,17 @@ for(const rapid of [true,false]){
  z.z+=.001;assert.equal(bladeTarget(z),-1);
  z.z=25;z.y=18;assert.equal(bladeTarget(z),-1);
  console.log('Locked target precedence, free cone, range and height gates OK');
- for(const abort of ['clear','retarget','distance','disable','repress']){
+ for(const edge of ['clear','disable','repress','release','retarget']){
   const q=deck(),a=q.combat;
   move(q,{attackHeld:true},1.55);q.z=27;
-  if(abort==='repress'){
-   move(q,{attack:true,attackHeld:true},.34);
-   assert.equal(a.chargedCuts,1);assert.equal(a.cutHits,1);assert.equal(a.beams,0);continue;
-  }
-  move(q,{},.1);assert.equal(a.bank,0);
-  if(abort==='clear')clearCharge(a);
-  if(abort==='retarget')move(q,{focus:1},.05);
-  if(abort==='distance')q.z=33;
-  if(abort==='disable')a.chargeEnabled=false;
-  move(q,{},.05);assert.equal(a.bank,-1);assert.equal(a.beams,0);
+  move(q,{},0); // no fixed tick yet
+  if(edge==='clear')clearCharge(a);
+  if(edge==='disable')a.chargeEnabled=false;
+  move(q,edge==='repress'?{attack:true,attackHeld:true}:edge==='retarget'?{focus:1}:{},.36);
+  const expected=+!['clear','disable'].includes(edge);
+  assert.equal(a.chargedCuts,expected);assert.equal(a.swings,expected);
+  assert.equal(a.cutHits,expected);assert.equal(a.beams,0);
+  if(expected)assert.equal(a.cutTarget,0);
  }
  for(const action of ['evade','boost','quick']){
   const q=close(),a=q.combat;
@@ -382,4 +380,79 @@ for(const rapid of [true,false]){
  move(p,{boostHeld:true,side:1},.6);assert(p.sustain&&p.v>50);
  move(p,{},.14);assert(!p.sustain);
  console.log('Held manual boost and contact identity survive a mid-strike lock change');
+}
+
+// One release chooses an attack using the locked target, even at the
+// boundary. Before release, the selected near target cannot stop autofire.
+{
+ const {bladeTarget,kiteRange,flowTape}=vm.runInNewContext(source+';({bladeTarget,kiteRange,flowTape})');
+ for(const focus of [-1,0,1]){
+  for(const d of [19.95,20,20.05]){
+   const p=deck(focus),f=p.combat;
+   move(p,{attackHeld:true},1.55);
+   p.z=9+d;
+   move(p,{attackHeld:true},.08);
+   assert(!f.beams&&!f.swings&&f.shots>20);
+   const cut=focus<=0&&d<=20;
+   assert.equal(bladeTarget(p),cut?0:-1);
+   move(p,{},.09);
+   if(cut){
+    assert(f.blade.heavy&&f.chargedCuts===1&&p.v>70);
+    assert(kiteRange(p,0)<d-3);
+   }
+   move(p,{},.27);
+   assert.equal(f.beams,+!cut);assert.equal(f.cutHits,+cut);
+   assert.equal(f.chargedCuts,+cut);assert.equal(p.focus,focus);
+  }
+ }
+ const rear=deck(-1);move(rear,{attackHeld:true},1.55);rear.z=26;rear.yaw=0;
+ move(rear,{},.36);assert.equal(rear.combat.beams,1);assert(!rear.combat.swings);
+ const close=deck();close.z=28;
+ move(close,{attackHeld:true},1.62);assert.equal(close.combat.swings,1);
+ move(close,{},.4);assert.equal(close.combat.cutHits,2);assert.equal(close.combat.chargedCuts,1);
+ const crossing=deck();
+ move(crossing,{attackHeld:true},1.55);move(crossing,{boost:true,forward:1},.45);
+ assert(kiteRange(crossing)<20&&crossing.combat.beamHits===1&&!crossing.combat.swings);
+ const demo=deck();for(let i=0;i<576;i++)move(demo,flowTape(i),rangeStep);
+ assert(demo.combat.cutHits===1&&demo.combat.chargedCuts===1&&demo.combat.beamHits===1&&demo.stepCount===1);
+ console.log('Release at either side of 20 m, rush, charge after melee, crossing during beam and replay OK');
+}
+// The beam is an upper-body layer. Test a jump from rest, air steps, float,
+// hover, continued thrust, and a new boost or quick boost during emission.
+{
+ const {beamLevel,beamDelay}=vm.runInNewContext(source+';({beamLevel,beamDelay})');
+ for(const hz of [24,30,60,90,120,144]){
+  for(const action of ['jump','float','boost','quick','hover','dash','rise','airStep']){
+   const p=deck(),f=p.combat;
+   move(p,{attackHeld:true},1.56);
+   if(action==='hover')move(p,{side:-1,attackHeld:true},.38);
+   if(action==='dash')move(p,{side:1,boost:true,boostHeld:true,attackHeld:true},.62);
+   if(action==='rise'||action==='airStep')move(p,{jump:true,attackHeld:true},.34);
+   const y=p.y,start=p.x,startZ=p.z;
+   const run=(t,input={})=>{for(let i=0;i<Math.round(t*hz);i++)move(p,input,1/hz)};
+   run(.15);
+   assert(f.beamHits===1&&beamLevel((f.beam.tick-beamDelay)*rangeStep)===1);
+   if(action==='rise'||action==='airStep')assert(p.y>y+1&&p.vy>0);
+   if(action==='hover')assert(p.v>10&&p.x<start-1);
+   if(action==='dash')assert(p.v>49&&Math.hypot(p.x-start,p.z-startZ)>6&&p.rightSpeed>48);
+   if(action==='float'||action==='airStep'){
+    move(p,{side:1,evade:true},1/hz);run(.1);
+    assert(p.stepCount===1&&p.v>47);
+   }
+   if(action==='jump'||action==='float'){
+    move(p,{jump:true},1/hz);run(.17);
+    assert(p.y>1&&p.vy>0);
+    if(action==='float')assert.equal(p.arc,'float');
+   }
+   if(action==='quick'||action==='boost'){
+    move(p,{[action]:true,side:1},1/hz);run(.1);
+    assert(p.v>(action==='quick'?80:42));
+   }
+   assert(beamLevel((f.beam.tick-beamDelay)*rangeStep)>.55);
+   run(.44);
+   assert.equal(f.beams,1);assert.equal(f.beamHits,1);
+   assert.equal(f.beam.waves.length,3);assert.equal(f.power[0],f.hits+18);
+  }
+ }
+ console.log('48 mobile beam cases at 24–144 Hz, one continuous hit and three independent waves');
 }

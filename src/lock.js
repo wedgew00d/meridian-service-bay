@@ -58,7 +58,7 @@ function trackKite(p,i,dt){
   // coasting jump retains its departure vector for a deliberate fly-by.
   if(!p.air||p.arc!=='coast'||p.boost>0||p.sustain){
    [p.vx,p.vz]=rotate([p.vx,p.vz]);
-   if(p.stepOpen||p.combat.beam?.launching)p.stepDir=rotate(p.stepDir);
+   if(p.stepOpen)p.stepDir=rotate(p.stepDir);
    if(p.quickAge<quickWindow)p.quickDir=rotate(p.quickDir);
    if(p.boost>0)p.boostDir=rotate(p.boostDir);
   }
@@ -72,7 +72,7 @@ function orbitClearance(p,a,dt){
  const nx=d>.01?x/d:Math.sin(p.yaw),nz=d>.01?z/d:Math.cos(p.yaw);
  const rad=nx*p.vx+nz*p.vz,side=-nz*p.vx+nx*p.vz;
  const gap=p.combat?.blade?10:13;
- const limit=d<gap?-Math.min(14,(gap-d)*5):Math.sqrt(2*(p.combat?.blade?566:88)*(d-gap));
+ const limit=d<gap?-Math.min(14,(gap-d)*5):Math.sqrt(2*(p.combat?.blade?.heavy?1110:p.combat?.blade?566:88)*(d-gap));
  const inward=Math.min(rad,limit);
  // A straight Euler step follows a tangent and slowly spirals outside.
  // Correct the chord before integration. Do not bend coasting jumps.
