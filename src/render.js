@@ -31,7 +31,7 @@ function textureNoise(){
 }
 const capture=target(8,8,true,true),reflection=target(8,8,false,true),shadows=target(2048,2048,true,false);
 const airTarget=new T.WebGLRenderTarget(2,2,{depthBuffer:false,type:hdr?T.HalfFloatType:T.UnsignedByteType,minFilter:T.NearestFilter,magFilter:T.NearestFilter});
-const uniforms={labActive:{value:0},padA:{value:new T.Vector4()},padB:{value:new T.Vector4()},padHeights:{value:new T.Vector2()},
+const uniforms={boostFlux:{value:new T.Vector4(0,0,0,0)},boostZone:{value:new T.Vector4()},labActive:{value:0},padA:{value:new T.Vector4()},padB:{value:new T.Vector4()},padHeights:{value:new T.Vector2()},
  ventAge:{value:-5},startClock:{value:-1},powerSpin:{value:0},eyeLight:{value:new T.Vector2()},busPoint:{value:V()},eyePoint:{value:V()}};
 for(const [key,value] of Object.entries({...lightField(),finalPass:1,plateMarks:plateWear(),deckFX:1,wetPower:1,grainPower:1,alloyPower:1,runwayPower:1,useMS:1,shotFocus:18,manualFocus:0,airSize:new T.Vector2(),airRT:airTarget.texture,airModel:1,steamPower:1,dustPower:1,hazePower:1,turbulence:airField(),tm:0,look:0,hasMirror:1,mirrorPass:0,atmo:1,ao:1,quality:1,lightFX:1,ev:.785,nearZ:cam.near,farZ:cam.far,
  fullBay:1,legend:serviceInk(),transfers:labelMap(),smap:shadows.depthTexture,noiseMap:textureNoise(),sunVP:new T.Matrix4().multiplyMatrices(lampCam.projectionMatrix,lampCam.matrixWorldInverse),
@@ -77,6 +77,7 @@ const lamps=bayHalos();
 const bridgeDetails=scene.getObjectByName('works:bridge');
 const {crane,arms,cart,deck,ceiling,sun}=bay;
 const service=makeService(),outlets=ventHardware();
+const pack=makeBoostPack();
 function animate(t){
  uniforms.tm.value=t;outlets.visible=!!uniforms.volumeOn.value;
  for(const head of [model.head,legacyHead]){
@@ -92,17 +93,22 @@ function animate(t){
  bay.bridge.position.y=bridgeDetails.position.y=crane.position.y=lift;
  crane.position.x=7.875+2.26*Math.sin(.174*t);
  for(let {s,boom,jib,gondola} of arms){
+  // Keep the motion test lane clear of the parked lift carriages.
+  boom.parent.visible=!(lab.active&&lab.index>=13);
   boom.rotation.z=.124*Math.sin(.456*t+s*.931);
   jib.rotation.z=-.193*Math.sin(.456*t+s*.931)+.127*Math.sin(.691*t);
   gondola.rotation.z=-jib.rotation.z-boom.rotation.z;
-  gondola.localToWorld((s<0?uniforms.liftWest:uniforms.liftEast).value.set(-.261,-1.37,.78));
+  const light=(s<0?uniforms.liftWest:uniforms.liftEast).value;
+  if(boom.parent.visible)gondola.localToWorld(light.set(-.261,-1.37,.78));
+  else light.set(0,-150,0);
  }
- if(works.mask&4)works.bundle.update();
+ works.bundle.obj.visible=!!(works.mask&4)&&!(lab.active&&lab.index>=13);
+ if(works.bundle.obj.visible)works.bundle.update();
  cart.position.set(9.08*Math.sin(t*.201-1.4),0,-11.67);
  uniforms.cargoLamp.value.copy(cart.position).y=1.19;
  uniforms.bridgeLamp.value.copy(crane.position).add(_v.set(0,13.9,1.8));
  cart.rotation.y=Math.cos(t*.201-1.4)<0?-1.57:1.57;
- service.update(t);
+ service.update(t);pack.update();
 }
 function sync(){
  cam.updateProjectionMatrix();cam.updateMatrixWorld();
@@ -114,7 +120,7 @@ function render(t,force=false){
  if(force||lab.active||Math.abs(t-lastShadow)>.158){
    lastShadow=t;
    orbit.visible=deck.visible=ceiling.visible=sun.visible=false;
-   service.fx.visible=false;scene.overrideMaterial=shadowMat;renderer.setRenderTarget(shadows);renderer.render(scene,lampCam);scene.overrideMaterial=null;service.fx.visible=true;
+   pack.flames.visible=false;service.fx.visible=false;scene.overrideMaterial=shadowMat;renderer.setRenderTarget(shadows);renderer.render(scene,lampCam);scene.overrideMaterial=null;service.fx.visible=true;pack.flames.visible=true;
    orbit.visible=deck.visible=ceiling.visible=sun.visible=true;
  }
  lamps.visible=!!(uniforms.rig.value&&uniforms.finalPass.value&&uniforms.lightFX.value&&uniforms.cinema.value);

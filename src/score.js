@@ -112,6 +112,9 @@ function motionSound(ctx,master,reverb,noise){
  // Separate the first edge contact from the delayed weight on the whole pad.
  const deck=voice('sine',61,.85,0,.47);
  const jet=voice('air',810,.86,0,.61),damper=voice('air',460,1.8,0,1.1);
+ // Separate the low spool, broadband thrust and brief reverse hiss.
+ const spool=voice('triangle',112,.56,0,.31),core=voice('sine',51,.62,0,.36);
+ const wash=[-.62,.62].map(p=>voice('air',285,.54,p,.69));
  const pads=[-.38,.38].map(pan=>[voice('air',356,1.36,pan,.86),voice('air',1830,2.4,pan,.64)]);
  const servo=[voice('triangle',177,.56,-.42,.77),voice('triangle',182,.56,.42,.77)];
  const lower=voice('triangle',97,.68,0,.4),hydraulics=voice('air',610,.79,0,.82);
@@ -135,7 +138,29 @@ function motionSound(ctx,master,reverb,noise){
   apply(clamp,235+79*s.stop,.19*s.stop,.025);
   let impact=0,rush=0,braking=0;
   const feet=[0,0];
-  if(live&&lab.index>=7&&lab.lock!==false){
+  const boosted=live&&lab.index>=13;
+  let thrust=0,heat=0,reverse=0;
+  if(boosted){
+   const b=lab.frame?.gait?.boost||boostDrive(lab.index,lab.t,lab.response,lab.stride).walk.boost;
+   heat=b.heat;
+   reverse=b.brake;
+   thrust=b.drive+.39*b.glide;
+   rush=.55*b.wake+.68*reverse;
+   braking=b.brake*.86;
+   if(lab.lock!==false){
+    for(let j=0;j<2;j++){
+     const dt=lab.t-labClips[lab.index].ground-.18*j;
+     if(dt<0||dt>.85)continue;
+     const volume=j?.57:1.12;
+     feet[j]=volume*Math.exp(-dt*17);
+     impact+=volume*Math.exp(-dt*7.4);
+    }
+   }
+  }
+  apply(spool,89+64*heat+51*thrust,.068*heat+.032*thrust,.081);
+  apply(core,35+16*thrust+24*reverse,.113*thrust+.123*reverse,.027);
+  for(let j=0;j<2;j++)apply(wash[j],184+161*thrust+72*j+405*reverse,.63*thrust+.68*reverse,.037);
+  if(live&&lab.index>=7&&lab.index<13&&lab.lock!==false){
    const clip=labClips[lab.index],back=clip.reverse&&lab.t>=7.2;
    const t=lab.t-(back?7.2:0);
    for(let k=0;k<clip.count;k++){

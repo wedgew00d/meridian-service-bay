@@ -1,5 +1,5 @@
 const T=require('three'),fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=['arms','legs','weight','gait','run','kinematics','rig-at12'].map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n');
+const source=['arms','legs','weight','gait','run','boost','kinematics','rig-at12'].map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n');
 const {at12Profile,createBiped,driveClip,labClips}=vm.runInNewContext(source+'\n;({at12Profile,createBiped,driveClip,labClips})');
 for(const ratio of [1,1.16]){
  const profile=at12Profile(ratio),rig=createBiped(T,profile);

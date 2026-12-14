@@ -161,6 +161,44 @@ void main(){
    }
   }
  }
+ // Wash rolls out along the deck. Sample the pressure-projected
+ // vapour cache in two diverging lanes, clipped by the opaque depth.
+ if(boostFlux.z>.001&&steamPower>0.){
+  vec3 o=nearRunner(eye),rd=nearRunner(eye+d)-o;
+  vec2 path=bounds(o-vec3(0.,1.47,-2.),rd,vec3(6.9,1.47,8.5),hit);
+  if(path.y>path.x){
+   int steps=quality>.5?29:16;
+   float inc=(path.y-path.x)/float(steps);
+   for(int i=0;i<29;i++){
+    if(i>=steps)break;
+    vec3 p=o+rd*(path.x+(float(i)+.34+.32*jitter)*inc);
+    float side=sign(p.x),z=-p.z,tail=max(z,0.),h=p.y;
+    float band=abs(p.x)-2.42-min(2.85,.27*tail);
+    float radius=.86+.109*tail+.67*boostFlux.w;
+    if(abs(band)>radius*2.5||h>2.88)continue;
+    float forward=boostFlux.y;
+    vec3 flow=vec3(band*.35,h*.77,z*.23-tm*.91+side*.41);
+    float curl=fb(flow)-.5;
+    float roll=sin(h*3.5+tm*4.-tail*.85+2.*curl);
+    float height=.34+.096*tail+.25*roll+.16*boostFlux.w;
+    float a=(band+.48*roll+.87*curl)/radius;
+    float b=(h-height-.92*curl)/(.47+.062*tail);
+    float k=exp(-a*a-b*b)*(1.-smoothstep(5.,10.25,z))*
+     smoothstep(-2.6-3.2*forward,-.61,z)*(1.-smoothstep(2.,2.89,h));
+    if(k<.004)continue;
+    vec3 cell=vec3(.5+.127*a,.06+.65*h,.5+.32*sin(.99*z-tm*2.6+curl));
+    float billow=rho(vec3((cell.x+1.+side)/3.,min(.49,cell.y*.5),cell.z));
+    float n=.61*fb(flow*1.23+curl*.64)+.39*fb(flow*2.68+vec3(0.,-.63*tm,.11));
+    float mass=k*(.040+.63*smoothstep(.415,.615,n)+billow*1.96)*boostFlux.z;
+    float absorb=exp(-inc*mass*1.67*steamPower);
+    vec3 tint=vec3(.36,.48,.61)*(.52+n+.45*curl)+
+      vec3(.105,.58,1.46)*boostFlux.x*exp(-.104*z*z)+
+      vec3(1.6,.53,.104)*forward*exp(-.19*(z+1.3)*(z+1.3));
+    L+=through*tint*(1.-absorb);
+    through*=absorb;
+   }
+  }
+ }
  // Bounded, depth-terminated jets. A pulse travels along the vent, then curls upward.
  for(int j=0;j<2;j++){
   bool hot=j==0;

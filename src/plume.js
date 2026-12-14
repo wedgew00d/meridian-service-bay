@@ -60,6 +60,12 @@ void fieldMarch(inout vec3 L,inout float through,vec3 d,float id,float hit,float
   vec3 pos=eye+d*(span.x+(float(i)+.285+.43*jitter)*inc);
   vec3 q=vec3(pos.x-vent.x,pos.y,pos.z-vent.y)/size;
   float h=q.y;
+  if(boostFlux.z>0.){
+   vec3 r=nearRunner(pos);
+   float push=boostFlux.z*exp(-.119*r.x*r.x-.097*(r.z+1.8)*(r.z+1.8))*smoothstep(.03,.73,h);
+   q.xz+=push*(boostZone.zw*(1.08-1.9*boostFlux.y)-vec2(boostZone.w,-boostZone.z)*.49*sign(r.x));
+   q.y+=push*.34;
+  }
   if(draft>0.){
    vec2 uvWind=vec2(q.x/4.14+.5,h/4.59);
    vec2 shift=(texture2D(windField,uvWind).rg*255.-128.)/126.;

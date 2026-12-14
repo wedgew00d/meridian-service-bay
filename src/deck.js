@@ -224,6 +224,7 @@ vec3 serviceFloor(vec3 p,vec3 V,float s,vec3 gi,vec3 spill,out vec3 paint){
    baseShadow+=.63*gauss(length((q-vec2(-7.931,-.49))*vec2(1.45,.58)));
  }
  float contact=.63*exp(-max(foot,0.)*6.3)+.27*gauss(max(foot,0.)*.84);
+ if(boostFlux.x+boostFlux.y>.001)color+=boostLight(p)*(.22+.42*wet)*(.36+.72*ripple);
  return max(vec3(.00056),color*(1.-.94*sat(baseShadow))*(1.-contact));
 }
 `;

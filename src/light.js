@@ -11,6 +11,19 @@ void main(){
 }`;
 const common=circuitLight+`
 uniform float finalPass;
+uniform vec4 boostFlux,boostZone;
+vec3 nearRunner(vec3 p){
+ vec2 a=p.xz-boostZone.xy;
+ return vec3(dot(a,vec2(boostZone.w,-boostZone.z)),p.y,dot(a,boostZone.zw));
+}
+vec3 boostLight(vec3 p){
+ vec3 r=nearRunner(p);r.x=abs(r.x);
+ vec3 aft=(r-vec3(1.28,9.05,-2.87))*vec3(.41,.34,.51);
+ vec3 lower=(r-vec3(2.61,1.15,-.96))*vec3(.52,.42,.37);
+ vec3 front=(r-vec3(2.8,1.02,1.54))*vec3(.54,.44,.38);
+ return vec3(.03,.53,1.34)*boostFlux.x*(1.52*exp(-dot(aft,aft))+.58*exp(-dot(lower,lower)))+
+        vec3(1.72,.45,.044)*boostFlux.y*exp(-dot(front,front));
+}
 uniform vec3 arcTip,scanTip,scanAxis,ventOrigin,ventAxis;
 uniform float workPulse,scanPulse,servoActive,gasPulse,smokePulse;
 vec3 serviceLight(vec3 p,vec3 n){
