@@ -21,6 +21,7 @@ function setRange(field){
  lampCam.updateMatrixWorld();
  uniforms.sunVP.value.multiplyMatrices(lampCam.projectionMatrix,lampCam.matrixWorldInverse);
  cam.far=uniforms.farZ.value=field?680:225;
+ uniforms.pulseSource.value.w=uniforms.pulseContact.value.w=0;
  uniforms.trailCount.value=uniforms.rangeMode.value=0;
  lastShadow=-1000;
 }
@@ -36,7 +37,9 @@ function rangeCamera(p,film){
  const crossView=portrait*high*blend*(.15+.24*p.nearFocus);
  // Frame the pilot left and the contact right. The shoulder offset is
  // world-space, not an asymmetric crop, so the reflected camera matches.
- const yaw=y+cockpit.az*(1-blend)+blend*(.505-.19*portrait+.27*p.nearFocus+p.panBias)+crossView;
+ const gunView=fx*gaitEase(p.combat.frame)*gaitEase((cam.aspect-.55)/.96);
+ const maxYaw=p.focus>=0?1-gaitEase((kiteRange(p)-48)/55):0;
+ const yaw=y+blend*gunView*(.13+.21*maxYaw)+cockpit.az*(1-blend)+blend*(.505-.19*portrait+.27*p.nearFocus+p.panBias)+crossView;
  const az=yaw+Math.PI;
  const along=(1-blend)*1.74*Math.min(1,cam.aspect*.72)+blend*(5.9-2.53*portrait);
  const f=p.streak,speed=gaitSat(p.v/30),rush=gaitSat((p.v-29)/29);
@@ -61,9 +64,20 @@ function rangeCamera(p,film){
  cam.lookAt(center);
  if(fx){
   cam.rotateZ((-.029*p.bank-(.015-.009*blend)*p.turn)*(.6+.4*speed)-.029*p.bank*recoil+.005*land);
-  cam.rotateX(.008*brake-.013*land);
+  // One damped beat on the first impact, then one per eight pulses.
+  const age=p.time-p.combat.accent;
+  const beat=Math.sin(54*age)*Math.exp(-age*21);
+  cam.rotateX(.008*brake-.013*land-.0044*beat);
+  cam.rotateZ(.002*beat);
+  const ray=p.combat.beam;
+  if(ray?.start){
+   const age=(ray.tick-beamDelay)*rangeStep;
+   cam.rotateX(.014*Math.sin(age*35)*Math.exp(-age*12));
+  }
  }
- cam.fov=2*Math.atan(size/(2*distance))*180/Math.PI;
+ const blast=p.combat.beam;
+ const bump=fx&&blast?.start?1.7*Math.exp(-(blast.tick-beamDelay)*rangeStep*9):0;
+ cam.fov=2*Math.atan((size+bump)/(2*distance))*180/Math.PI;
  cam.updateProjectionMatrix();uniforms.shotFocus.value=distance;dirty=true;
 }
 function queueQuick(){
@@ -187,7 +201,10 @@ function setupRange(){
  };
  root.onpointerup=e=>e.pointerType==='mouse'?mouseButtons(e):finishAim(e,true);
  root.onlostpointercapture=root.onpointercancel=e=>{
-  if(cockpit.attackPointer===e.pointerId)cockpit.attackPointer=null;
+  if(cockpit.attackPointer===e.pointerId){
+   cockpit.attackPointer=null;
+   if(lab.pilot?.combat)clearCharge(lab.pilot.combat);
+  }
   finishAim(e,false);
  };
  root.onpointerleave=()=>{cockpit.hover=null};

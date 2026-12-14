@@ -20,6 +20,7 @@ function buildKites(horizon,material){
    if(spot.z>.5&&distance(pos.xz+yardOffset,spot.xy)<8.)highlight=1.;
   }
   if(highlight<.5)c=mix(c,vec3(.58,.71,.86)*dot(c,vec3(.32,.55,.13)),.68)*.79;
+  if(pulseContact.w>.001)c+=vec3(1.46,.40,.05)*pulseLight(pulseContact,pos,n,.105)*(.5+1.55*rim);
   float fog=1.-exp(-.004*max(0.,length(cameraPosition-pos)-27.));
   gl_FragColor=vec4(mix(c,vec3(.095,.16,.23),fog),1.);
  }`);
@@ -80,9 +81,12 @@ function flyKites(p){
  const deck=cockpit.yard;
  for(const [id,hull] of deck.kites.entries()){
   const a=dronePoint(p,id),dx=p.x-a.x,dz=p.z-a.z;
-  const ring=p.time-p.combat.flash[id],hit=Math.sin(ring*35)*Math.exp(-ring*14);
+  const t=kiteClock(p,id,p.time),dt=t-p.combat.stops[id];
+  const punch=(.39+.84*Math.sin(dt*32))*Math.exp(-dt*13);
+  const tap=p.time-p.combat.flash[id],ring=dt===0?0:Math.sin(tap*50)*Math.exp(-tap*29);
   hull.position.set(a.x,a.y,a.z);
-  hull.rotation.set(.08*Math.cos(p.time+id)-hit*.23,Math.atan2(dx,dz),a.bank+hit*.18,'YXZ');
+  hull.rotation.set(.08*Math.cos(t+id)-punch*.22-ring*.085,Math.atan2(dx,dz),
+   a.bank+punch*.22*p.combat.kicks[id]+ring*.05,'YXZ');
   deck.beacons[id].set(a.x,a.z,id===p.focus?1:0);
  }
 }

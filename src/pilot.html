@@ -196,7 +196,7 @@
 @media(max-width:660px) and (min-height:491px){
  #cockpit.field #kiteRack{top:calc(var(--top) + 84px)}
 }
-@media(max-width:380px) and (min-height:491px){
+@media(max-width:490px) and (min-height:491px){
  #cockpit.field #kiteRack{top:calc(var(--top) + 102px)}
 }
 @media(max-width:660px) and (max-height:490px){
@@ -213,6 +213,8 @@
 #pulseHit{position:absolute;left:50%;top:-17px;transform:translateX(-50%);padding:3px 7px;background:#082338e8;border-top:1px solid #99f6ff;font:700 11px monospace;letter-spacing:.08em;white-space:nowrap;color:#c4fbff}
 #kiteScope.edge #pulseHit{display:none}
 #kiteScope.hit{color:var(--ice)}
+#kiteScope.hit.punch #pulseHit{color:#221609;border-color:#ffca80;background:#ffcf79}
+#kiteScope.hit.punch:after{transform:scale(1.32)}
 #kiteScope.hit:after{position:absolute;content:"";inset:33%;background:linear-gradient(45deg,transparent 47%,currentColor 48% 52%,transparent 53%),linear-gradient(-45deg,transparent 47%,currentColor 48% 52%,transparent 53%);mask:radial-gradient(transparent 36%,#000 38% 62%,transparent 64%)}
 @media(min-width:661px){
  #cockpit.field .pad.right{gap:clamp(3px,.45vw,7px)}
@@ -236,9 +238,25 @@
  #cockpit.field #pilotJump{font-size:8px}
  #cockpit.field [data-key] span{font-size:9px;letter-spacing:-.035em}
 }
+#cockpit #kiteRack #pilotRate[aria-pressed=true]{border-color:#8aefff73;background:#0c2133e6;color:#e0f7ff}
+#cockpit #burstLabel{font:600 11px monospace;color:var(--ice);min-width:4ch;text-align:right}
+@media(max-width:990px),(pointer:coarse){#cockpit #pilotRate kbd{display:none}}
+@media(max-width:360px){#cockpit #kiteRack #pilotRate{padding:0 4px;gap:2px}}
+#cockpit #beamSwitch{display:none}
+#cockpit.field #beamSwitch{--t:#c4adff;display:flex;width:100%;height:26px;margin:0 0 6px;padding:0 8px;gap:9px;justify-content:flex-start;background:#100e20cc;color:var(--t);border-color:#b4a3fa65;letter-spacing:.07em;font:600 11px monospace}
+#cockpit #beamSwitch i{display:block;flex:1;min-width:12px;height:5px;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 2px),#0a1521cc calc(10% - 2px) 10%),linear-gradient(to right,var(--t) 0 var(--charge),#5e587e88 var(--charge))}
+#cockpit #beamSwitch span{font:600 11px system-ui;white-space:nowrap}
+#cockpit #beamSwitch[aria-pressed=false]{--t:#a3a7b3;opacity:.78}
+#cockpit #beamSwitch.full,#cockpit #beamSwitch.blast{--t:#89fcff;background:#0a2a39eb;border-color:#9cffffbf;box-shadow:inset 0 0 16px #59f5ff26}
+#cockpit #beamSwitch.full i{box-shadow:0 0 8px #75fcff66}
+#cockpit.field #pilotFire.charged{border-color:white;box-shadow:0 0 14px #72faff93;background:#d6ffff}
+@media(max-width:990px),(max-height:550px){
+ #cockpit.field #beamSwitch{height:22px;margin-bottom:4px;padding:0 5px;gap:5px;letter-spacing:0;font-size:10px}
+ #cockpit #beamSwitch span{font-size:10px}
+}
 </style>
 <section id="cockpit" hidden aria-label="AT-12 操縦">
- <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.11.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
+ <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.12.3</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
  <div id="courseBox"><div class="map"><div id="radarUnit"></div><i id="blip0"></i><i id="blip1"></i><i id="blip2"></i></div><div><small>FD / 208 M</small><output id="course"></output></div></div>
  <span class="kitePick" id="pick0" hidden aria-hidden="true"><b>KITE 01</b></span>
  <span class="kitePick" id="pick1" hidden aria-hidden="true"><b>KITE 02</b></span>
@@ -247,6 +265,7 @@
   <button id="kiteLock" title="ロック切替　T / R3　右クリックで指定・最寄り　右長押しで解除" data-action="lock"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 7V1H7M13 1H19V7M19 13V19H13M7 19H1V13"/><circle cx="10" cy="10" r="4"/></svg><span>解除</span><kbd>T</kbd></button>
   <button id="kiteCycle" title="対象切替　空白で右クリック / ホイール / 右スティック左右 / Y / L3" data-action="cycle"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 9a8 8 0 0 1 15-3l1 2M13 8h5V3M18 11a8 8 0 0 1-15 3l-1-2M7 12H2v5"/></svg>次の機体<kbd>Y</kbd></button>
   <button id="pilotFacing" data-action="facing" title="ブースト時の機体の向き　N　自動 → ロック時は敵に正対 → 常に正面"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2L16 17 10 13 4 17Z"/></svg>機首<span id="facingLabel">自動</span><kbd>N</kbd></button>
+  <button id="pilotRate" data-action="rate" title="連射速度の比較　U　最大15発/秒・固定5発/秒" aria-pressed="true">連射<span id="burstLabel">15/s</span><kbd>U</kbd></button>
  </div>
  <div id="kiteScope" hidden>
   <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -261,7 +280,7 @@
  <div class="pnav">
   <button id="pilotRatio" data-action="ratio" title="脚長切替　L">AT–12</button>
   <button id="pilotView" data-action="view" title="視点切替　Q">斜め</button>
-  <button id="pilotMotion" data-action="motion" title="カメラ演出と噴射軌跡・陽炎　G" aria-label="カメラ演出と噴射軌跡・陽炎">演出</button>
+  <button id="pilotMotion" data-action="motion" title="カメラ演出・噴射軌跡・陽炎・射撃の光と火花　G" aria-label="カメラ演出・噴射軌跡・陽炎・射撃の光と火花">演出</button>
   <button id="pilotTrail" data-action="trail" title="噴煙の表示　V">煙</button>
   <button id="pilotSound" data-action="sound" aria-label="サウンド" title="サウンド　M"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/><path class="mute" d="m3 3 18 18"/></svg></button>
   <button id="pilotPause" data-action="pause" title="再生・停止　C"><svg viewBox="0 0 24 24"><path class="stop" d="M8 5v14m8-14v14" stroke-width="4"/><path class="play" d="M6 4v16l14-8z"/></svg></button>
@@ -276,9 +295,9 @@
   <button data-key="go" aria-label="前進"><svg viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></svg><kbd>D</kbd></button>
   <button id="quickButton" data-key="run"><svg viewBox="0 0 24 24"><path d="M3 17h5M2 12h9m-6-5h9m0-4 7 9-7 9"/></svg><span id="runLabel">走行</span><kbd>SHIFT</kbd></button>
  </div>
- <div class="track"><div><output id="pilotPhase">待機</output><span id="pilotCode">IDLE</span><output id="pilotRange"></output></div><div class="lane"><i id="pilotMarker"></i></div><span id="courseHint">右クリックで指定・送り　右長押しで解除</span></div>
+ <div class="track"><button id="beamSwitch" data-action="charge" title="チャージ射撃 ON / OFF　J　満充電で射撃を離す　ステップ中なら滑走照射　空中は降下を継続" aria-pressed="true"><b>CHARGE</b><i></i><span id="beamText">ON</span></button><div><output id="pilotPhase">待機</output><span id="pilotCode">IDLE</span><output id="pilotRange"></output></div><div class="lane"><i id="pilotMarker"></i></div><span id="courseHint">右クリックで指定・送り　右長押しで解除</span></div>
  <div class="pad right">
-  <button data-key="attack" id="pilotFire" aria-label="メイン射撃" title="パルス射撃　左クリック / □　長押しで連射"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v7m0 8v7M1 12h7m8 0h7"/><circle cx="12" cy="12" r="1"/></svg><span>射撃</span><kbd>左クリック</kbd></button>
+  <button data-key="attack" id="pilotFire" aria-label="メイン射撃" title="パルス射撃　左クリック / □　長押しで連射しながら充電　満充電で離すと収束砲　ステップ直後は滑走照射　空中は降下を継続"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 1v7m0 8v7M1 12h7m8 0h7"/><circle cx="12" cy="12" r="1"/></svg><span>射撃</span><kbd>左クリック</kbd></button>
   <button data-key="boost" id="pilotBoost" title="ブースト　X / R2 / ○　長押しで継続"><svg viewBox="0 0 24 24"><path d="m3 4 8 8-8 8M12 4l8 8-8 8"/></svg><span id="pilotThrust">ブースト</span><kbd>X</kbd></button>
   <button data-key="jump"><svg viewBox="0 0 24 24"><path d="m4 12 8-8 8 8M12 4v14M6 21h12"/></svg><span id="pilotJump">跳躍</span><kbd>SPACE</kbd></button>
   <button data-key="evade" id="pilotStepButton" title="ステップ　Z / L1 または移動キー・左スティックを同方向に2回"><svg viewBox="0 0 24 24"><path d="M8 6 2 12l6 6m8-12 6 6-6 6M3 12h18"/></svg><span>ステップ</span><kbd>Z</kbd></button>

@@ -378,6 +378,8 @@ void main(){
    vec3 rim=vec3(.058,.21,.38)*pow(1.-abs(dot(nn,V)),3.)*(1.-.65*workLights(P));
    c=c*stageTint(P)+rim+feedLight(P,nn,V);
  }
+ if(pulseSource.w>.001)c+=vec3(.08,.65,1.65)*pulseLight(pulseSource,P,N,.090);
+ if(pulseContact.w>.001)c+=vec3(.91,.28,.047)*pulseLight(pulseContact,P,N,.041);
  if(boostFlux.x+boostFlux.y>.001)c+=boostLight(P)*(.16+.62*abs(N.z));
  gl_FragColor=vec4(haze(P,c*(.212+.788*fall),dist),inkOn>.5&&look>.5?.2:1.);
 }`;

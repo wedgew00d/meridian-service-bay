@@ -32,7 +32,7 @@ function textureNoise(){
 const capture=target(8,8,true,true),reflection=target(8,8,false,true),shadows=target(2048,2048,true,false);
 const airTarget=new T.WebGLRenderTarget(2,2,{depthBuffer:false,type:hdr?T.HalfFloatType:T.UnsignedByteType,minFilter:T.NearestFilter,magFilter:T.NearestFilter});
 const trailVectors=()=>({value:Array.from({length:32},()=>new T.Vector4())});
-const uniforms={yardOffset:{value:new T.Vector2()},trailCount:{value:0},rangeMode:{value:0},trailA:trailVectors(),trailB:trailVectors(),
+const uniforms={pulseSource:{value:new T.Vector4(0,0,0,0)},pulseContact:{value:new T.Vector4(0,0,0,0)},yardOffset:{value:new T.Vector2()},trailCount:{value:0},rangeMode:{value:0},trailA:trailVectors(),trailB:trailVectors(),
  jumpFx:{value:new T.Vector4()},boostFlux:{value:new T.Vector4(0,0,0,0)},boostZone:{value:new T.Vector4()},labActive:{value:0},padA:{value:new T.Vector4()},padB:{value:new T.Vector4()},padHeights:{value:new T.Vector2()},
  ventAge:{value:-5},startClock:{value:-1},powerSpin:{value:0},eyeLight:{value:new T.Vector2()},busPoint:{value:V()},eyePoint:{value:V()}};
 for(const [key,value] of Object.entries({...lightField(),finalPass:1,plateMarks:plateWear(),deckFX:1,wetPower:1,grainPower:1,alloyPower:1,runwayPower:1,useMS:1,shotFocus:18,manualFocus:0,airSize:new T.Vector2(),airRT:airTarget.texture,airModel:1,steamPower:1,dustPower:1,hazePower:1,turbulence:airField(),tm:0,look:0,hasMirror:1,mirrorPass:0,atmo:1,ao:1,quality:1,lightFX:1,ev:.785,nearZ:cam.near,farZ:cam.far,

@@ -11,7 +11,7 @@ function pulseSocket(p,frame=lab.rig.sample(()=>p.pose,p.time)){
 function makePulses(parent){
  const geo=new T.InstancedBufferGeometry(),quad=new T.PlaneGeometry(2,2);
  geo.setIndex(quad.index);geo.setAttribute('position',quad.attributes.position);
- const cap=128,attributes=['startSize','endKind','tintAlpha'].map(name=>{
+ const cap=640,attributes=['startSize','endKind','tintAlpha'].map(name=>{
   const a=new T.InstancedBufferAttribute(new Float32Array(cap*4),4);
   geo.setAttribute(name,a);a.setUsage(T.DynamicDrawUsage);return a;
  });
@@ -30,6 +30,11 @@ function makePulses(parent){
      vec2 across=vec2(-v.y,v.x)/max(.0001,length(v));
      center=mix(a,b,q.x*.5+.5);
      center.xy+=across*q.y*startSize.w;
+    }else if(mode>=40.){
+     // True annular front. The view only projects the emission plane.
+     vec3 n=normalize(b-a);
+     vec3 tangent=normalize(cross(abs(n.y)<.99?vec3(0.,1.,0.):vec3(1.,0.,0.),n));
+     center+=(tangent*q.x+cross(n,tangent)*q.y)*startSize.w;
     }else center.xy+=q*startSize.w;
     gl_Position=projectionMatrix*vec4(center,1.);
    }`,
@@ -37,7 +42,21 @@ function makePulses(parent){
    varying vec2 q;varying vec4 tint;varying float mode;
    void main(){
     float r=length(q),a=0.,core=0.;
-    if(mode<.5){
+    if(mode< -1.){
+     float t=q.x*.5+.5;
+     // Feather both caps and narrow the source before the main column.
+     float width=.37+.63*smoothstep(.0,.19,t);
+     float feather=smoothstep(0.,.08,t)*(1.-smoothstep(.94,1.,t));
+     float y=q.y/width+.029*sin(14.*t+mode)*sin(3.14159*t);
+     float u=abs(y),speed=mode*2.+14.*t;
+     float edge=.49+.045*sin(speed)+.023*cos(27.*t-speed);
+     float strands=pow(.5+.5*cos(48.*y+speed+sin(4.*t)*1.7),5.);
+     a=(exp(-5.2*y*y)*(.60+.51*strands)+.37*exp(-61.*abs(u-edge)))*feather;
+     core=(1.06*exp(-36.*y*y)+.47*exp(-115.*abs(u-.24)))*feather;
+    }else if(mode< -.2){
+     a=exp(-6.*q.y*q.y);
+     core=.46*exp(-32.*q.y*q.y);
+    }else if(mode<.5){
      float t=q.x*.5+.5;
      float l=q.y/(.36+.64*t);
      a=(exp(-6.*l*l)+.18*exp(-2.6*l*l))*t;
@@ -45,6 +64,26 @@ function makePulses(parent){
     }else if(mode<1.5){
      a=exp(-6.*r*r)+.14*exp(-36.*abs(q.y)-4.*abs(q.x));
      core=exp(-40.*r*r);
+    }else if(mode>=40.){
+     float t=mode-40.,phi=atan(q.y,q.x);
+     float chop=sin(phi*9.+t*4.)*.61+cos(phi*15.-t*6.)*.39;
+     float ray=pow(.5+.5*cos(phi*37.+2.7*chop+t*2.),6.);
+     float rim=.84+.009*chop+.004*ray;
+     float d=rim-r,aa=max(.004,fwidth(r)*.75);
+     float broken=smoothstep(-.63,.57,cos(phi*5.-t*6.)+.54*chop);
+     float crest=1.-smoothstep(.002,.009+aa,abs(d));
+     float mist=exp(-13.*abs(d))*(.28+.24*chop+.24*ray);
+     float wake=exp(-41.*abs(d-.092-.023*chop))*broken;
+     float flare=smoothstep(.38,.75,r)*(1.-smoothstep(.84,.99,r))*ray;
+     a=.76*crest+mist+.54*wake+.31*flare;
+     core=crest*(.23+.44*broken);
+     vec3 edge=mix(tint.rgb,vec3(1.2,.36,3.5),smoothstep(.016,.10,d));
+     gl_FragColor=vec4((edge*a+vec3(2.,2.6,2.7)*core)*tint.a,1.);
+     return;
+    }else if(mode>20.){
+     float ang=atan(q.y,q.x)+mode;
+     float edge=.79+.08*sin(ang*5.)+.075*cos(ang*3.+r*8.);
+     a=smoothstep(.0,.42,edge-r)*(.68+.32*sin(ang*4.+r*9.));
     }else{
      float ring=abs(r-.77);
      a=exp(-36.*ring)*(.52+.48*smoothstep(-.72,.42,sin(6.*atan(q.y,q.x)+mode)));
@@ -64,34 +103,221 @@ function makePulses(parent){
   attributes[1].setXYZW(count,b.x,b.y,b.z,mode);
   attributes[2].setXYZW(count,...color,intensity);count++;
  }
+ // Energy is divided among the overlapping bursts. Only an accented
+ // hit gets the wide halo, two shock fronts and long secondaries.
+ const glow=[.077,.32,.81],ember=[2.42,.38,.035];
+ const a0={x:0,y:0,z:0},a1={x:0,y:0,z:0};
+ function point(out,b,vx,vy,vz,travel,fall=0){
+  out.x=b.x+vx*travel;out.y=b.y+vy*travel-fall;out.z=b.z+vz*travel;
+  return out;
+ }
+ function contact(h,dt,fx){
+  const solid=h.target>=0,strong=solid&&h.hard;
+  const t=strong?Math.max(0,dt-hitHold):dt;
+  const time=t/(strong?.409:.268);
+  if(time>=1)return;
+  const fade=1-gaitEase(time),scale=strong?1:solid?.71:.53;
+  const onset=strong?Math.min(1,dt*140):1;
+  const core=scale*Math.exp(-dt*33);
+  add(h,h,scale*5.1,1,gold,.78*core);
+  add(h,h,scale*1.93,1,hot,1.41*core);
+  if(strong){
+   add(h,h,1.25+12.2*t,3+t*8,hot,.65*fade*fade);
+   add(h,h,1.85+23*t,6-t*4,gold,.24*fade*fade);
+  }else if(h.id%3===0)add(h,h,.6+t*14,3,hot,.38*fade);
+  // A spray tilted back along the impact normal. The leading chips taper
+  // under drag, the last embers fall, and the cloud remains in world space.
+  const n=fx?(strong?30:10):5;
+  const travel=u=>(1-Math.exp(-4.15*u))*.241;
+  const t1=t+.013*onset,t0=Math.max(0,t1-(.032+.026*scale)*fade);
+  const r1=travel(t1),r0=travel(t0);
+  for(let k=0;k<n;k++){
+   const ang=2.39996*k+h.id*1.107,z=Math.sin(4.33*k+h.id*.7),v=scale*(20+40*Math.cos(k*7.8+h.id)**2);
+   const back=.54+.38*Math.sin(k*9.718);
+   const vx=v*(Math.cos(ang)-back*h.dx),vy=v*(Math.sin(ang)+.19-back*h.dy),vz=v*(z-back*h.dz);
+   const head=point(a0,h,vx,vy,vz,r1,13*t1*t1),tail=point(a1,h,vx,vy,vz,r0,13*t0*t0);
+   if(head.y<0)continue;
+   const w=(k%4===0?.233:.166)*(.52+.48*fade);
+   add(tail,head,w,0,k%6===1?ice:k%3?gold:hot,fade*(strong?1.48:1.17));
+   if(k%3===0)add(head,head,w*2.65,1,ember,.95*fade);
+  }
+  if(fx&&strong)for(let j=0;j<3;j++){
+   const x=Math.cos(h.id+j*2.3),z=Math.sin(h.id+j*2.3);
+   point(a0,h,x,1.2+j*.3,z,1+2*t);
+   add(a0,a0,1.5+5*t,21+j+4*t,ember,.115*fade*fade);
+  }
+ }
+ // Orient each hoop in the plane normal to the actual 3D discharge.
+ const violet=[.79,.27,3.1],aqua=[.06,3.1,4.6],mint=[.36,1.8,2.7];
+ const lerp3=(a,b,t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});
+ // The fronts expand at their original world positions. Staggered
+ // attenuation lets the hand travel through the wake in a lateral slide.
+ function pressureFront(w,index,now,fx){
+  const t=(now-w.birth)/waveLife;
+  if(t<0||t>=1||(!fx&&index))return;
+  const spread=1-(1-t)**2.6;
+  const power=[1,.65,.49][index];
+  const r=.86+spread*(index?6.4:8.6);
+  const fade=power*(1-gaitEase((t-.035)/.91));
+  const a=w.origin,b=w.end;
+  const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
+  const length=Math.hypot(dx,dy,dz)||1,flat=Math.hypot(dx,dz)||1;
+  const c=lerp3(a,b,(.27+1.8*spread)/length);
+  add(c,b,r,40+t,index===1?ice:aqua,fade*(fx?1.07:.22));
+  if(!fx)return;
+  const ex=dz/flat,ez=-dx/flat;
+  for(let j=0;j<(index?12:24);j++){
+   const angle=j*2.39996+index*2.1,side=Math.cos(angle),up=Math.sin(angle);
+   const along=.36*Math.sin(j*3.67+index);
+   const x=side*ex+(up*ez*dy+along*dx)/length;
+   const y=(up*flat+along*dy)/length;
+   const z=side*ez+(-up*ex*dy+along*dz)/length;
+   const span=.5+spread*(5.2+6.5*Math.sin(j*3.81)**2);
+   point(a0,c,x,y,z,span);point(a1,c,x,y,z,span*(.6+t*.39));
+   add(a1,a0,.061+.054*power,0,j%4===0?violet:ice,fade*1.25);
+   if(!(j%3))add(a0,a0,.26,1,mint,fade*.94);
+  }
+ }
+ function discharge(p,f,tip,fx,lamp,light){
+  const b=f.beam,ready=f.chargeTicks===chargeLimit;
+  const u=f.chargeTicks/chargeLimit,pre=b&&b.tick<beamDelay;
+  const strength=pre?1:gaitEase(u),clock=p.time,level=fx?1:.42;
+  if(strength>.02&&tip){
+   const times=pre?1.42:1;
+   const age=clock-f.readyAt;
+   const pulse=ready?Math.exp(-age*8):0;
+   const color=ready||pre?aqua:violet;
+   add(tip,tip,1+1.9*strength,1,color,.115*strength*level);
+   add(tip,tip,(1.12+.79*strength+.09*Math.cos(clock*15))*times,6+Math.sin(clock*6),color,.55*strength*level);
+   if(pulse>.015)add(tip,tip,1.8+10*age,2+age*7,aqua,pulse*level);
+   if(fx)for(let j=0;j<13;j++){
+    const a=2.4*j+clock*3.1,q=(j*.618+clock*(1.83+.22*Math.sin(j)))%1;
+    const r=(1-q)*strength*(2.6+1.7*Math.sin(j)**2)+.6;
+    const x=Math.cos(a),y=Math.sin(a),z=.56*Math.cos(j*1.8);
+    point(a0,tip,x,y,z,r);point(a1,tip,x,y,z,r+.44);
+    add(a1,a0,.082,0,j%3?color:ice,strength*Math.sin(Math.PI*q));
+   }
+  }
+  if(!b||!b.start)return;
+  b.waves.forEach((w,j)=>pressureFront(w,j,clock,fx));
+  const age=(b.tick-beamDelay)*rangeStep;
+  const hold=beamLevel(age);
+  const end=b.target>=0?dronePoint(p,b.target):b.end;
+  const source=tip||b.start;
+  if(hold>.001){
+   const peak=Math.exp(-age*15);
+   const pulse=.5+.5*Math.cos(32*age);
+   const r=(2.83+.96*peak+.16*pulse)*Math.sqrt(hold);
+   // Broad plasma sheath and a white moving core, both depth tested.
+   add(source,end,r*1.49,-6-age*37,violet,.32*hold*level);
+   add(source,end,r,-6-age*37,aqua,hold*(.89+.48*peak));
+   add(source,source,r*1.55,1,ice,hold*.44*level);
+   add(source,source,r*1.24,4+age*12,mint,hold*.68*level);
+   lamp.set(source.x-p.x,source.y,source.z-p.z,hold*(3.22+1.7*peak)*level);
+   const dx=end.x-source.x,dy=end.y-source.y,dz=end.z-source.z;
+   const len=Math.hypot(dx,dy,dz)||1,flat=Math.hypot(dx,dz)||1;
+   const ex=dz/flat,ez=-dx/flat;
+   if(fx)for(let j=0;j<3;j++){
+    const phase=(age*3.67+j*.333)%1;
+    const c=lerp3(source,end,phase);
+    const rad=(1.54+.93*Math.sin(phase*Math.PI)+.66*phase)*Math.sqrt(hold);
+    const color=j===1?violet:mint;
+    let prev;
+    for(let k=0;k<=22;k++){
+     const angle=k*Math.PI/11,x=rad*Math.cos(angle),y=rad*Math.sin(angle);
+     const v={x:c.x+x*ex+y*ez*dy/len,y:c.y+y*flat/len,z:c.z+x*ez-y*ex*dy/len};
+     if(k)add(prev,v,.105,-.5,color,.79*hold);
+     prev=v;
+    }
+   }
+   if(fx)for(let j=0;j<21;j++){
+    const a=j*2.4+age*(j%2?2:-2),q=(age*(3.6+(j%4)*.66)+j*.38197)%1;
+    const r=(3.3+.7*Math.sin(j))*Math.sqrt(hold);
+    const k=lerp3(source,end,q),l=lerp3(source,end,Math.min(1,q+.18));
+    const x=Math.cos(a)*ex+Math.sin(a)*ez*dy/len;
+    const y=Math.sin(a)*flat/len,z=ez*Math.cos(a)-Math.sin(a)*ex*dy/len;
+    point(a0,k,x,y,z,r);point(a1,l,x,y,z,r*.83);
+    add(a0,a1,j%4?.12:.19,0,j%2?violet:mint,hold*(.83+.41*pulse));
+   }
+  }
+  if(b.target>=0){
+   // Small recurring flares track the contact during sustain without
+   // additional gameplay hits or repeated hit-stop.
+   if(fx&&hold>0){
+    const beat=(age*5.1)%1,fall=hold*(1-beat)**2;
+    add(end,end,3.6+beat*8.2,4+beat,mint,fall);
+    add(end,end,8.3,1,ember,fall*.74);
+    for(let k=0;k<25;k++){
+     const t=(age*3.65+k*.38197)%1;
+     const a=2.39996*k+Math.floor(age*3.65+k*.38197);
+     const x=Math.cos(a),y=Math.sin(a)+.16,z=.82*Math.sin(k*2.4);
+     const d=8+5*Math.sin(k*9.3)**2;
+     point(a0,end,x,y,z,d*t,1.5*t*t);
+     point(a1,end,x,y,z,d*Math.max(0,t-.22),1.5*t*t);
+     if(a0.y>0)add(a1,a0,.185,0,k%4?gold:aqua,hold*1.83*(1-t));
+    }
+   }
+   const fade=1-gaitEase(age/.58);
+   const h=b.end;
+   if(hold>0)light.set(end.x-p.x,end.y,end.z-p.z,hold*4.45*level);
+   add(end,end,5.9,1,hot,hold*1.55*level);
+   add(end,end,3.3,1,ice,hold*1.16);
+   add(h,h,2.6+age*24,4+age*9,aqua,fade*.82*level);
+   add(h,h,1.35+age*21,3+age*7,hot,fade*.68*level);
+   if(fx)for(let k=0;k<38;k++){
+    const t=age-k%6*.023;
+    if(t<=0)continue;
+    const a=k*2.3999,vel=26+21*Math.sin(36*k);
+    const x=Math.cos(a)*vel,y=Math.sin(a)*vel+4,z=vel*Math.sin(k*1.41);
+    const at=u=>(1-Math.exp(-u*3.7))*.27;
+    const t0=Math.max(0,t-.051);
+    point(a0,h,x,y,z,at(t),16*t*t);point(a1,h,x,y,z,at(t0),16*t0*t0);
+    if(a0.y>0)add(a1,a0,.23,0,k%3?hot:aqua,1.63*fade);
+   }
+  }
+ }
  function update(p){
-  const f=p.combat,age=p.time-f.report;
+  const f=p.combat,age=p.time-f.report,fx=cockpit.motion;
   count=0;
-  if(f.raise>.02){
-   const tip=pulseSocket(p,lab.frame),w=gaitEase(f.raise),flare=Math.exp(-age*22);
-   add(tip,tip,.45+.52*w,1,ice,.29*w+flare);
-   add(tip,tip,.65*w,3,ice,.52*w);
-   add(tip,tip,3.6,1,coolBlue,flare);
-   if(age<.15)add(tip,tip,.78+age*12,2+age*11,ice,1-age/.15);
+  const lamp=uniforms.pulseSource.value,impact=uniforms.pulseContact.value;
+  lamp.w=impact.w=0;
+  const tip=f.raise>.02?pulseSocket(p,lab.frame):null;
+  if(tip){
+   const w=gaitEase(f.raise),flare=Math.exp(-age*44);
+   const level=fx?1:.44;
+   lamp.set(tip.x-p.x,tip.y,tip.z-p.z,w*(.11+level*flare*1.29));
+   add(tip,tip,.55+.4*w,1,ice,.155*w+level*flare);
+   add(tip,tip,.65*w,3,ice,.39*w);
+   add(tip,tip,3.9,1,coolBlue,.72*level*flare);
+   if(age<.11)add(tip,tip,.61+age*13,2+age*14,ice,.62*level*(1-age/.11));
+   if(fx&&age<.065){
+    for(let k=0;k<5;k++){
+     const phi=1.25664*k+f.shots*1.581,span=(.94+.42*Math.sin(f.shots*.68+k*1.6))*(.83+age*12);
+     point(a0,tip,Math.cos(phi),Math.sin(phi),Math.sin(k*.82),span);
+     add(a0,tip,.117,0,ice,.77*Math.exp(-age*28));
+    }
+   }
   }
   for(const b of f.rounds){
    const dt=p.time-b.birth,fade=1-gaitEase((dt-b.life+.2)/.2);
-   const span=Math.min(dt,.105),a={x:b.x-b.vx*span,y:b.y-b.vy*span,z:b.z-b.vz*span};
-   add(a,b,1.12,0,coolBlue,.48*fade);add(a,b,.39,0,ice,fade);
-   add(b,b,1.47,1,ice,fade);
+   const span=Math.min(dt,b.id%4===1?.057:.043);
+   let head=b,tail=a0;
+   const count=dt-span<b.bend.duration?4:2;
+   for(let j=1;j<=count;j++){
+    pulseAt(tail,b,dt-span*j/count);
+    const w=1-(j-.5)/count;
+    add(tail,head,.61+w*.24,-.5,coolBlue,.44*w*fade);
+    add(tail,head,.168+w*.16,-.5,b.id%4===1?hot:ice,1.24*w*fade);
+    head=tail;tail=tail===a0?a1:a0;
+   }
+   add(b,b,1.09,1,ice,.87*fade);
   }
   for(const h of f.bursts){
-   const t=p.time-h.birth,scale=h.target<0?.58:1,power=scale*(1-gaitEase(t/.38));
-   add(h,h,5*scale,1,gold,1.4*Math.exp(-t*17)*scale);
-   add(h,h,1.8*scale,1,hot,1.5*Math.exp(-t*12)*scale);
-   add(h,h,(1+16*t)*scale,2+t*7,hot,power*.83);
-   for(let k=0;k<20;k++){
-    const a=2.39996*k+h.id*2.86,z=Math.sin(4.23*k+h.id),v=scale*(14+12*Math.cos(k*9.3)**2);
-    const pos=u=>{const d=v*(1-Math.exp(-u*4))*.25;
-     return {x:h.x+Math.cos(a)*d,y:h.y+Math.sin(a)*d-u*u*10,z:h.z+z*d}};
-    add(pos(Math.max(0,t-.045)),pos(t),.11+.1*power,0,k%3?gold:ice,power);
-   }
+   const t=p.time-h.birth,w=Math.exp(-t*30)*(h.hard?1.82:1.09)*(fx?1:.36);
+   if(w>impact.w)impact.set(h.x-p.x,h.y,h.z-p.z,w);
+   contact(h,t,fx);
   }
+  discharge(p,f,tip,fx,lamp,impact);
   mesh.visible=count>0;geo.instanceCount=count;
   if(count)for(const a of attributes)a.needsUpdate=true;
  }

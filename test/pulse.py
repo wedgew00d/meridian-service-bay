@@ -35,19 +35,68 @@ with sync_playwright() as pw:
  s=step(.13);assert s['shots']==1 and s['hits']==0 and not s['attackHeld'],s
  assert step(.30)['hits']==1
  m.down();k.down('d');k.down('x');s=step(.60)
- assert s['shots']==4 and s['hits']>=3 and s['sustained'] and s['attackHeld'],s
+ assert s['shots']==8 and s['hits']>=5 and s['sustained'] and s['attackHeld'],s
  k.down('Shift');s=step(.12)
  assert s['state']=='quick' and s['velocity']>85.9 and s['quickCount']==1
  k.up('d');k.up('x');m.up()
  s=step(.68);assert s['quickCount']==1 and s['hits']==s['shots'] and not s['attackHeld'],s
  k.up('Shift');k.press('r');assert step()['shots']==0
+ k.press('u');assert not step()['rapid']
+ m.down();s=step(1.0);m.up();assert s['shots']==5,s
+ k.press('r');assert not step()['rapid']
+ p.tap('#pilotRate');assert step()['rapid']
+ print('A/B selection persists across reset OK')
+ k.press('r');m.down();s=step(1.59);assert s['charge']==1 and s['beams']==0
+ s=step(.47);assert s['beams']==0 and s['shots']>=27
+ m.up();s=step(.17)
+ assert s['beams']==s['beamHits']==1 and s['state']=='beam' and s['velocity']==0
+ assert step(.43)['beamLevel']>0
+ assert step(.20)['beamLevel']==0
+ k.press('r');m.down();step(1.58);k.down('d');k.press('z');step(.125)
+ m.up();k.up('d');s=step(.18)
+ assert s['beamHits']==1 and s['beamSlide'] and s['beamLevel']==1 and s['velocity']>45,s
+ assert '滑走中' in p.locator('#beamSwitch').inner_text()
+ a=step(.42)
+ assert a['beamLevel']>0 and a['velocity']>30 and abs(a['x']-s['x'])>10,a
+ assert not step(.25)['beamSlide']
+ # Release in the fall, then check that contact does not drop the beam.
+ k.press('r');m.down();step(1.55);k.press('Space');step(.78)
+ k.down('d');k.press('z');a=step(.15);m.up();k.up('d')
+ s=step(.22)
+ assert s['beamDive'] and 0<s['height']<a['height'] and s['vy']<a['vy']<0,s
+ assert s['velocity']>41 and s['beamHits']==1 and s['beamLevel']==1
+ assert '降下中' in p.locator('#beamSwitch').inner_text()
+ s=step(.33)
+ assert s['height']==0 and s['landings']==1 and s['beamLevel']>0 and s['velocity']>30,s
+ assert s['beamSlide'] and not s['beamDive'] and s['beams']==s['beamHits']==1
+ assert '滑走中' in p.locator('#beamSwitch').inner_text()
+ k.press('r');m.down();step(1.55);k.press('c');m.up();k.press('c')
+ assert not step(.4)['beams']
+ p.tap('#beamSwitch');assert not step()['chargeEnabled']
+ m.down();step(1.66);m.up();assert not step(.44)['beams']
+ k.press('j');assert step()['chargeEnabled']
+ k.press('i');s=step(1.97);assert s['beamHits']==1 and s['beamDive']
+ s=step(2.5);assert s['beamHits']==2 and s['demo'] and s['beamDive'] and s['height']>1,s
+ s=step(.4);assert s['demo'] and not s['beams']
+ k.press('d');assert not step()['demo']
+ k.press('r')
+ print('Charge hold and release, pause, opt-out, automatic playback and takeover OK')
  print('Mouse tap, orbit, held fire, Shift edge, reset OK')
- s=step(.69,[2,7],(1,0,0,0));assert s['attackHeld'] and s['shots']==4 and s['sustained'],s
+ s=step(.69,[2,7],(1,0,0,0));assert s['attackHeld'] and s['shots']==8 and s['sustained'],s
  s=step(.125,[2,6,7],(1,0,0,0))
  assert s['velocity']>85.9 and s['quickCount']==1
  n=step(.75,[2,6,7],(1,0,0,0));assert n['quickCount']==1 and n['shots']>s['shots']
  s=step(.48);assert not s['attackHeld'] and s['hits']==s['shots'],s
- print('DS4 Square, R2 and L2 together OK')
+ assert s['beams']==s['beamHits']==1
+ k.press('r');step(.24);step(1.55,[2])
+ step(.14,[2,4],(-1,0,0,0));s=step(.32)
+ assert s['beamSlide'] and s['velocity']>39 and s['beamHits']==1,s
+ assert step(.28)['beamLevel']>0
+ k.press('r');step(.24);step(1.55,[2]);step(.10,[2,5]);step(.68,[2])
+ a=step(.14,[2,4],(-1,0,0,0));s=step(.23)
+ assert s['beamDive'] and s['velocity']>40 and s['height']<a['height'] and s['vy']< -12,s
+ assert s['beamHits']==1 and step(.35)['landings']==1
+ print('DS4 Square, R2, L2, R1 jump and L1 slide/dive release OK')
  k.press('r');k.press('t');assert step(.7)['focus']==-1
  x,y=run("()=>{const el=document.querySelector('#pick1');if(el.hidden)throw Error('missing target');return [parseFloat(el.style.left),parseFloat(el.style.top)]}")
  p.touchscreen.tap(x+20,y-5)
@@ -64,14 +113,36 @@ with sync_playwright() as pw:
   k.press('r');step(.45)
   move,fire=point(1,'#rangeStick',.88),point(2,'#pilotFire')
   touch('Start',move,fire)
-  s=step(.54);assert s['shots']==3 and s['velocity']>15 and s['attackHeld'],s
+  s=step(.54);assert s['shots']==5 and s['velocity']>15 and s['attackHeld'],s
   touch('Start',move,fire,point(3,'#quickButton'))
   s=step(.13);assert s['quickCount']==1 and s['velocity']>85.9,s
   touch('Cancel')
   s=step(.52);assert not s['attackHeld'] and s['hits']==s['shots'],s
   assert step(.6)['shots']==s['shots']
+  k.press('r');step(.32)
+  touch('Start',fire);assert step(1.55)['charge']==1;touch('Cancel')
+  assert not step(.38)['beams']
+  touch('Start',fire);assert step(1.6)['charge']==1
+  assert '離して発射' in p.locator('#beamSwitch').inner_text()
+  touch('End');s=step(.21);assert s['beamHits']==s['beams']==1
+  assert s['velocity']==0
+  k.press('r');step(.31)
+  touch('Start',move,fire);step(1.58)
+  touch('Start',move,fire,point(3,'#pilotStepButton'));step(.125)
+  touch('End');s=step(.26)
+  assert s['beamSlide'] and s['beamLevel']==1 and s['beamHits']==1 and s['velocity']>41,s
+  k.press('r');step(.31)
+  touch('Start',fire);step(1.55)
+  jump=point(3,'#cockpit [data-key=jump]')
+  touch('Start',fire,jump);a=step(.10);assert a['attackHeld'] and a['state'] in ('launch','rise'),a
+  touch('End',jump);a=step(.68);assert a['attackHeld'] and a['height']>5,a
+  touch('Start',move,fire);step(.03)
+  touch('Start',move,fire,point(4,'#pilotStepButton'));a=step(.14)
+  touch('End');s=step(.21)
+  assert s['beamDive'] and s['beamHits']==1 and 0<s['height']<a['height'] and s['vy']< -12,s
   if os.getenv('SHOTS'):
    run('pilotRender()');p.screenshot(path=f'../shots/phone{w}.png')
+  s=step(.36);assert s['landings']==1 and s['beamLevel']>0 and s['velocity']>30,s
   print('Direct touch, multi-touch and cancel OK',w,h)
  assert not errors,errors
  b.close()

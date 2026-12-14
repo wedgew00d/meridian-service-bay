@@ -71,6 +71,7 @@ with sync_playwright() as pw:
       if(r.left<-.1||r.top<-.1||r.right>innerWidth+.1||r.bottom>innerHeight+.1||b.scrollWidth>b.clientWidth+1)return b.outerHTML.slice(0,90);
       for(const n of a.slice(i+1)){
         const s=n.getBoundingClientRect();
+        if(b.contains(n)||n.contains(b))continue; // The charge switch is inside the energy panel.
         if(r.left<s.right-.2&&s.left<r.right-.2&&s.top<r.bottom-.2&&r.top<s.bottom-.2)return b.outerHTML.slice(0,50)+' vs '+n.outerHTML.slice(0,50)
       }
     }return ''}""")

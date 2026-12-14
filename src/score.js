@@ -111,7 +111,24 @@ function motionSound(ctx,master,reverb,noise){
  }
  // Separate the first edge contact from the delayed weight on the whole pad.
  const deck=voice('sine',61,.85,0,.47);
- const pulse=voice('triangle',460,.64,.14,.35),snap=voice('air',2200,1,.09,.24);
+ // Reuse a small bank of voices. Envelope edges are scheduled on the
+ // audio clock so a longer render frame does not stretch a transient.
+ const pulse=voice('triangle',290,.56,.08,.14),snap=voice('air',2450,1.04,.12,.13);
+ const drive=voice('sawtooth',150,1.61,.14,.23),ratchet=voice('air',1130,1.9,.05,.11);
+ const thud=voice('sine',123,.66,.08,.18),bell=voice('sine',2830,1.32,.28,.34);
+ const coil=voice('sine',620,1.1,-.12,.31),liftTone=voice('sine',430,1.21,.11,.28);
+ const confirm=voice('sine',1580,1.23,.16,.43),bass=voice('sine',86,.66,0,.40);
+ const flux=voice('triangle',193,.68,-.13,.32),burstAir=voice('air',1380,1.12,.1,.64);
+ const stream=voice('air',865,.92,-.16,.46),drone=voice('triangle',119,.69,.13,.29);
+ let firing=null,lastShot=0,lastHit=0,previousBeam=null,readyTone=-10;
+ function edge(v,at,start,end,peak,life){
+  v.freq.cancelScheduledValues(at);v.volume.cancelScheduledValues(at);
+  v.freq.setValueAtTime(start,at);
+  v.freq.exponentialRampToValueAtTime(end,at+life*.76);
+  v.volume.setValueAtTime(.0001,at);
+  v.volume.linearRampToValueAtTime(peak,at+.002);
+  v.volume.exponentialRampToValueAtTime(.0001,at+life);
+ }
  const chime=voice('sine',1370,1,.27,.4),crack=voice('air',760,.64,.25,.6);
  const jet=voice('air',810,.86,0,.61),damper=voice('air',460,1.8,0,1.1);
  // Separate the low spool, broadband thrust and brief reverse hiss.
@@ -128,13 +145,62 @@ function motionSound(ctx,master,reverb,noise){
   active=live;
   const flight=live&&lab.pilot;
   const volley=flight&&flight.combat;
-  const shot=volley?Math.exp(-23*(flight.time-volley.report)):0;
-  const hit=volley?Math.exp(-18*(flight.time-volley.contact)):0;
-  pulse.freq.setTargetAtTime(122+930*shot,now,.009);
-  pulse.volume.setTargetAtTime(.23*shot,now,.006);
-  snap.volume.setTargetAtTime(.54*shot,now,.006);
-  chime.volume.setTargetAtTime(.058*hit,now,.006);
-  crack.volume.setTargetAtTime(.39*hit,now,.006);
+  if(firing!==volley){
+   firing=volley;lastShot=lastHit=0;readyTone=-10;
+   for(const v of [pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir]){
+    v.volume.cancelScheduledValues(now);v.volume.setTargetAtTime(0,now,.006);
+   }
+  }
+  const charge=volley?volley.chargeTicks/chargeLimit:0;
+  const level=gaitEase((charge-.08)/.92);
+  coil.freq.setTargetAtTime(328+487*level,now,.045);
+  coil.volume.setTargetAtTime(.049*level,now,.024);
+  liftTone.freq.setTargetAtTime(202+207*level,now,.051);
+  liftTone.volume.setTargetAtTime(.052*level,now,.023);
+  if(charge===1&&readyTone!==volley.readyAt){
+   readyTone=volley.readyAt;
+   edge(confirm,now+.001,1190,2330,.16,.37);
+  }
+  if(volley?.beam?.start&&previousBeam!==volley.beam){
+   const ray=previousBeam=volley.beam;
+   if(ray.tick-beamDelay<10){
+    edge(bass,now+.001,144,46,.40,.62);
+    edge(flux,now+.001,408,79,.355,.79);
+    edge(burstAir,now+.001,3920,622,.78,.64);
+    if(ray.target>=0)edge(bell,now+.057,3040,2240,.088,.49);
+   }
+  }
+  // Use simulation time for sustain, so pause and replay release the sound.
+  const age=volley?.beam?.start?(volley.beam.tick-beamDelay)*rangeStep:-1;
+  const sustain=beamLevel(age),wave=.5+.5*Math.cos(32*age);
+  stream.freq.setTargetAtTime(730+520*wave,now,.027);
+  stream.volume.setTargetAtTime(sustain*(.29+.095*wave),now,.024);
+  drone.freq.setTargetAtTime(103+19*wave,now,.035);
+  drone.volume.setTargetAtTime(.12*sustain,now,.025);
+  const spin=volley?Math.min(1,volley.run/5)*Math.exp(-Math.max(0,flight.time-volley.report-.09)*14):0;
+  drive.freq.setTargetAtTime(83+116*spin,now,.064);
+  drive.volume.setTargetAtTime(spin*.075,now,spin>.1?.043:.086);
+  if(volley&&lastShot!==volley.shots){
+   lastShot=volley.shots;
+   if(flight.time-volley.report<.115){
+    const t=now+.001,accent=volley.run===1?1.08:volley.run%4===1?1:.85;
+    const pitch=1+.046*Math.sin(lastShot*3.66);
+    edge(pulse,t,641*pitch,98,.40*accent,.099);
+    edge(snap,t,3480*pitch,1310,.80*accent,.062);
+    edge(thud,t,184,65,.285*accent,.096);
+    edge(ratchet,t+.016,1571*pitch,727,.42*accent,.047);
+   }
+  }
+  if(volley&&lastHit!==volley.hits){
+   lastHit=volley.hits;
+   if(flight.time-volley.contact<.12){
+    const t=now+.001,heavy=volley.contact===volley.accent;
+    const hz=1230+109*Math.sin(lastHit*2.62);
+    edge(crack,t,1880,519,heavy?.69:.36,.09);
+    edge(chime,t,hz*1.46,hz,heavy?.099:.046,.103);
+    if(heavy)edge(bell,t,3010,2490,.047,.192);
+   }
+  }
   const speed=flight?Math.min(1,Math.abs(flight.v)/(flight.field?22:5.8)):0;
   const s=flight?{arm:[speed*.79,speed*.79],pressure:Math.min(1,speed*.62+flight.pose.walk.boost.impact),
    weight:speed,stop:(flight.field?flight.braking:flight.brake)*.46,neck:speed*.21}:live?driveSignature(lab.index,lab.t,lab.response,lab.stride,lab.rig?.profile.scale):{pressure:0,weight:0,neck:0,arm:[0,0],stop:0};

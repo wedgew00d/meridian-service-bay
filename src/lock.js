@@ -58,7 +58,7 @@ function trackKite(p,i,dt){
   // coasting jump retains its departure vector for a deliberate fly-by.
   if(!p.air||p.arc!=='coast'||p.boost>0||p.sustain){
    [p.vx,p.vz]=rotate([p.vx,p.vz]);
-   if(p.stepOpen)p.stepDir=rotate(p.stepDir);
+   if(p.stepOpen||p.combat.beam?.launching)p.stepDir=rotate(p.stepDir);
    if(p.quickAge<quickWindow)p.quickDir=rotate(p.quickDir);
    if(p.boost>0)p.boostDir=rotate(p.boostDir);
   }
