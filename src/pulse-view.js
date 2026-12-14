@@ -11,7 +11,7 @@ function pulseSocket(p,frame=lab.rig.sample(()=>p.pose,p.time)){
 function makePulses(parent){
  const geo=new T.InstancedBufferGeometry(),quad=new T.PlaneGeometry(2,2);
  geo.setIndex(quad.index);geo.setAttribute('position',quad.attributes.position);
- const cap=640,attributes=['startSize','endKind','tintAlpha'].map(name=>{
+ const cap=928,attributes=['startSize','endKind','tintAlpha'].map(name=>{
   const a=new T.InstancedBufferAttribute(new Float32Array(cap*4),4);
   geo.setAttribute(name,a);a.setUsage(T.DynamicDrawUsage);return a;
  });
@@ -325,6 +325,45 @@ function makePulses(parent){
    }
   }
  }
+ // Gold cores and a split coral wake give the optional volley a different
+ // silhouette from the main cyan line. Preserve positions after impact.
+ const wingCore=[5.2,2.3,.35],coral=[4.9,.30,.085];
+ function drawWings(p,f,fx){
+  for(const b of f.wings){
+   const age=p.time-b.birth;if(age<0)continue;
+   const pos=b.at,t=age-b.wait;
+   const path=b.trail,life=b.near?.065:.205;
+   const gain=fx?1:.56;
+   for(let i=1;i<path.length;i++){
+    const h=path[i],a=path[i-1];
+    const u=1-(p.time-h.t)/life;
+    if(h.t-a.t>.02||u<=.01)continue;
+    const width=(b.near?.092:.182)*(.28+.72*u);
+    if(fx&&!b.near)add(a,h,width*3.6,-.5,coral,.42*u*u);
+    add(a,h,width,-.5,b.near?hot:wingCore,gain*1.46*u);
+   }
+   if(b.hit)continue;
+   if(b.near){add(pos,pos,.58,1,hot,.85);continue}
+   const spark=t<0?0:Math.exp(-t*18),staged=t<0&&age>=.112;
+   if(staged){
+    const d=.65+.62*gaitEase(-t/.21);
+    add(pos,pos,d,3+10*age,wingCore,gain*.84);
+    // A small faceted silhouette remains visible while the trail dies.
+    for(let n=0;n<3;n++){
+     const phi=n*2.094+age*3.2;
+     point(a0,pos,Math.cos(phi),.27,Math.sin(phi),.74);
+     point(a1,pos,0,-1,0,.81);
+     add(a1,a0,.124,-.5,wingCore,gain*1.34);
+    }
+   }
+   if(t>0&&t<.22){
+    add(b.anchor,b.anchor,1+8*t,4+6*t,wingCore,(1-t/.22)*gain);
+   }
+   add(pos,pos,(staged?1.38:1.7)+spark*1.8,1,coral,(.79+spark)*gain);
+   add(pos,pos,.77+.26*spark,1,hot,1.6);
+   if(age<.13)add(b.start,b.start,1.3,1,wingCore,1-age/.13);
+  }
+ }
  function update(p){
   const f=p.combat,age=p.time-f.report,fx=cockpit.motion;
   count=0;
@@ -368,6 +407,7 @@ function makePulses(parent){
   }
   discharge(p,f,tip,fx,lamp,impact);
   drawBlade(p,f,fx,lamp,impact);
+  if(f.wings.length)drawWings(p,f,fx);
   mesh.visible=count>0;geo.instanceCount=count;
   if(count)for(const a of attributes)a.needsUpdate=true;
  }

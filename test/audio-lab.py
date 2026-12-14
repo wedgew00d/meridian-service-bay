@@ -13,11 +13,11 @@ src='''async ()=>{
  let at=0,master,swirl,serviceSound,paused=false,service={},projection={active:false,power:false,t:0};
  const ctx=new OfflineAudioContext(2,Math.round(rate*4.8),rate);
  let seed='''+rng+env+fx+'''
- const pil=rangeState();let tick=0;
+ const pil=rangeState();pil.combat.support=true;let tick=0;
  master.gain.setTargetAtTime(.64,0,.09);
  for(const [view,t,n] of shots)for(let s=0;s<n*4;s++){
     const clock=t+s/40+1.2;
-    while(tick<Math.round(at*120))rangeAdvance(pil,flowTape(tick++),rangeStep);
+    while(tick<Math.round(at*120))rangeAdvance(pil,skyTape(tick++),rangeStep);
     Object.assign(lab,{active:true,index:16,t:at,response:2,rate:1,stride:1,pilot:pil,frame:{gait:pil.pose.walk}});
     service.info={active:false,u:cycleAt(clock)};
     serviceSound();
@@ -39,7 +39,7 @@ with sync_playwright() as p:
  page=b.new_page(viewport={'width':400,'height':225})
  page.goto('about:blank')
  pcm=base64.b64decode(page.evaluate(src))
- out=P(os.getenv('OUT','../flow30'));out.mkdir(exist_ok=True,parents=True)
+ out=P(os.getenv('OUT','../sky30'));out.mkdir(exist_ok=True,parents=True)
  with wave.open(str(out/'servo.wav'),'wb') as w:
   w.setparams((2,2,44100,0,'NONE','NONE'))
   w.writeframes(pcm)

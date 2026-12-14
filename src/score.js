@@ -141,6 +141,8 @@ function motionSound(ctx,master,reverb,noise){
  const servo=[voice('triangle',177,.56,-.42,.77),voice('triangle',182,.56,.42,.77)];
  const lower=voice('triangle',97,.68,0,.4),hydraulics=voice('air',610,.79,0,.82);
  const stop=voice('sine',59,1,0,.54),clamp=voice('air',338,2.2,0,.9),scanner=voice('air',1680,4.1,0,.44);
+ const wingChirp=voice('sine',930,.8,.16,.24),wingRush=voice('air',1700,1.1,-.18,.46);
+ let lastAux=-10;
  let active=false;
  return (lab,now,run)=>{
   const live=lab.active&&run;
@@ -149,9 +151,17 @@ function motionSound(ctx,master,reverb,noise){
   const flight=live&&lab.pilot;
   const volley=flight&&flight.combat;
   if(firing!==volley){
-   firing=volley;lastShot=lastHit=0;readyTone=cutAt=-10;lastCut=null;
-   for(const v of [pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir,sweepAir,edgeTone,cutBass,cutPop]){
+   firing=volley;lastShot=lastHit=0;readyTone=cutAt=-10;lastCut=null;lastAux=-10;
+   for(const v of [wingRush,wingChirp,pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir,sweepAir,edgeTone,cutBass,cutPop]){
     v.volume.cancelScheduledValues(now);v.volume.setTargetAtTime(0,now,.006);
+   }
+  }
+  if(volley&&volley.auxBeat!==lastAux){
+   lastAux=volley.auxBeat;
+   if(flight.time-lastAux<.08){
+    const k=volley.auxTone;
+    if(k)edge(wingChirp,now+.002,790+86*k,1870+102*k,.096,.21);
+    edge(wingRush,now+.001,k?3200:4100,k?460:2100,k?.28:.19,k?.31:.08);
    }
   }
   const cut=volley?.blade;

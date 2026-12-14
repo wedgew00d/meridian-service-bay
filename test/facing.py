@@ -49,6 +49,14 @@ with sync_playwright() as pw:
   assert rack and rack['x']+rack['width']<=w and rack['y']+rack['height']<=h,(w,h,rack)
   radar=p.locator('#courseBox').bounding_box()
   assert radar['x']>=rack['x']+rack['width'] or radar['y']+radar['height']<=rack['y'],(w,h,rack,radar)
+  for control in ('pilotAir','pilotAux'):
+   visible=p.locator('#'+control)
+   assert visible.is_visible()
+   prev=visible.get_attribute('aria-pressed')
+   p.tap('#'+control);step(.01)
+   assert visible.get_attribute('aria-pressed')!=prev
+   p.tap('#'+control);step(.01)
+   assert visible.get_attribute('aria-pressed')==prev
   if w in (390,844):shot('facing-'+str(w))
  k.press('b');assert not step()['field'] and not p.locator('#pilotFacing').is_visible()
  assert not errors,errors

@@ -148,7 +148,7 @@
  #cockpit.field #pilotBoost,#cockpit.field [data-key=jump]{width:calc(var(--sz)*1.28)}
 }
 @media(pointer:coarse){#cockpit.field #courseHint{font-size:0}#cockpit.field #courseHint:after{content:"機体をタップでロック　跳躍長押しで上昇"}}
-@media(max-width:660px) and (max-height:490px){#cockpit.field .track{left:auto;width:40vw}}
+@media(max-width:660px) and (max-height:490px){#cockpit.field .track{left:auto;width:max(136px,24vw)}}
 @media(max-width:454px){#cockpit.field [data-key=run]{display:none}}
 @media(max-width:355px){#cockpit.field .pnav button{font-size:9px;min-width:22px;padding:0 2px}}
 #cockpit #pilotBoost kbd{letter-spacing:0;font-size:10px}
@@ -266,18 +266,43 @@
 #cockpit.field #pilotFire.rush.held{background:#ffbc6d;color:#1c1013}
 #cockpit.field #pilotFire.rush.held kbd{color:#281426}
 #cockpit.field #pilotFire.blade span{white-space:nowrap;font-size:10px}
+#cockpit #kiteRack #pilotAir[aria-pressed=true]{background:#062836e8;border-color:#66edff94;color:#a0f7ff}
+#cockpit #kiteRack #pilotAir[aria-pressed=false]{background:#252435df;border-color:#b1abc7a6;color:#ded5fc}
+@media(max-width:990px),(pointer:coarse){#cockpit #pilotAir kbd{display:none}}
+@media(max-width:425px){
+ #cockpit.field #kiteRack{gap:3px}
+ #cockpit.field #kiteRack button{padding:0 4px;gap:2px;white-space:nowrap}
+ #cockpit.field #kiteRack kbd{display:none}
+}
+#cockpit #pilotAux[aria-pressed=true]{color:#ffd48a;background:#372214f5;border-color:#ffac5fac}
+@media(max-width:990px),(pointer:coarse){#cockpit #pilotAux kbd{display:none}}
+@media(min-width:661px),(max-height:490px){
+ #cockpit.field #kiteRack{display:grid;grid-template-columns:repeat(3,1fr)}
+}
+#cockpit #kiteRack .smallCycle{display:none}
+@media(max-width:360px),(max-width:660px) and (max-height:490px){
+ #cockpit #kiteRack .fullCycle,#cockpit #kiteRack .facePrefix{display:none}
+ #cockpit #kiteRack .smallCycle{display:inline}
+}
+@media(max-width:396px),(max-width:660px) and (max-height:490px){
+ #cockpit.field #kiteRack{gap:3px}
+ #cockpit.field #kiteRack button svg{display:none}
+ #cockpit.field #kiteRack button{padding:0 3px;gap:2px;white-space:nowrap}
+}
 </style>
 <section id="cockpit" hidden aria-label="AT-12 操縦">
- <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.13.1</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
+ <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.13.2</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
  <div id="courseBox"><div class="map"><div id="radarUnit"></div><i id="blip0"></i><i id="blip1"></i><i id="blip2"></i></div><div><small>FD / 208 M</small><output id="course"></output></div></div>
  <span class="kitePick" id="pick0" hidden aria-hidden="true"><b>KITE 01</b></span>
  <span class="kitePick" id="pick1" hidden aria-hidden="true"><b>KITE 02</b></span>
  <span class="kitePick" id="pick2" hidden aria-hidden="true"><b>KITE 03</b></span>
  <div id="kiteRack">
   <button id="kiteLock" title="ロック切替　T / R3　右クリックで指定・最寄り　右長押しで解除" data-action="lock"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 7V1H7M13 1H19V7M19 13V19H13M7 19H1V13"/><circle cx="10" cy="10" r="4"/></svg><span>解除</span><kbd>T</kbd></button>
-  <button id="kiteCycle" title="対象切替　空白で右クリック / ホイール / 右スティック左右 / Y / L3" data-action="cycle"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 9a8 8 0 0 1 15-3l1 2M13 8h5V3M18 11a8 8 0 0 1-15 3l-1-2M7 12H2v5"/></svg>次の機体<kbd>Y</kbd></button>
-  <button id="pilotFacing" data-action="facing" title="ブースト時の機体の向き　N　自動 → ロック時は敵に正対 → 常に正面"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2L16 17 10 13 4 17Z"/></svg>機首<span id="facingLabel">自動</span><kbd>N</kbd></button>
+  <button id="kiteCycle" title="対象切替　空白で右クリック / ホイール / 右スティック左右 / Y / L3" data-action="cycle"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 9a8 8 0 0 1 15-3l1 2M13 8h5V3M18 11a8 8 0 0 1-15 3l-1-2M7 12H2v5"/></svg><span class="fullCycle">次の機体</span><span class="smallCycle">次へ</span><kbd>Y</kbd></button>
+  <button id="pilotFacing" data-action="facing" title="ブースト時の機体の向き　N　自動 → ロック時は敵に正対 → 常に正面"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2L16 17 10 13 4 17Z"/></svg><span class="facePrefix">機首</span><span id="facingLabel">自動</span><kbd>N</kbd></button>
   <button id="pilotRate" data-action="rate" title="連射速度の比較　U　最大15発/秒・固定5発/秒" aria-pressed="true">連射<span id="burstLabel">15/s</span><kbd>U</kbd></button>
+  <button id="pilotAir" data-action="air" title="空中機動の比較　H　高速 / 従来　自動実演では先頭から再生" aria-pressed="true">空中<span id="airLabel">高速</span><kbd>H</kbd></button>
+  <button id="pilotAux" data-action="aux" title="連動弾の試作　O　ロック中の連射にあわせて自動発射" aria-pressed="false">連動<span id="auxLabel">OFF</span><kbd>O</kbd></button>
  </div>
  <div id="kiteScope" hidden>
   <svg viewBox="0 0 100 100" aria-hidden="true">

@@ -45,7 +45,7 @@ function measure(ratio,mode,seed=43){
   if(process.env.TRACE&&mode==='tape'&&ratio===1&&tick%30===0)console.log(tick/120,rangeStatus(p),p.x.toFixed(2),p.z.toFixed(2),p.y.toFixed(2),p.history.length);
   prev=frame;prevY=p.y;
  }
- assert(stats.events<=32&&stats.speed<=64.001);
+ assert(stats.events<=32&&stats.speed<=70.081);
  assert(stats.penetration<1e-6&&stats.miss<1e-6&&stats.slip<1e-6);
  assert(stats.cross< -2&&stats.ankle<49);
  assert(Math.max(stats.hipStep,stats.ankleStep,stats.wristStep)<.43);
@@ -274,8 +274,9 @@ for(const sign of [1,-1]){
 console.log('Distance scale, hold sources, direction release, late float, transfer and exhaustion OK');
 
 // Compare vertical curves at exact fixed ticks, independent of horizontal input.
-function verticalTrial(mode,hz){
+function verticalTrial(mode,hz,fastAir){
  const p=rangeState(5.624,0);
+ p.fastAir=fastAir;
  let peak=0,airborne=0,down=0,first=null,one=null,up=0,heightAfterRelight=0;
  const wait=hz/2;
  for(let f=0;f<6*hz;f++){
@@ -294,16 +295,45 @@ function verticalTrial(mode,hz){
   peak=Math.max(peak,p.y);down=Math.min(down,p.vy);up=Math.max(up,p.vy);
  }
  assert(p.y===0&&p.landings===1&&p.vy===0&&!p.air);
- assert(up<23.81&&down>=-38);
+ assert(up<(fastAir?28.01:23.81)&&down>=-38);
  if(mode==='tap'||mode==='coast')assert(Math.abs(peak-7.315)<.02&&Math.abs(airborne-1.233)<.05);
  if(mode==='float')assert(first==='float'&&Math.abs(peak-5.162)<.02&&Math.abs(airborne-1.183)<.05);
  if(mode==='coast')assert(first==='coast');
- if(mode==='long')assert(Math.abs(one-17.181)<.01&&Math.abs(peak-22.207)<.02);
- if(mode==='full')assert(peak===28&&Math.abs(one-17.181)<.01);
+ if(mode==='long')assert(Math.abs(one-(fastAir?22.198:17.181))<.01&&Math.abs(peak-(fastAir?28:22.207))<.02);
+ if(mode==='full')assert(peak===28&&Math.abs(one-(fastAir?22.198:17.181))<.01);
  if(mode==='relight')assert(heightAfterRelight>one+2);
  return [one,peak.toFixed(2),airborne.toFixed(3),up,down];
 }
-for(const mode of ['tap','coast','float','long','full','relight']){
- for(const hz of [24,30,60,90,144])verticalTrial(mode,hz);
- console.log('Vertical trial',mode,verticalTrial(mode,120));
+for(const fast of [false,true])for(const mode of ['tap','coast','float','long','full','relight']){
+ for(const hz of [24,30,60,90,144])verticalTrial(mode,hz,fast);
+ console.log('Vertical trial',fast,mode,verticalTrial(mode,120,fast));
+}
+
+// Repeat the same 0.30 s step with and without the new air tuning.
+{
+ const unit=fastAir=>Object.assign(rangeState(5.624,-1),{fastAir});
+ const advance=(p,input,n)=>rangeAdvance(p,input,n*rangeStep);
+ const near=(v,goal)=>assert(Math.abs(v-goal)<.015,v+' vs '+goal);
+ for(const fastAir of [false,true]){
+  for(const air of [false,true]){
+   const p=unit(fastAir);
+   if(air)advance(p,{jump:true,jumpHeld:true},66);
+   advance(p,{side:1,evade:true,attackHeld:true},13);
+   near(p.v,fastAir&&air?70.08:58.4);
+   advance(p,{side:1,attackHeld:true},23);
+   near(Math.abs(p.x),air?(fastAir?17.89:14.89):14.79);
+   assert(!p.sustain);
+   advance(p,{side:1,attackHeld:true},1);
+   assert(p.autoJet&&p.sustain);
+   near(p.v,air?(fastAir?56.89:47.23):43.63);
+  }
+  const coast=unit(fastAir);
+  advance(coast,{boost:true,boostHeld:true,side:1},65);
+  advance(coast,{jump:true,jumpHeld:true},7);
+  advance(coast,{jumpHeld:true},60);near(coast.v,fastAir?52.39:46.61);
+  const hop=unit(fastAir);
+  advance(hop,{side:1,evade:true},15);advance(hop,{jump:true},1);
+  assert.equal(hop.arc,'float');near(hop.v,fastAir?50.86:38.84);
+ }
+ console.log('Ground step unchanged, air pace, transfer tick, boost carry and float exit OK');
 }

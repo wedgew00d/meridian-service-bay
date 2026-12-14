@@ -142,7 +142,9 @@ for(const rapid of [true,false]){
   }
   if(i===191||i===477){assert(p.air&&f.beam.slide&&p.vy<0);y=p.y}
   if(i===251)assert(!p.air&&p.landings===1&&p.v>35&&f.beam.tick<beamBrace&&f.beamHits===1);
-  if(i===521)assert(p.y<y-5&&p.vy< -17&&f.beam.slide&&f.beamHits===2);
+  // Extra upward carry means the second dive starts later in the flight.
+  if(i===521)assert(p.y<y-3.9&&p.vy< -17&&f.beam.slide&&f.beamHits===2);
+  if(i===529)assert(p.y<y-5&&p.vy< -20&&f.beam.slide&&f.beamHits===2);
  }
  assert(largest>1&&largest<2.2);
  assert.equal(f.shots,f.hits);assert.equal(f.beamHits,2);
@@ -455,4 +457,52 @@ for(const rapid of [true,false]){
   }
  }
  console.log('48 mobile beam cases at 24–144 Hz, one continuous hit and three independent waves');
+}
+
+// The optional follow-up never consumes a button edge or alters the pilot.
+{
+ const {skyTape}=vm.runInNewContext(source+';({skyTape})');
+ for(const fastAir of [false,true]){
+  const a=deck(),b=deck();a.fastAir=b.fastAir=fastAir;a.combat.support=true;
+  for(let i=0;i<576;i++){
+   for(const p of [a,b])move(p,skyTape(i),rangeStep);
+   for(const key of ['x','y','z','vx','vy','vz','fuel','air','arc','stepCount','autoJet','landings'])
+    assert.equal(a[key],b[key],key+' at tick '+i);
+   for(const key of ['kind','shots','hits','chargeTicks','beams','beamHits','swings','chain'])
+    assert.equal(a.combat[key],b.combat[key],key+' at tick '+i);
+   if(i===245)assert(a.autoJet&&a.vy<0&&a.combat.beam);
+   if(i===530)assert(a.arc==='float'&&a.vy>0&&a.combat.beam);
+  }
+  const f=a.combat;
+  assert.equal(f.auxShots,8);assert.equal(f.auxHits,8);assert.equal(b.combat.auxShots,0);
+  assert.equal(f.shots,45);assert.equal(f.hits,45);assert.equal(f.beamHits,2);
+  assert.equal(f.power[0]-b.combat.power[0],16);
+ }
+ for(const d of [24,30,30.01,34,44.99,45,71]){
+  const p=deck(),f=p.combat;f.support=true;p.z=d+9;
+  move(p,{attackHeld:true},.50);
+  assert.equal(f.auxShots,4);
+  assert(f.wings.every(w=>w.target===0&&w.near===(d<=30)&&w.high===(d>=45)));
+  if(d>30){
+   const frozen=JSON.stringify(f.wings.map(w=>w.at));
+   assert(f.wings.every(w=>w.at===w.anchor&&!w.lit));
+   move(p,{side:1,boost:true,attackHeld:true},.1);
+   assert(Math.abs(p.x)>1);
+   assert.equal(frozen,JSON.stringify(f.wings.map(w=>w.at)));
+   move(p,{side:1,attackHeld:true},.07);
+   assert.equal(f.wings.filter(w=>w.lit).length,1);
+  }else assert(f.auxHits>0);
+  // Turning the feature off stops new waves, not the one in progress.
+  f.support=false;move(p,{focus:1},1.4);
+  assert.equal(p.focus,1);assert.equal(f.auxHits,4);assert.equal(f.wings.length,0);
+  assert.equal(f.power[0]-f.hits,d<=30?4:8);assert.equal(f.power[1],0);
+ }
+ for(const [target,d,button] of [[-1,34,{attackHeld:true}],[0,34,{attack:true}],[0,17,{attackHeld:true}]]){
+  const p=deck(target);p.z=d+9;p.combat.support=true;
+  move(p,button,1.6);assert.equal(p.combat.auxShots,0);
+ }
+ const p=deck(2),f=p.combat;f.support=true;
+ move(p,{attackHeld:true},6);assert(f.salvos>=4&&f.wings.length<=4);
+ move(p,{},1.6);assert.equal(f.auxHits,f.auxShots);assert.equal(f.wings.length,0);
+ console.log('Hover, stagger, lock changes, short and high arcs, cleanup and primary input parity OK');
 }

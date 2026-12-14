@@ -4,6 +4,11 @@ const fieldLimit=104,rangeStep=1/120;
 // Scale the launch and gravity together to keep the original cancel rhythm.
 // Velocities are in m/s, acceleration and braking in m/s².
 const flightCeiling=28,launchSpeed=23.8,fallLimit=38;
+// Hold-to-climb and aerial cancels share a tuning switch. The initial jump,
+// fall, ground step, boost costs and input windows are common to both.
+const airFast={liftCap:28,liftAccel:28,floatAccel:18,stepGain:1.2,carryCap:51,coastDrag:.20,floatDrag:.32};
+const airBase={liftCap:launchSpeed,liftAccel:2.7,floatAccel:14.8,stepGain:1,carryCap:39,coastDrag:.43,floatDrag:.49};
+const airTune=p=>p.fastAir?airFast:airBase;
 const hoverSpeed=12,fastHover=16,groundRecharge=1.65,airRecharge=.26;
 const boostCost=.213,cruiseDrain=.095,cruiseSpeed=58;
 const quickCost=.14,quickSpeed=86,quickWindow=.16,quickCooldown=.39;
@@ -150,7 +155,8 @@ function sampleCut(p){
   birth:p.time,target:id,hard:true,slash:true,heavy:b.heavy,id:b.id+71,dx:fx,dy:fy,dz:fz});
 }
 function combatState(){
- return {kind:'pulse',wasHeld:false,release:null,blade:null,swings:0,cutHits:0,chargedCuts:0,cancels:0,
+ return {kind:'pulse',support:false,wingNext:0,wings:[],auxShots:0,auxHits:0,auxBeat:-10,auxTone:0,salvos:0,
+  wasHeld:false,release:null,blade:null,swings:0,cutHits:0,chargedCuts:0,cancels:0,
   cutAt:-10,cutPower:0,cutTarget:-1,buffer:0,ribbon:[],rapid:true,chargeEnabled:true,chargeTicks:0,readyAt:-10,beam:null,beams:0,beamHits:0,
   power:kiteNames.map(()=>0),shots:0,hits:0,run:0,accent:-10,chain:0,frame:0,queue:0,
   stops:kiteNames.map(()=>-10),kicks:kiteNames.map(()=>0),reload:0,ready:0,raise:0,report:-10,
@@ -300,8 +306,9 @@ function advanceFlight(p,dt,quick){
  const gravity=soft?25.4+12*gaitEase((p.jumpAge-.56)/.38):38.2;
  if(p.lift){
   // Re-engaging thrust during descent arrests the fall before climbing.
-  const accel=p.vy<0?100:p.vy<10?48:soft?14.8:2.7;
-  p.vy=Math.min(launchSpeed,p.vy+accel*dt);
+  const tune=airTune(p);
+  const accel=p.vy<0?100:p.vy<10?48:soft?tune.floatAccel:tune.liftAccel;
+  p.vy=Math.min(tune.liftCap,p.vy+accel*dt);
  }else p.vy=Math.max(-fallLimit,p.vy-gravity*dt);
  // Limit the last few metres of upward travel only. No hover assist on release.
  if(p.vy>0)p.vy=Math.min(p.vy,Math.sqrt(2*90*Math.max(0,flightCeiling-p.y)));
@@ -362,13 +369,74 @@ function launchPulse(p,action){
  const bend=pulseBend({x:dx/len,y:dy/len,z:dz/len},p.focus<0?48:len,f.shots+1,f.run);
  f.rounds.push({...from,bend,origin:from,id:++f.shots,birth:p.time,life:action.life,
   vx:dx*scale,vy:dy*scale,vz:dz*scale});
+ wingVolley(p);
  const ticks=f.rapid?action.periods[Math.min(f.run,action.periods.length)-1]:24;
  f.queue=0;f.reload=(ticks-.5)*rangeStep;f.report=p.time;f.ready=.225;
+}
+// Optional companion volley. The orbs leave the rig once, hang at their
+// own world positions, then draw staggered arcs through the recorded scene.
+function wingVolley(p){
+ const f=p.combat,id=p.focus;
+ if(!f.support||id<0||!f.wasHeld||f.run<3||p.time<f.wingNext)return;
+ const d=kiteRange(p,id),near=d<=30,high=d>=45;
+ const side=Math.sin(bodyYaw(p)),front=Math.cos(bodyYaw(p));
+ const x=p.x,z=p.z,top=p.y+(near?7.3:10.4)*p.scale/5.624;
+ const serial=++f.salvos;
+ f.wingNext=p.time+(near?.56:1.46);
+ for(let n=0;n<4;n++){
+  const dir=(n%2?1:-1)*(serial%2?1:-1),outside=n<2;
+  const at=(width,height,depth)=>({x:x+dir*width*front+depth*side,y:top+height,z:z-dir*width*side+depth*front});
+  const start=at(near?1.32:2.25,0,near?1.32:-.24);
+  const anchor=near?start:at(outside?6.7:3.68,outside?2.05:3.96,outside?.48:1.56);
+  const spread=near?0:dir*(outside?5.1:2.15);
+  const wait=near?0:.32+n*.061;
+  f.wings.push({id:++f.auxShots,serial,target:id,near,high,start,anchor,
+   birth:p.time+n*(near?.046:.014),wait,trail:[],at:start,hit:false,
+   flight:near?.116:high?.485:.341,arc:near?.26:high?(outside?9.5:13.5):outside?1.45:4.75,
+   sx:spread*front,sz:-spread*side});
+ }
+}
+function advanceWings(p){
+ const f=p.combat;
+ for(let j=f.wings.length-1;j>=0;j--){
+  const b=f.wings[j],age=p.time-b.birth;
+  if(age<0)continue;
+  // The near accents originate on the moving suit on their own beat.
+  if(b.near&&!b.lit){
+   const sign=(b.id%2?1:-1)*(b.serial%2?1:-1),ang=bodyYaw(p);
+   b.anchor={x:p.x+1.32*(sign*Math.cos(ang)+Math.sin(ang)),y:p.y+7.3*p.scale/5.624,
+    z:p.z+1.32*(Math.cos(ang)-sign*Math.sin(ang))};
+  }
+  const tail=b.near?.065:.205;
+  while(b.trail.length&&p.time-b.trail[0].t>tail)b.trail.shift();
+  if(b.hit){if(!b.trail.length)f.wings.splice(j,1);continue}
+  let at=b.anchor;
+  if(!b.near&&age<.125){
+   const u=1-(1-age/.125)**3;
+   at={x:b.start.x+u*(at.x-b.start.x),y:b.start.y+u*(at.y-b.start.y),z:b.start.z+u*(at.z-b.start.z)};
+  }else if(age>=b.wait){
+   if(!b.lit){
+    b.lit=true;f.auxBeat=p.time;f.auxTone=b.near?0:1+b.id%4;
+   }
+   const q=dronePoint(p,b.target),v=gaitSat((age-b.wait)/b.flight);
+   const u=b.near?v:v*(.25+.75*v),arc=Math.sin(v*Math.PI);
+   at={x:at.x+(q.x-at.x)*u+b.sx*arc,y:at.y+(q.y-at.y)*u+b.arc*arc,z:at.z+(q.z-at.z)*u+b.sz*arc};
+   if(v>=1){
+    b.hit=true;f.auxHits++;f.power[b.target]+=b.near?1:2;
+    f.flash[b.target]=p.time;
+    f.bursts.push({...q,birth:p.time,id:500+b.id,target:b.target,hard:false,aux:true,
+     dx:0,dy:b.high?-1:0,dz:0});
+   }
+  }
+  if(at!==b.at||!b.trail.length)b.trail.push({...at,t:p.time});
+  b.at=at;
+ }
 }
 function resolvePulses(p,i,dt){
  const f=p.combat;
  // Test the travelled segment in world space. A target switch does not steer
  // an already emitted pulse, and the moving camera cannot drag a hit with it.
+ if(f.wings.length)advanceWings(p);
  if(f.bursts.length)f.bursts=f.bursts.filter(h=>p.time-h.birth<.46);
  for(let n=f.rounds.length-1;n>=0;n--){
   const b=f.rounds[n],next=pulseAt({},b,p.time-b.birth);
@@ -428,7 +496,7 @@ function firingPose(p,cmd){
 }
 function rangeState(scale=5.624,focus=-1){
  const p=pilotState(scale);
- Object.assign(p,{field:true,combat:combatState(),autoFocus:false,farPick:false,searchTime:0,contact:-1,lostTime:0,focus:-1,lastFocus:0,lockMix:0,nearFocus:0,panBias:0,aimPitch:0,x:0,z:43,y:0,vx:0,vz:0,vy:0,yaw:Math.PI,turn:0,steer:0,
+ Object.assign(p,{field:true,fastAir:true,combat:combatState(),autoFocus:false,farPick:false,searchTime:0,contact:-1,lostTime:0,focus:-1,lastFocus:0,lockMix:0,nearFocus:0,panBias:0,aimPitch:0,x:0,z:43,y:0,vx:0,vz:0,vy:0,yaw:Math.PI,turn:0,steer:0,
   quickAge:1,quickCount:0,quickDir:[0,-1],quickRequest:null,
   fuel:1,refill:0,boost:0,linked:false,sustain:false,needsRelease:false,boostDir:[0,-1],boostAge:5,jumpAge:4,
   pending:-1,air:false,lift:false,
@@ -488,7 +556,7 @@ function floatStep(p){
 
  const [ux,uz]=p.stepDir,ground=!p.air;
  p.carryMask=0;
- const speed=Math.max(31,Math.min(39,p.vx*ux+p.vz*uz));
+ const speed=Math.max(31,Math.min(airTune(p).carryCap,p.vx*ux+p.vz*uz));
  p.vx=ux*speed;p.vz=uz*speed;
  p.stepOpen=false;p.jumpBuffer=0;p.air=true;p.jumpAge=0;
  p.arc='float';p.vy=16.3+Math.max(0,p.vy)*.34;p.airUsed=false;
@@ -506,7 +574,9 @@ function carryArc(p,dx,dz,m,dt){
  const steer=gaitEase((p.jumpAge-.045)/.158);
  const dot=nx*dx+nz*dz,cross=nx*dz-nz*dx;
  const a=steer*cross*dt*(soft?2.85:2.06),ca=Math.cos(a),sa=Math.sin(a);
- let next=v*Math.exp(-dt*(soft?.49:.43));
+ // Only the rising half carries extra speed. Descent keeps the old drag.
+ const tune=p.vy>0?airTune(p):airBase;
+ let next=v*Math.exp(-dt*(soft?tune.floatDrag:tune.coastDrag));
  if(dot<0)next=Math.max(0,next+dot*steer*dt*(p.hotBrake?64:32));
  if(next<7.9&&m>.05)return [dx*8.15,dz*8.15,24];
  return [(nx*ca-nz*sa)*next,(nz*ca+nx*sa)*next,55];
@@ -649,10 +719,12 @@ function rangeTick(p,i){
  }else if(step){
   // Coast out of an established ground step instead of applying its hard
   // final brake to the discharge. Air steps retain their original fall.
+  // Scale the acceleration as well as the target to keep the same onset.
+  const gain=p.air?airTune(p).stepGain:1;
   const pace=isBraced(p.combat)&&!p.air&&p.stepAge>=.165?
    Math.max(stepPace(p.stepAge),p.v*Math.exp(-.65*dt)):stepPace(p.stepAge);
-  goalX=p.stepDir[0]*pace;goalZ=p.stepDir[1]*pace;
-  acceleration=stepAccel;
+  goalX=p.stepDir[0]*pace*gain;goalZ=p.stepDir[1]*pace*gain;
+  acceleration=stepAccel*gain;
  }else if(p.sustain){
   // Retain the last strafe angle at neutral. Turn with the pilot and
   // slew world velocity so a direction change has a finite braking arc.
@@ -736,7 +808,8 @@ function rangePose(p,dt,omega){
  const k=p.scale;
  const gait=gaitSat(p.v/4),slide=p.glide||0,air=p.air;
  const lift=gaitEase(p.y/3.44),free=Math.max(lift,slide);
- const sink=p.hit*gaitSat(p.land/.132)*(2-gaitSat(p.land/.132))*(1-gaitEase((p.land-.13)/.43));
+ // Unload the previous landing as the next jump tucks the knees.
+ const sink=(1-lift)*p.hit*gaitSat(p.land/.132)*(2-gaitSat(p.land/.132))*(1-gaitEase((p.land-.13)/.43));
  const pre=p.arc==="float"?0:p.pending>=0?1-p.pending/.108:1-gaitEase(p.jumpAge/.153);
  p.angular=slew(p.angular,Math.max(-1,Math.min(1,omega/3)),dt*8);
  const yawRate=p.angular;
@@ -871,4 +944,16 @@ function flowTape(i){
   boost:i===144||i===257,boostHeld:approach||back,
   attackHeld:i>=0&&i<193||i>=285&&i<469,
   evade:i===492,jump:i===513,jumpHeld:i>=513&&i<545};
+}
+
+// 4.8 s of actual controls. Two passes contrast step-to-boost and step-to-jump.
+function skyTape(i){
+ const right=i>=80&&i<102,left=i>=190&&i<285,second=i>=394&&i<416;
+ return {focus:i===0?0:undefined,snap:i===0,
+  side:right||second||i>=489&&i<507?1:left?-1:0,
+  boost:i===80||i===394,boostHeld:right||second,
+  jump:i===103||i===417||i===507,
+  jumpHeld:i>=103&&i<141||i>=417&&i<446||i>=507&&i<559,
+  evade:i===190||i===489,
+  attackHeld:i>=0&&i<204||i>=307&&i<495};
 }

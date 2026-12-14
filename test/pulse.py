@@ -91,10 +91,17 @@ with sync_playwright() as pw:
  k.press('Space');a=step(.15)
  assert a['height']>1 and a['arc']=='float' and a['beamLevel']>.8 and a['beams']==1,a
  assert '上昇中' in p.locator('#beamSwitch').inner_text()
- k.press('i');s=step(1.56);assert s['charge']==1 and s['near']==0 and s['attackHeld'] and not s['swings'],s
- s=step(.40);assert s['heavy'] and s['cutHits']==1 and s['beams']==0,s
- s=step(2.44);assert s['beamLevel']>.6 and s['steps']==1 and s['height']>1 and s['demo'],s
+ k.press('i');s=step(1.70);assert s['charge']==1 and s['near']==-1 and s['attackHeld'] and s['velocity']>69 and not s['swings'],s
+ assert s['fastAir'] and not s['support'] and s['auxShots']==0,s
+ s=step(.35);assert s['autoJet'] and s['beamDive'] and s['beams']==1,s
+ s=step(2.35);assert s['beamLevel']>.6 and s['steps']==2 and s['height']>1 and s['demo'] and s['beams']==2,s
  s=step(.55);assert s['demo'] and not s['swings'],s
+ k.press('h');s=step(1.70);assert not s['fastAir'] and s['demo'] and 57<s['velocity']<59,s
+ p.tap('#pilotAux');s=step(.60)
+ assert s['demo'] and s['support'] and s['auxFlying']==4 and not s['auxHits'],s
+ assert step(.70)['auxHits']==4
+ k.press('o');assert not step()['support']
+ p.tap('#pilotAir');assert step()['fastAir']
  k.press('d');assert not step()['demo']
  k.press('r')
  print('Charge hold and release, pause, opt-out, automatic playback and takeover OK')
