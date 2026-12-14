@@ -30,7 +30,8 @@ with sync_playwright() as pw:
  run(mock)
  def step(t=.05,buttons=(),axes=(0,0,0,0)):return run('x=>input(x)',[buttons,axes,t])
  k=p.keyboard;m=p.mouse
- step(.5)
+ assert step(.5)['support'] and p.locator('#pilotAux').get_attribute('aria-pressed')=='true'
+ assert p.locator('#auxLabel').inner_text()=='ON'
  m.click(650,302)
  s=step(.13);assert s['shots']==1 and s['hits']==0 and not s['attackHeld'],s
  assert step(.30)['hits']==1
@@ -91,15 +92,24 @@ with sync_playwright() as pw:
  k.press('Space');a=step(.15)
  assert a['height']>1 and a['arc']=='float' and a['beamLevel']>.8 and a['beams']==1,a
  assert '上昇中' in p.locator('#beamSwitch').inner_text()
- k.press('i');s=step(1.70);assert s['charge']==1 and s['near']==-1 and s['attackHeld'] and s['velocity']>69 and not s['swings'],s
+ k.press('r');m.down();s=step(1.66);m.up()
+ assert s['support'] and s['auxShots']==s['auxHits']==8,s
+ k.press('o');assert not step()['support']
+ k.press('r');assert not step()['support'] and p.locator('#auxLabel').inner_text()=='OFF'
+ k.press('i');s=step(1.70);assert s['charge']==1 and s['near']==-1 and s['attackHeld'] and 11<s['velocity']<13 and not s['swings'],s
  assert s['fastAir'] and not s['support'] and s['auxShots']==0,s
- s=step(.35);assert s['autoJet'] and s['beamDive'] and s['beams']==1,s
- s=step(2.35);assert s['beamLevel']>.6 and s['steps']==2 and s['height']>1 and s['demo'] and s['beams']==2,s
+ s=step(.35);assert 20<s['distance']<30 and s['attackHeld'] and not s['swings'],s
+ s=step(2.35);assert s['beamLevel']>.6 and s['steps']==1 and s['autoJet'] and s['demo'] and s['beams']==1,s
  s=step(.55);assert s['demo'] and not s['swings'],s
- k.press('h');s=step(1.70);assert not s['fastAir'] and s['demo'] and 57<s['velocity']<59,s
+ k.press('h');s=step(1.70);assert not s['fastAir'] and s['demo'] and 11<s['velocity']<13,s
  p.tap('#pilotAux');s=step(.60)
  assert s['demo'] and s['support'] and s['auxFlying']==4 and not s['auxHits'],s
- assert step(.70)['auxHits']==4
+ def indicator():return p.locator('#pilotFire').evaluate("el=>getComputedStyle(el,'::before').content").strip('"')
+ assert indicator()=='LINK 1/2'
+ s=step(.26);assert s['auxShots']==8 and s['auxKind']=='second' and indicator()=='LINK 2/2',s
+ s=step(.78);assert s['auxHits']==8,s
+ s=step(.36);assert s['auxShots']==12 and s['auxKind']=='close' and indicator()=='VULCAN',s
+ s=step(2.56);assert s['hits']==s['shots']==59 and s['auxHits']==24 and s['beams']==1,s
  k.press('o');assert not step()['support']
  p.tap('#pilotAir');assert step()['fastAir']
  k.press('d');assert not step()['demo']

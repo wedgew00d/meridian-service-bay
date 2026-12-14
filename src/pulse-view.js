@@ -6,12 +6,19 @@ function pulseSocket(p,frame=lab.rig.sample(()=>p.pose,p.time)){
  const a=bodyYaw(p),s=Math.sin(a),c=Math.cos(a);
  return {x:p.x+tip.x*c+tip.z*s,y:tip.y,z:p.z+tip.z*c-tip.x*s};
 }
+// Shoulder lights sit on the two raised corners of the upper chassis.
+// Follow torso lean rather than wrist motion. Only the flash stays attached.
+function shoulderSocket(p,dir,frame=lab.rig.sample(()=>p.pose,p.time)){
+ const local=new T.Vector3(3.63*dir,11.55+lab.rig.profile.dy,.24).applyMatrix4(frame.transforms.waist);
+ const a=bodyYaw(p),s=Math.sin(a),c=Math.cos(a);
+ return {x:p.x+local.x*c+local.z*s,y:local.y,z:p.z+local.z*c-local.x*s};
+}
 // One instanced HDR pass for moving streaks, soft points and concentric shock rings.
 // Endpoints are in the same world frame as the drones and the reflected deck.
 function makePulses(parent){
  const geo=new T.InstancedBufferGeometry(),quad=new T.PlaneGeometry(2,2);
  geo.setIndex(quad.index);geo.setAttribute('position',quad.attributes.position);
- const cap=928,attributes=['startSize','endKind','tintAlpha'].map(name=>{
+ const cap=1280,attributes=['startSize','endKind','tintAlpha'].map(name=>{
   const a=new T.InstancedBufferAttribute(new Float32Array(cap*4),4);
   geo.setAttribute(name,a);a.setUsage(T.DynamicDrawUsage);return a;
  });
@@ -112,6 +119,18 @@ function makePulses(parent){
   return out;
  }
  function contact(h,dt,fx){
+  if(h.aux){
+   if(dt>.185)return;
+   const fade=(1-dt/.185)**2*(fx?1:.55);
+   add(h,h,2.2,1,gold,.86*fade);
+   add(h,h,.72,1,hot,1.3*fade);
+   for(let j=0;j<5;j++){
+    const theta=h.id*1.81+j*2.4,dx=Math.cos(theta),dy=Math.sin(theta),r=(.55+dt*19)*(1+.23*(j%2));
+    point(a0,h,dx,dy,.36,r);point(a1,h,dx,dy,.36,r*.58);
+    add(a1,a0,.11,0,hot,1.7*fade);
+   }
+   return;
+  }
   const solid=h.target>=0,strong=solid&&h.hard;
   const t=strong?Math.max(0,dt-hitHold):dt;
   const time=t/(strong?.409:.268);
@@ -327,41 +346,68 @@ function makePulses(parent){
  }
  // Gold cores and a split coral wake give the optional volley a different
  // silhouette from the main cyan line. Preserve positions after impact.
- const wingCore=[5.2,2.3,.35],coral=[4.9,.30,.085];
+ const wingCore=[5.2,2.3,.35],coral=[4.9,.30,.085],wingRose=[4.8,.13,.88],peach=[5.2,1.12,.50];
+ // The short accents read as alternating flashes even against the bright sky.
+ // The glow follows the shoulder while the streak is already in world space.
+ function drawClose(p,b,age,fx){
+  const gain=fx?1:.62;
+  if(age<.127){
+   const tip=shoulderSocket(p,b.dir,lab.frame);
+   const flash=(1-gaitEase((age-.014)/.113))*gain;
+   add(tip,tip,2.36,1,gold,.82*flash);
+   add(tip,tip,.98,1,hot,2*flash);
+   const a=bodyYaw(p),c=Math.cos(a),s=Math.sin(a),sign=b.dir;
+   for(let k=0;k<5;k++){
+    const x=sign*(.3+.48*Math.cos(k*1.46+b.id)),y=.65+.69*Math.sin(k*2.2+b.id),z=.55+1.6*(k%2);
+    point(a0,tip,x*c+z*s,y,z*c-x*s,.85+age*4);
+    add(a0,tip,.135,0,k&1?wingCore:hot,flash*1.35);
+   }
+   if(fx)add(tip,tip,.49+age*7,3,wingCore,.52*flash);
+  }
+  const path=b.trail;
+  for(let i=1;i<path.length;i++){
+   const from=path[i-1],to=path[i],fade=1-(p.time-to.t)/.095;
+   if(fade<=0)continue;
+   if(fx)add(from,to,.56,-.5,gold,.50*fade*fade);
+   add(from,to,.096+.14*fade,-.5,hot,1.64*fade);
+  }
+  if(!b.hit)add(b.at,b.at,.79,1,hot,gain*1.22);
+ }
  function drawWings(p,f,fx){
   for(const b of f.wings){
    const age=p.time-b.birth;if(age<0)continue;
    const pos=b.at,t=age-b.wait;
-   const path=b.trail,life=b.near?.065:.205;
-   const gain=fx?1:.56;
+   if(b.near){drawClose(p,b,age,fx);continue}
+   const path=b.trail,life=b.follow?.174:.205;
+   const core=b.follow?peach:wingCore,outer=b.follow?wingRose:coral;
+   const gain=(fx?1:.56)*(b.follow?.74:1);
    for(let i=1;i<path.length;i++){
     const h=path[i],a=path[i-1];
     const u=1-(p.time-h.t)/life;
     if(h.t-a.t>.02||u<=.01)continue;
-    const width=(b.near?.092:.182)*(.28+.72*u);
-    if(fx&&!b.near)add(a,h,width*3.6,-.5,coral,.42*u*u);
-    add(a,h,width,-.5,b.near?hot:wingCore,gain*1.46*u);
+    const width=(b.follow?.159:.182)*(.28+.72*u);
+    if(fx)add(a,h,width*3.6,-.5,outer,.42*u*u);
+    add(a,h,width,-.5,core,gain*1.46*u);
    }
    if(b.hit)continue;
-   if(b.near){add(pos,pos,.58,1,hot,.85);continue}
    const spark=t<0?0:Math.exp(-t*18),staged=t<0&&age>=.112;
    if(staged){
     const d=.65+.62*gaitEase(-t/.21);
-    add(pos,pos,d,3+10*age,wingCore,gain*.84);
+    add(pos,pos,d,3+10*age,core,gain*.84);
     // A small faceted silhouette remains visible while the trail dies.
     for(let n=0;n<3;n++){
-     const phi=n*2.094+age*3.2;
+     const phi=n*2.094+age*(b.follow?-4.8:3.2);
      point(a0,pos,Math.cos(phi),.27,Math.sin(phi),.74);
      point(a1,pos,0,-1,0,.81);
-     add(a1,a0,.124,-.5,wingCore,gain*1.34);
+     add(a1,a0,.124,-.5,core,gain*1.34);
     }
    }
    if(t>0&&t<.22){
-    add(b.anchor,b.anchor,1+8*t,4+6*t,wingCore,(1-t/.22)*gain);
+    add(b.anchor,b.anchor,1+8*t,4+6*t,core,(1-t/.22)*gain);
    }
-   add(pos,pos,(staged?1.38:1.7)+spark*1.8,1,coral,(.79+spark)*gain);
+   add(pos,pos,(staged?1.38:1.7)+spark*(b.follow?1.15:1.8),1,outer,(.79+spark)*gain);
    add(pos,pos,.77+.26*spark,1,hot,1.6);
-   if(age<.13)add(b.start,b.start,1.3,1,wingCore,1-age/.13);
+   if(age<.13)add(b.start,b.start,1.3,1,core,1-age/.13);
   }
  }
  function update(p){

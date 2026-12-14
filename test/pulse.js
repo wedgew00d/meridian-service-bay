@@ -2,7 +2,14 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const source=['weight','gait','run','boost','jump','pilot','lock','range'].map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n');
 const {rangeState,rangeAdvance,rangeStep,pulseTape}=vm.runInNewContext(source+';({rangeState,rangeAdvance,rangeStep,pulseTape})');
-const deck=(focus=0)=>rangeState(5.624,focus),move=rangeAdvance;
+// Isolate main-fire damage and burst counts in the single-weapon tests.
+const deck=(focus=0)=>{
+ const p=rangeState(5.624,focus);
+ p.combat.support=false;
+ return p;
+};
+const move=rangeAdvance;
+assert.equal(rangeState().combat.support,true);
 for(const hz of [24,30,60,90,120,144]){
  const p=deck();
  move(p,{attack:true},0); // A click entirely between two frames.
@@ -463,7 +470,7 @@ for(const rapid of [true,false]){
 {
  const {skyTape}=vm.runInNewContext(source+';({skyTape})');
  for(const fastAir of [false,true]){
-  const a=deck(),b=deck();a.fastAir=b.fastAir=fastAir;a.combat.support=true;
+  const a=rangeState(5.624,0),b=deck();a.fastAir=b.fastAir=fastAir;
   for(let i=0;i<576;i++){
    for(const p of [a,b])move(p,skyTape(i),rangeStep);
    for(const key of ['x','y','z','vx','vy','vz','fuel','air','arc','stepCount','autoJet','landings'])
@@ -474,9 +481,9 @@ for(const rapid of [true,false]){
    if(i===530)assert(a.arc==='float'&&a.vy>0&&a.combat.beam);
   }
   const f=a.combat;
-  assert.equal(f.auxShots,8);assert.equal(f.auxHits,8);assert.equal(b.combat.auxShots,0);
+  assert.equal(f.auxShots,16);assert.equal(f.auxHits,16);assert.equal(b.combat.auxShots,0);
   assert.equal(f.shots,45);assert.equal(f.hits,45);assert.equal(f.beamHits,2);
-  assert.equal(f.power[0]-b.combat.power[0],16);
+  assert.equal(f.power[0]-b.combat.power[0],32);
  }
  for(const d of [24,30,30.01,34,44.99,45,71]){
   const p=deck(),f=p.combat;f.support=true;p.z=d+9;
@@ -502,7 +509,56 @@ for(const rapid of [true,false]){
   move(p,button,1.6);assert.equal(p.combat.auxShots,0);
  }
  const p=deck(2),f=p.combat;f.support=true;
- move(p,{attackHeld:true},6);assert(f.salvos>=4&&f.wings.length<=4);
+ move(p,{attackHeld:true},6);assert(f.salvos>=4&&f.wings.length<=8);
  move(p,{},1.6);assert.equal(f.auxHits,f.auxShots);assert.equal(f.wings.length,0);
  console.log('Hover, stagger, lock changes, short and high arcs, cleanup and primary input parity OK');
+}
+
+// Every trigger hold is identical with or without support. Only the auxiliary
+// lights, their hit flashes and the training score may differ.
+{
+ const {relayTape}=vm.runInNewContext(source+';({relayTape})');
+ for(const fastAir of [true,false]){
+  const a=rangeState(5.624,0),b=deck();a.fastAir=b.fastAir=fastAir;
+  const batches=[];
+  for(let i=0;i<576;i++){
+   const f=a.combat,n=f.auxShots;
+   for(const p of [a,b])move(p,relayTape(i),rangeStep);
+   for(const k of ['x','y','z','vx','vy','vz','focus','fuel','air','arc','autoJet','stepCount'])
+    assert.equal(a[k],b[k],k+' @ '+i);
+   for(const k of ['kind','shots','hits','chargeTicks','swings','beams','beamHits','chain'])
+    assert.equal(f[k],b.combat[k],k+' @ '+i);
+   if(n!==f.auxShots){
+    const w=f.wings.at(-1);
+    batches.push([i,w.near?'close':w.follow?'low':w.high?'high':'first']);
+   }
+  }
+  assert.deepEqual(batches,[[36,'first'],[88,'low'],[216,'close'],[288,'close'],[360,'high'],[412,'low']]);
+  assert.equal(a.combat.auxShots,24);assert.equal(a.combat.auxHits,24);
+  assert.equal(a.combat.hits,59);assert.equal(a.combat.beamHits,1);
+  assert.equal(a.combat.power[0]-b.combat.power[0],40);
+ }
+ for(const hz of [24,30,60,90,120,144]){
+  const p=deck(),f=p.combat;f.support=true;
+  for(let i=0;i<hz/2;i++)move(p,{attackHeld:true},1/hz);
+  const a=f.wings[0];assert.equal(f.auxShots,4);assert(f.wingFollow);
+  for(let i=0;i<hz/2;i++)move(p,{side:1,boost:i===0,focus:i===0?1:undefined},1/hz);
+  const g=f.wings.filter(w=>w.follow);
+  assert.equal(g.length,4);assert.equal(f.auxShots,8);assert.equal(f.wingFollow,null);
+  assert(Math.abs(g[0].birth-a.birth-52/120)<1e-6);
+  assert(Math.abs(g[0].start.x-a.start.x)>5);
+  assert(g.every(w=>w.target===0&&w.anchor.y<a.anchor.y&&w.wait<a.wait+.1));
+  assert(g[0].arc<0&&a.arc>0);
+  move(p,{},1.2);
+  assert.equal(p.focus,1);assert.equal(f.auxHits,8);
+  assert.equal(f.power[1],0);assert.equal(f.wings.length,0);
+ }
+ const close=deck(),f=close.combat,calls=[];
+ f.support=true;close.z=34;
+ close.auxSocket=(q,side)=>{calls.push([q.time,side]);return {x:q.x+side*3.63,y:q.y+11.55,z:q.z}};
+ move(close,{attackHeld:true},.54);move(close,{},.6);
+ assert.equal(f.auxShots,4);assert.equal(f.auxHits,4);assert.equal(f.wingFollow,null);
+ assert.deepEqual(calls.map(x=>x[1]),[-1,1,-1,1]);
+ assert(calls.every(([t],i)=>!i||Math.abs(t-calls[i-1][0]-.066)<.009));
+ console.log('Two distinct groups, moving emission, retained lock, per-shoulder timing and 24–144 Hz OK');
 }

@@ -155,7 +155,7 @@ function sampleCut(p){
   birth:p.time,target:id,hard:true,slash:true,heavy:b.heavy,id:b.id+71,dx:fx,dy:fy,dz:fz});
 }
 function combatState(){
- return {kind:'pulse',support:false,wingNext:0,wings:[],auxShots:0,auxHits:0,auxBeat:-10,auxTone:0,salvos:0,
+ return {kind:'pulse',support:true,wingNext:0,wingFollow:null,wings:[],auxShots:0,auxHits:0,auxBeat:-10,auxTone:0,salvos:0,
   wasHeld:false,release:null,blade:null,swings:0,cutHits:0,chargedCuts:0,cancels:0,
   cutAt:-10,cutPower:0,cutTarget:-1,buffer:0,ribbon:[],rapid:true,chargeEnabled:true,chargeTicks:0,readyAt:-10,beam:null,beams:0,beamHits:0,
   power:kiteNames.map(()=>0),shots:0,hits:0,run:0,accent:-10,chain:0,frame:0,queue:0,
@@ -379,35 +379,51 @@ function wingVolley(p){
  const f=p.combat,id=p.focus;
  if(!f.support||id<0||!f.wasHeld||f.run<3||p.time<f.wingNext)return;
  const d=kiteRange(p,id),near=d<=30,high=d>=45;
- const side=Math.sin(bodyYaw(p)),front=Math.cos(bodyYaw(p));
- const x=p.x,z=p.z,top=p.y+(near?7.3:10.4)*p.scale/5.624;
  const serial=++f.salvos;
  f.wingNext=p.time+(near?.56:1.46);
+ // A second group belongs to the first lock, but starts from the suit's
+ // later pose. An edge on the attack button cannot cancel the queued group.
+ if(!near)f.wingFollow={id,serial,high,time:p.time+52*rangeStep};
+ emitWings(p,id,serial,near,high,false);
+}
+function emitWings(p,id,serial,near,high,follow){
+ const f=p.combat,yaw=bodyYaw(p),side=Math.sin(yaw),front=Math.cos(yaw);
+ const x=p.x,z=p.z,top=p.y+(follow?8.9:10.4)*p.scale/5.624;
  for(let n=0;n<4;n++){
-  const dir=(n%2?1:-1)*(serial%2?1:-1),outside=n<2;
+  const dir=(n%2?1:-1)*(serial%2?1:-1)*(follow?-1:1),outside=n<2;
   const at=(width,height,depth)=>({x:x+dir*width*front+depth*side,y:top+height,z:z-dir*width*side+depth*front});
-  const start=at(near?1.32:2.25,0,near?1.32:-.24);
-  const anchor=near?start:at(outside?6.7:3.68,outside?2.05:3.96,outside?.48:1.56);
-  const spread=near?0:dir*(outside?5.1:2.15);
-  const wait=near?0:.32+n*.061;
-  f.wings.push({id:++f.auxShots,serial,target:id,near,high,start,anchor,
-   birth:p.time+n*(near?.046:.014),wait,trail:[],at:start,hit:false,
-   flight:near?.116:high?.485:.341,arc:near?.26:high?(outside?9.5:13.5):outside?1.45:4.75,
+  const start=follow?at(3.18,.12,-.42):at(2.25,0,-.24);
+  const anchor=near?start:follow?at(outside?8.3:6.15,outside?-2.72:-.87,outside?.35:1.85):
+   at(outside?6.7:3.68,outside?2.05:3.96,outside?.48:1.56);
+  const spread=near?0:dir*(follow?(outside?7.8:5.4):(outside?5.1:2.15));
+  const wait=near?0:follow?.248+n*.048:.32+n*.061;
+  f.wings.push({id:++f.auxShots,serial,target:id,near,high,follow,dir,start,anchor,
+   birth:p.time+n*(near?.066:follow?.018:.014),wait,trail:[],at:start,hit:false,
+   flight:near?.155:follow?(high?.456:.38):high?.485:.341,
+   arc:near?.48:follow?(outside?-2.7:2.1):high?(outside?9.5:13.5):outside?1.45:4.75,
    sx:spread*front,sz:-spread*side});
  }
 }
+function activeWing(f){
+ const b=f?.wings[f.wings.length-1];
+ return !b?'':b.near?'close':b.follow?'second':'first';
+}
 function advanceWings(p){
- const f=p.combat;
+ const f=p.combat,next=f.wingFollow;
+ if(next&&(!f.support||p.time+1e-9>=next.time)){
+  if(f.support)emitWings(p,next.id,next.serial,false,next.high,true);
+  f.wingFollow=null;
+ }
  for(let j=f.wings.length-1;j>=0;j--){
   const b=f.wings[j],age=p.time-b.birth;
   if(age<0)continue;
-  // The near accents originate on the moving suit on their own beat.
   if(b.near&&!b.lit){
-   const sign=(b.id%2?1:-1)*(b.serial%2?1:-1),ang=bodyYaw(p);
-   b.anchor={x:p.x+1.32*(sign*Math.cos(ang)+Math.sin(ang)),y:p.y+7.3*p.scale/5.624,
-    z:p.z+1.32*(Math.cos(ang)-sign*Math.sin(ang))};
+   // Sample each alternating shoulder at its own emission tick.
+   const a=bodyYaw(p),c=Math.cos(a),s=Math.sin(a);
+   b.start=b.anchor=p.auxSocket?p.auxSocket(p,b.dir):{
+    x:p.x+3.63*b.dir*c+.24*s,y:p.y+11.55+p.scale-5.624,z:p.z+.24*c-3.63*b.dir*s};
   }
-  const tail=b.near?.065:.205;
+  const tail=b.near?.095:b.follow?.174:.205;
   while(b.trail.length&&p.time-b.trail[0].t>tail)b.trail.shift();
   if(b.hit){if(!b.trail.length)f.wings.splice(j,1);continue}
   let at=b.anchor;
@@ -416,16 +432,18 @@ function advanceWings(p){
    at={x:b.start.x+u*(at.x-b.start.x),y:b.start.y+u*(at.y-b.start.y),z:b.start.z+u*(at.z-b.start.z)};
   }else if(age>=b.wait){
    if(!b.lit){
-    b.lit=true;f.auxBeat=p.time;f.auxTone=b.near?0:1+b.id%4;
+    b.lit=true;f.auxBeat=p.time;f.auxTone=b.near?0:(b.follow?5:1)+b.id%4;
    }
    const q=dronePoint(p,b.target),v=gaitSat((age-b.wait)/b.flight);
-   const u=b.near?v:v*(.25+.75*v),arc=Math.sin(v*Math.PI);
-   at={x:at.x+(q.x-at.x)*u+b.sx*arc,y:at.y+(q.y-at.y)*u+b.arc*arc,z:at.z+(q.z-at.z)*u+b.sz*arc};
+   // The low group opens sideways, then curls in below the high fan.
+   const u=b.near?v:b.follow?v*(.45+.55*v):v*(.25+.75*v);
+   const arc=Math.sin(v*Math.PI),fan=b.follow?arc*(1.35-.70*v):arc;
+   at={x:at.x+(q.x-at.x)*u+b.sx*fan,y:at.y+(q.y-at.y)*u+b.arc*arc,z:at.z+(q.z-at.z)*u+b.sz*fan};
    if(v>=1){
     b.hit=true;f.auxHits++;f.power[b.target]+=b.near?1:2;
     f.flash[b.target]=p.time;
     f.bursts.push({...q,birth:p.time,id:500+b.id,target:b.target,hard:false,aux:true,
-     dx:0,dy:b.high?-1:0,dz:0});
+     dx:0,dy:b.high&&!b.follow?-1:0,dz:0});
    }
   }
   if(at!==b.at||!b.trail.length)b.trail.push({...at,t:p.time});
@@ -436,7 +454,7 @@ function resolvePulses(p,i,dt){
  const f=p.combat;
  // Test the travelled segment in world space. A target switch does not steer
  // an already emitted pulse, and the moving camera cannot drag a hit with it.
- if(f.wings.length)advanceWings(p);
+ if(f.wings.length||f.wingFollow)advanceWings(p);
  if(f.bursts.length)f.bursts=f.bursts.filter(h=>p.time-h.birth<.46);
  for(let n=f.rounds.length-1;n>=0;n--){
   const b=f.rounds[n],next=pulseAt({},b,p.time-b.birth);
@@ -956,4 +974,13 @@ function skyTape(i){
   jumpHeld:i>=103&&i<141||i>=417&&i<446||i>=507&&i<559,
   evade:i===190||i===489,
   attackHeld:i>=0&&i<204||i>=307&&i<495};
+}
+
+// One continuous trigger hold: high and low arcs, approach, shoulder bursts,
+// then open the distance, move beneath the second volley and release.
+function relayTape(i){
+ const back=i>=300&&i<344,strafe=i>=448&&i<555;
+ return {focus:i===0?0:undefined,snap:i===0,forward:i>=136&&i<226?1:back?-1:0,
+  side:strafe?1:0,boost:i===300,boostHeld:back,evade:i===448,
+  attackHeld:i>=0&&i<495};
 }
