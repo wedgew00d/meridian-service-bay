@@ -117,6 +117,16 @@ function makeBoostPack(){
    const direction=j?
     (small?V(s*.29,-1,-.16+.55*brake):V(s*.19-.12*j.bank,-1,-.21-.33*drive+.12*brake)):
     small?V(s*.24,-.55-.36*glide,-.96+brake*2.6):V(s*.142,-.32-.16*drive,-1);
+   // Forward-pointing exhaust belongs to the ankle pods. A dorsal nozzle
+   // swept forward would pass through the trunk when braking in mid-air.
+   if(b.vector){
+    if(small||b.vector>0)direction.z-=1.72*b.vector;
+    else direction.x-=s*.33*b.vector;
+   }
+   if(b.reverseAxis<0){
+    if(small)direction.z*=-1;
+    else direction.set(s*.36,-1,-.18);
+   }
    direction.transformDirection(m);base.quaternion.setFromUnitVectors(axial,direction);
    jet.position.copy(base.position).addScaledVector(direction,size*.703);
    jet.scale.setScalar(size);jet.quaternion.copy(base.quaternion);

@@ -71,7 +71,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck light plume air finish optics service propulsion render motion sequence score player adaptive weight gait run boost jump kinematics rig-at12 lab input')
+           'illumination deck light plume air finish optics service propulsion render motion sequence score player adaptive weight gait run boost jump pilot kinematics rig-at12 lab pilot-view input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -85,19 +85,19 @@ js = subprocess.check_output([cmd, '--bundle', '--minify', '--target=es2020', '-
                              input=build.encode()).decode()
 licenses = text('node_modules/three/LICENSE') + '\nfflate 0.8.2\n' + text('FFLATE-LICENSE.txt')
 page = text('src/page.html').replace('/*PREVIEW_CSS*/', preview_css).replace('<!-- PREVIEW -->', preview_body)
-page = page.replace('<div id="stick"', text('src/lab.html') + '<div id="stick"')
+page = page.replace('<div id="stick"', text('src/lab.html') + text('src/pilot.html') + '<div id="stick"')
 page = page.replace('/*BOOT*/', text('src/boot.js'))
 page = page.replace('REFIMAGE', image(P('ref/Meridian-01_Hangar.png' if args.png else 'ref/Meridian-01_Hangar.webp')))
 page = page.replace('/*BUNDLE*/', '\n/*\n' + licenses + '\n*/\n' + js.replace('</script', r'<\/script'))
 output('index.html', page)
-# The lab opens on actual frames of the same motion in script-free readers.
+# The cockpit opens on actual frames of the same motion in script-free readers.
 # Its seven time codes come from the 30 Hz WebGL take in test/capture-lab.py.
-lab_stills = [(0, '待機', '踏み切り前の待機姿勢'), (18, '圧縮', '腰を落として膝を曲げる'), (32, '上昇', '下向きに噴射して上昇'),
-              (51, '頂点', '片膝を引き上げて空中姿勢を保つ'), (72, '降下', '両脚を伸ばして着地に備える'),
-              (82, '着地', '膝と腰で着地の衝撃を吸収'), (96, '復帰', '床を走る蒸気と姿勢の復帰')]
+lab_stills = [(0, '待機', '操縦開始時の待機姿勢'), (24, '歩行', '前進入力で歩き出す'), (37, '走行', '前進を保ち走行へ移る'),
+              (49, '噴射', '走行からブーストへ移行'), (74, '空中', '跳躍中の逆方向入力と追加噴射'),
+              (85, '降下', '着地前に両脚を伸ばす'), (116, '着地', '衝撃を吸収して待機へ戻る')]
 lab_tiles = []
 for i, (frame, label, caption) in enumerate(lab_stills, 1):
-    src = image(P(f'media/jump/{frame:03d}.webp'))
+    src = image(P(f'media/pilot/{frame:03d}.webp'))
     checked = ' checked' if i == 4 else ''
     lab_tiles.append(
         f'<input type="radio" id="cut{i}" name="still" aria-label="{caption}"{checked}>'
@@ -106,12 +106,11 @@ for i, (frame, label, caption) in enumerate(lab_stills, 1):
         f'<figcaption><time>{frame/30:04.1f} s</time>{caption}</figcaption></figure>'
     )
 lab_body = preview_body.replace('\n'.join(shots), '\n'.join(lab_tiles))
-lab_body = lab_body.replace('COLD START', 'MOTION LAB').replace('起動映像の静止画', '全身動作の静止画')
-lab_body = lab_body.replace('公開版を開く', 'ラボの公開版を開く')
+lab_body = lab_body.replace('COLD START', 'PILOT MODE').replace('起動映像の静止画', '全身動作の静止画')
 lab_body = lab_body.replace('/meridian-service-bay/?openExternalBrowser=1', '/meridian-service-bay/motion.html?openExternalBrowser=1')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.6.0', 'AT-12 MOTION LAB · v1.6.0', 1)
-motion = motion.replace('格納庫を描画中…', '全身リグを描画中…')
-assert '片膝を引き上げて空中姿勢を保つ' in motion
+motion = motion.replace('ORBITAL SERVICE BAY · v1.7.0', 'AT-12 PILOT MODE · v1.7.0', 1)
+motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
+assert '走行からブーストへ移行' in motion
 output('motion.html', motion)

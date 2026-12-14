@@ -2,7 +2,7 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import time, os, subprocess, base64, sys
-out=Path(os.getenv('OUT','../jump30'));out.mkdir(exist_ok=True,parents=True)
+out=Path(os.getenv('OUT','../pilot30'));out.mkdir(exist_ok=True,parents=True)
 fps=int(os.getenv('FPS','30'))
 w,h=map(int,os.getenv('SIZE','640x360').split('x'))
 with sync_playwright() as pw:
@@ -10,21 +10,21 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':w,'height':h});p.set_default_timeout(240000)
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
  p.goto(Path('index.html').resolve().as_uri()+'?test=1')
- p.evaluate("""()=>{let q=document.querySelector('#quality');q.value='mid';q.onchange();meridian.motion.enter()}""")
+ p.evaluate("""()=>{let q=document.querySelector('#quality');q.value='mid';q.onchange();meridian.pilot.enter()}""")
  start=time.time()
  for f in range(round(fps*4.8)):
   path=out/('%03d.jpg'%f)
   if path.exists() and not os.getenv('REDRAW'):continue
-  data=p.evaluate("""t=>{labTake(t);return document.getElementById('view').toDataURL('image/jpeg',.995)}""",f/fps)
+  data=p.evaluate("""t=>{pilotTake(t);return document.getElementById('view').toDataURL('image/jpeg',.995)}""",f/fps)
   assert not errors,str(errors)[:800]
   path.write_bytes(base64.b64decode(data.split(',')[1]))
   if f%6==0:print(f,round(time.time()-start,1),flush=True)
  b.close()
 subprocess.run([sys.executable,'test/audio-lab.py'],check=True)
-subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-i','../jump30/servo.wav','-af','afade=t=in:d=0.15,afade=t=out:st=4.48:d=0.32,volume=-1.4dB','-c:a','aac','-b:a','192k','-vf','scale=in_range=full:out_range=tv,fps=30,format=yuv420p','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v160.mp4'],check=True)
+subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-i','../pilot30/servo.wav','-af','afade=t=in:d=0.15,afade=t=out:st=4.48:d=0.32,volume=-1.4dB','-c:a','aac','-b:a','192k','-vf','scale=in_range=full:out_range=tv,fps=30,format=yuv420p','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v170.mp4'],check=True)
 
 # Encode offline fallback images from the WebGL frame sequence.
 if fps==30 and (w,h)==(640,360):
- Path('media/jump').mkdir(exist_ok=True)
- for f in [0,18,32,51,72,82,96]:
-  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-c:v','libwebp','-quality','90','-threads','1',f'media/jump/{f:03d}.webp'],check=True)
+ Path('media/pilot').mkdir(exist_ok=True)
+ for f in [0,24,37,49,74,85,116]:
+  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-c:v','libwebp','-quality','90','-threads','1',f'media/pilot/{f:03d}.webp'],check=True)

@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  def state():return run('meridian.motion.info()')
  def press(k):p.keyboard.press(k)
  def phase():return run('meridian.stats()')
- def tap(id):p.tap('#'+id,timeout=9000)
+ def tap(id):p.tap('#'+id)
  def fit(sel):
   return run("""s=>{
     const a=Array.from(document.querySelectorAll(s)).filter(e=>e.offsetWidth);
@@ -31,7 +31,7 @@ with sync_playwright() as pw:
     }
     return ''
   }""",sel)
- assert run("meridian.version")=='1.6.0'
+ assert run("meridian.version")=='1.7.0'
  run("meridian.select(9);meridian.style(2);meridian.assembly('frame');meridian.channel(2)")
  press("Space");base=phase()
  tap('openLab');assert state()['active'] and phase()['revision']=='full'
@@ -159,7 +159,7 @@ with sync_playwright() as pw:
   tap('labExit');assert not state()['active']
  p.close()
  if os.getenv('LIVE'):
-  p=openPage('motion.html','',480,320)
+  p=openPage('motion.html','?lab=1',480,320)
   p.wait_for_selector('#start',state='hidden')
   assert p.evaluate('meridian.motion.info().active')
   p.click('#labPlay');p.wait_for_function('meridian.motion.info().t>.12')

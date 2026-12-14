@@ -2,6 +2,7 @@
 const labCameraAngles=[-.17,.414,.414-Math.PI/2,.414+Math.PI];
 const labClamp=(x,a,b)=>T.MathUtils.clamp(x,a,b);
 function labCamera(){
+ if(lab.pilot)return pilotCamera();
  const {az,el,zoom,ratio}=lab;
  const side=Math.abs(Math.sin(az));
  let d=Math.min(18.9,10.0/Math.max(.01,side),15/Math.max(.01,-Math.cos(az)));
@@ -69,6 +70,7 @@ function enterLab(){
  labProfile(1);layout();chooseClip(16);prev=performance.now();
 }
 function leaveLab(){
+ if(lab.pilot)return exitPilot(true);
  if(!lab.active)return;
  const s=lab.prior;
  lab.active=false;uniforms.labActive.value=0;placeUnit(0);
@@ -92,6 +94,9 @@ function seekLab(t){
  clock=lab.t+1.2;
  placeUnit(lab.frame.travel);
  labCamera();
+ syncSoles();labLabels();dirty=true;
+}
+function syncSoles(){
  const mat=model.root.matrixWorld;
  for(const s of [-1,1]){
   const sole=lab.frame.contacts[s],pos=sole.centre.clone().applyMatrix4(mat);
@@ -100,9 +105,9 @@ function seekLab(t){
   uniforms[s<0?'padA':'padB'].value.set(pos.x,pos.z,dir.x/d,dir.z/d);
   uniforms.padHeights.value.setComponent(s<0?0:1,sole.low);
  }
- labLabels();dirty=true;
 }
 function tickLab(dt){
+ if(lab.pilot)return pilotUpdate(dt);
  const t=lab.t+dt*lab.rate,end=labClips[lab.index].duration;
  if(t>=end&&!lab.repeat)paused=true;
  seekLab(lab.repeat?t%end:t);
@@ -188,6 +193,8 @@ function labClean(){
  $('labRoot').dataset.drawer='';dirty=true;
 }
 function labKey(e){
+ if(lab.pilot)return pilotKey(e);
+ if(e.code==='KeyP'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){e.preventDefault();if(!e.repeat)enterPilot();return}
  if(e.metaKey||e.ctrlKey||e.altKey)return;
  if(e.code==='Escape'){
   if(lab.clean)labClean();
