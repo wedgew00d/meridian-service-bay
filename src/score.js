@@ -125,9 +125,9 @@ function motionSound(ctx,master,reverb,noise){
   if(!live&&!active)return;
   active=live;
   const flight=live&&lab.pilot;
-  const speed=flight?Math.min(1,Math.abs(flight.v)/5.8):0;
+  const speed=flight?Math.min(1,Math.abs(flight.v)/(flight.field?22:5.8)):0;
   const s=flight?{arm:[speed*.79,speed*.79],pressure:Math.min(1,speed*.62+flight.pose.walk.boost.impact),
-   weight:speed,stop:flight.brake*.46,neck:speed*.21}:live?driveSignature(lab.index,lab.t,lab.response,lab.stride,lab.rig?.profile.scale):{pressure:0,weight:0,neck:0,arm:[0,0],stop:0};
+   weight:speed,stop:(flight.field?flight.braking:flight.brake)*.46,neck:speed*.21}:live?driveSignature(lab.index,lab.t,lab.response,lab.stride,lab.rig?.profile.scale):{pressure:0,weight:0,neck:0,arm:[0,0],stop:0};
   const rpm=live?Math.sqrt(lab.rate):1;
   const apply=(v,hz,amt,tau=.047)=>{
    v.freq.setTargetAtTime(hz,now,tau);
@@ -152,6 +152,10 @@ function motionSound(ctx,master,reverb,noise){
    rush=.55*b.wake+.68*reverse;
    braking=b.brake*.86;
    if(flight){
+    if(flight.field){
+     rush+=.37*speed+.55*flight.streak;
+     thrust+=.14*Math.exp(-12*flight.boostAge);
+    }
     const tap=Math.exp(-flight.footAge*18)*(.27+.58*speed);
     feet[flight.last===1?1:0]=tap;
     const hit=flight.hit*Math.exp(-flight.land*7);

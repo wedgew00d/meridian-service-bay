@@ -104,7 +104,7 @@ function makeBoostPack(){
   const {drive,glide,brake,heat,wake,impact}=b;
   const glow=lab.exhaust?Math.min(1,drive+.33*glide+.14*heat):0;
   const reverse=lab.exhaust?brake:0;
-  flux.set(glow,reverse,lab.wash?wake:0,lab.wash?impact:0);
+  flux.set(glow,reverse,lab.wash&&!lab.pilot?wake:0,lab.wash?impact:0);
   const j=f.gait.jump;
   // x = vertical excursion, y = front radius, z = expansion time, w = jump mode.
   if(j)uniforms.jumpFx.value.set(j.height,j.radius,Math.max(0,j.wave),1);
@@ -119,6 +119,10 @@ function makeBoostPack(){
     small?V(s*.24,-.55-.36*glide,-.96+brake*2.6):V(s*.142,-.32-.16*drive,-1);
    // Forward-pointing exhaust belongs to the ankle pods. A dorsal nozzle
    // swept forward would pass through the trunk when braking in mid-air.
+   if(b.lateral!==undefined){
+    direction.set(s*.22+b.lateral*(small?.82:1.17),-.39-.62*(1.-Math.abs(b.forward)),
+      small?-b.forward+brake*.63:Math.min(-.22,-b.forward));
+   }
    if(b.vector){
     if(small||b.vector>0)direction.z-=1.72*b.vector;
     else direction.x-=s*.33*b.vector;

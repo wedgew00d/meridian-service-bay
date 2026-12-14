@@ -6,7 +6,7 @@ function pilotState(scale=5.624){
  const p={scale,z,v:0,time:0,carry:0,act:'ground',age:0,land:8,dir:1,run:0,
   jumpBuffer:0,jetBuffer:0,jetCool:0,airJet:8,airUsed:false,brake:0,step:null,
   foot:{'-1':z,1:z},last:1,footAge:9,hit:0,lean:0,tilt:0,phase:0,look:0,
-  stepCount:0,landings:0,from:null};
+  stepCount:0,landings:0,from:null,history:[],sequence:0,smokeClock:0};
  p.pose=pilotGround(p);Object.assign(p.pose.walk,{travel:z/scale,speed:0,dir:1,total:2*pilotLimit/scale,stepLength:0});return p;
 }
 function pilotGround(p){
@@ -191,6 +191,15 @@ function pilotTick(p,input){
  }
  Object.assign(pose.walk,{travel:p.z/k,speed:p.v/k,dir:p.dir,total:2*pilotLimit/k,stepLength:0});
  p.pose=pose;
+ const sn=Math.sin(.414),cs=Math.cos(.414),b=pose.walk.boost;
+ p.history=p.history.filter(e=>p.time-e.birth<e.life);
+ if(p.land===0)vaporEvent(p,2,sn*p.z,cs*p.z,0,0,0,p.hit);
+ p.smokeClock-=dt;
+ if(p.smokeClock<=0&&b?.drive>.12){
+  const dir=dash?p.airDir:p.dir;
+  vaporEvent(p,0,sn*p.z,cs*p.z,pose.walk.jump?.height||0,-sn*dir,-cs*dir,b.drive);
+  p.smokeClock=.085;
+ }
 }
 function pilotAdvance(p,input,dt){
  if(input.jump)p.jumpBuffer=.34;

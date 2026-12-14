@@ -1,18 +1,43 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.7.0　2026-12-14**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
+**v1.8.0　2026-12-14**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
 
 同梱の `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
 
+## FLIGHT DECK　軌道試験デッキ（v1.8.0）
+
+[試験場で操縦する](motion.html)　·　[駆動音つきの連続機動を見る（4.8秒）](media/Meridian-v180.mp4)　·　[格納庫の直線コース](motion.html?lane=1)　·　[モーションラボ](motion.html?lab=1)
+
+[![AT-12 の噴射と航跡](media/Meridian-v180.png)](motion.html)
+
+一辺 208 m のデッキを自由に走り、旋回、横滑り、斜め噴射、上昇、空中での切り返しをつなぐ。画面左上のマップは上が北。中央下の EN は噴射と上昇で共用する。移動キーは機体基準で、観察用の側面・正面カメラでも変わらない。
+
+**最初の一周**　W と Shift を長押し。D を足して X を短く押す。Space を長押しして床を離れたら、移動を A に切り替えてもう一度 X。Space を離すと降下する。着地直後に C で止め、V で直前の航跡と床の蒸気を比較できる。再開は C。
+
+| 操作 | PC | タッチ |
+|---|---|---|
+| 前後・左右・斜め | WASD / 矢印 | 左スティック。倒す量で速度調整 |
+| 高速滑走 | 移動中に Shift | スティック外周または「滑走」 |
+| 旋回・俯仰 | Q / E で旋回。背景をドラッグして上下左右 | ボタンのない場所をドラッグ |
+| 地上・空中ブースト | 方向 + X。無入力時は機首方向 | 方向 + ブースト |
+| 跳躍・上昇 | Space を短押しで跳躍、長押しで上昇 | 「跳躍 / 上昇」を押す |
+| コース切替 | B | 左上のコース名。選択すると移動と噴煙をリセット |
+| 脚長・カメラ | L / F | 右上の機体名と視点名 |
+| 噴煙・音 | V / M | 「煙」とスピーカー |
+| 一時停止・初期位置 | C / R | 停止と回転矢印 |
+| ラボ | P / Esc | 「ラボ」。格納庫からは Shift + M またはラボのボタン |
+
+滑走は 16 m/s。短いブースト中は入力によって約 32 m/s まで加速し、最短約 0.26 秒で再噴射できる。1 回の消費は 21.3 EN。上昇は毎秒 33 EN、高度上限は 14 m。残量が少ないときはボタンの下端と中央のゲージが目安になる。速度計は水平速度、高度は跳躍の基準位置。外周の橙線では境界に向かう速度を抑える。平坦な機動試験場で、外の塔や係留施設は遠景。
+
 ## PILOT MODE　リアルタイム操作とモーション遷移（v1.7.0）
 
-[操縦開始](motion.html)　·　[ラボで19本の動作を確認](motion.html?lab=1)　·　[連続動作と駆動音を再生（4.8秒）](media/Meridian-v170.mp4)
+[直線コースで操縦開始](motion.html?lane=1)　·　[ラボで19本の動作を確認](motion.html?lab=1)　·　[連続動作と駆動音を再生（4.8秒）](media/Meridian-v170.mp4)
 
-[![脚長 +16% で前方へブーストする AT-12](media/Meridian-v170.png)](motion.html)
+[![脚長 +16% で前方へブーストする AT-12](media/Meridian-v170.png)](motion.html?lane=1)
 
-`motion.html` を開くと、すぐに機体を動かせる。格納庫からは **Shift + M** でラボを開き、左上の「▶ 操縦」または **P** で切り替える。
+直線コースは `motion.html?lane=1` を開く。起動後の操作は v1.7.0 と共通。V キーで残留する噴煙を比較できる。
 
 **最初の一往復**　D を押して歩き、Shift を重ねる。加速したら X で噴射し、すぐに Space で跳ぶ。上昇中に D と Shift を離し、A と X を押すと逆方向へ空中噴射する。着地したら A で後退。R で最初の位置からやり直せる。
 
@@ -169,7 +194,7 @@
 
 ### 確認と再現
 
-`python build.py` で通常版とラボ直行版を再生成。検証には Node.js と、Python の Playwright、Chromium が必要。ブラウザの場所は `CHROME` で変更できる。
+`python build.py` で格納庫版と試験場直行版を再生成。検証には Node.js と、Python の Playwright、Chromium が必要。ブラウザの場所は `CHROME` で変更できる。
 
 ```sh
 node test/biped.js
@@ -178,6 +203,9 @@ node test/gait.js
 node test/boost.js
 node test/jump.js
 node test/pilot.js
+node test/range.js
+LIVE=1 python test/range.py
+python test/range-fx.py
 LIVE=1 python test/pilot.py
 python test/boost-fx.py
 python test/lab-offline.py
@@ -187,7 +215,7 @@ python test/ignition.py
 python test/player.py
 ```
 
-`python test/capture-lab.py` は `pilotTape` の入力を再生して、歩行から走行、ブースト、跳躍、空中噴射、着地までの4.8秒の映像と駆動音、7枚のプレビューを再出力する。FFmpeg が必要。再収録時は `REDRAW=1` を指定。映像は UI を除き、側面から正面へ回るカメラで毎秒30枚を実描画した。ラボに残した個別のクリップはタイムラインでコマ送り可能。
+`python test/capture-lab.py` は `rangeTape` の入力を再生して、走行から滑走、斜め噴射、跳躍、空中での切り返し、着地までの4.8秒の映像と駆動音、7枚のプレビューを再出力する。FFmpeg が必要。再収録時は `REDRAW=1` を指定。映像は UI を除き、斜め後方から前方へ回るカメラで毎秒30枚を実描画した。ラボに残した個別のクリップはタイムラインでコマ送り可能。
 
 ## 目標画から仕上げた正面デッキ
 

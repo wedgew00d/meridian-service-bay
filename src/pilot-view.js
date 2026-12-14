@@ -1,18 +1,21 @@
 // Keep the clip inspector's clock, settings and manual joint overrides intact.
 const cockpit={active:false,keys:new Set(),touch:new Map(),view:0};
-const pilotNames={idle:'待機',walk:'歩行',run:'走行',boost:'ブースト',brake:'制動',launch:'踏み切り',
+const pilotNames={glide:'滑走',turn:'旋回',lift:'上昇噴射',idle:'待機',walk:'歩行',run:'走行',boost:'ブースト',brake:'制動',launch:'踏み切り',
  rise:'上昇',apex:'頂点',fall:'降下',land:'着地',dash:'空中噴射',limit:'移動限界'};
 const pilotBindings={KeyA:'back',ArrowLeft:'back',KeyD:'go',ArrowRight:'go',ShiftLeft:'run',ShiftRight:'run',Space:'jump',KeyX:'boost'};
 function pilotKeys(){
- const holds=new Set([...cockpit.keys].map(k=>pilotBindings[k]).concat([...cockpit.touch.values()]));
+ const holds=new Set([...cockpit.keys].map(k=>(cockpit.field?rangeBindings:pilotBindings)[k]).concat([...cockpit.touch.values()]));
  for(const el of document.querySelectorAll('#cockpit [data-key]'))el.classList.toggle('held',holds.has(el.dataset.key));
+ if(cockpit.field)return rangeKeys(holds);
  return {axis:Number(holds.has('go'))-Number(holds.has('back')),run:holds.has('run'),jump:cockpit.jump,boost:cockpit.boost};
 }
 function pilotClear(){
+ releaseRangeStick();cockpit.pan=null;cockpit.look=0;
  cockpit.keys.clear();cockpit.touch.clear();cockpit.boost=cockpit.jump=false;pilotKeys();
 }
 function pilotCamera(){
  const p=lab.pilot,j=p.pose.walk.jump,film=cockpit.record;
+ if(p.field)return rangeCamera(p,film);
  const az=film?-.99+.94*gaitEase((p.time-.46)/3.33):cockpit.az;
  const el=film?.04-.13*gaitEase(p.time/3):cockpit.el;
  const short=gaitSat((570-innerHeight)/225);
@@ -27,56 +30,85 @@ function pilotCamera(){
  uniforms.shotFocus.value=d;dirty=true;
 }
 function pilotHUD(){
- const p=lab.pilot,state=pilotStatus(p),speed=Math.abs(p.v)*3.6;
+ const p=lab.pilot,state=p.field?rangeStatus(p):pilotStatus(p),speed=Math.abs(p.v)*3.6;
  const label=(id,str)=>{if($(id).textContent!==str)$(id).textContent=str};
- const airborne=p.act==='jump',ready=airborne?!p.airUsed&&p.age<1.51:p.jetCool<=0;
+ const airborne=p.field?p.air:p.act==='jump',ready=p.field?p.jetCool<=0&&p.fuel>=.213:airborne?!p.airUsed&&p.age<1.51:p.jetCool<=0;
  label('pilotPhase',paused?'一時停止':pilotNames[state]);
  label('pilotCode',paused?'PAUSE':state.toUpperCase());
  label('pilotSpeed',speed.toFixed(1));label('pilotHeight',(p.pose.walk.jump?.height||0).toFixed(2));
  label('pilotThrust',airborne?'空中噴射':'ブースト');
- label('pilotView',['斜め','側面','正面'][cockpit.view]);
+ label('pilotView',(p.field?['追従','側面','正面']:['斜め','側面','正面'])[cockpit.view]);
  label('pilotRatio',lab.ratio===1.16?'脚長 +16%':'AT–12');
- label('pilotRange',p.z.toFixed(1)+' m');
+ label('pilotRange',p.field?'EN '+Math.round(p.fuel*100).toString().padStart(3,'0'):p.z.toFixed(1)+' m');
+ label('pilotTitle',p.field?'FLIGHT DECK':'PILOT MODE');
+ label('runLabel',p.field?'滑走':'走行');
+ label('pilotJump',p.field?'跳躍 / 上昇':'跳躍');
+ $('pilotTrail').setAttribute('aria-pressed',String(cockpit.trail));
+ if(p.field){
+  const heading=((Math.round((Math.PI-p.yaw)*180/Math.PI)%360)+360)%360;
+  label('course',String(heading).padStart(3,'0')+'°');
+  $('radarUnit').style.transform='translate('+p.x/fieldLimit*41+'%,'+p.z/fieldLimit*41+'%) rotate('+heading+'deg)';
+  $('pilotMarker').style.width=p.fuel*100+'%';
+  $('cockpit').classList.toggle('reserve',p.fuel<.213);
+ }
  $('pilotPause').setAttribute('aria-label',paused?'再開':'一時停止');
  $('cockpit').classList.toggle('hold',paused);
  $('pilotBoost').classList.toggle('charging',!ready);
- $('pilotBoost').style.setProperty('--ready',(ready?100:airborne?0:100*(1-p.jetCool/1.29))+'%');
- $('pilotMarker').style.left=(p.z/pilotLimit+1)*50+'%';
+ $('pilotBoost').style.setProperty('--ready',(ready?100:p.field?100*Math.min(p.fuel/.213,gaitSat(1-p.jetCool/.256)):airborne?0:100*(1-p.jetCool/1.29))+'%');
+ if(!p.field)$('pilotMarker').style.left=(p.z/pilotLimit+1)*50+'%';
  $('pilotSound').setAttribute('aria-pressed',$('sound').getAttribute('aria-pressed'));
 }
 function pilotFrame(){
  const p=lab.pilot;
  lab.t=p.time;clock=p.time+1.2;
  lab.frame=lab.rig.sample(()=>p.pose,lab.t,{},true);
- placeUnit(p.z);pilotCamera();syncSoles();pilotHUD();
+ if(p.field){
+  model.root.rotation.y=p.yaw;
+  cockpit.yard.horizon.position.set(-p.x,0,-p.z);
+  uniforms.yardOffset.value.set(p.x,p.z);
+ }
+ syncTrail(p);placeUnit(p.field?0:p.z);pilotCamera();syncSoles();pilotHUD();
 }
 function pilotUpdate(dt){
  const p=lab.pilot;
  const input=pilotKeys();
- pilotAdvance(p,input,dt);cockpit.jump=cockpit.boost=false;
- const az=[-.39,-1.157,.30][cockpit.view];
+ (p.field?rangeAdvance:pilotAdvance)(p,input,dt);cockpit.look=0;cockpit.jump=cockpit.boost=false;
+ const az=(p.field?rangeViews:[-.39,-1.157,.30])[cockpit.view];
  const follow=1-Math.exp(-7*dt);
  cockpit.az+=(az-cockpit.az)*follow;
  cockpit.el+=([-.036,.067,-.071][cockpit.view]-cockpit.el)*follow;
  pilotFrame();
 }
 function pilotReset(){
- pilotClear();lab.pilot=pilotState(lab.rig.profile.scale);
+ pilotClear();cockpit.tick=0;lab.pilot=(cockpit.field?rangeState:pilotState)(lab.rig.profile.scale);
  paused=false;prev=performance.now();pilotFrame();
 }
-function enterPilot(){
+function enterPilot(field){
  if(cockpit.active)return;
  if(!lab.active)enterLab();
  if(!lab.active)return;
+ if(typeof field!=='boolean')field=new URLSearchParams(location.search).get('lane')!=='1';
  cockpit.prior={...lab};cockpit.paused=paused;
- Object.assign(cockpit,{active:true,view:0,az:-.39,el:-.036,record:false});
+ cockpit.env=['airModel','atmo','rig'].map(k=>[k,uniforms[k].value]);
+ for(const [k] of cockpit.env)uniforms[k].value=1;
  Object.assign(lab,{index:16,lock:true,rate:1,exhaust:true,wash:true});
- $('labRoot').hidden=true;$('cockpit').hidden=false;document.activeElement?.blur();
+ $('labRoot').hidden=true;$('cockpit').hidden=false;
+ switchCourse(field);
+}
+function switchCourse(field){
+ document.activeElement?.blur();
+ setRange(field);uniforms.rangeMode.value=field?2:1;
+ $('pilotCourse').value=field?'field':'lane';
+ $('cockpit').classList.toggle('field',field);
+ $('pilotView').title='視点切替　'+(field?'F':'Q');
+ $('pilotMarker').style.cssText='';
+ Object.assign(cockpit,{active:true,field,trail:true,view:0,az:field?0:-.39,el:-.036,record:false});
  pilotReset();
 }
 function exitPilot(bay=false){
  if(!cockpit.active)return;
- pilotClear();cockpit.active=false;cockpit.record=false;delete lab.pilot;
+ pilotClear();cockpit.active=false;cockpit.record=false;delete lab.pilot;setRange(false);
+ for(const [k,v] of cockpit.env)uniforms[k].value=v;
  Object.assign(lab,cockpit.prior);paused=cockpit.paused;
  $('cockpit').hidden=true;$('labRoot').hidden=false;
  if(bay)leaveLab();else{seekLab(lab.t);prev=performance.now()}
@@ -86,6 +118,8 @@ function pilotPause(value=!paused){
  pilotClear();paused=value;prev=performance.now();pilotHUD();dirty=true;
 }
 function pilotChange(action){
+ if(action==='course'){switchCourse(!cockpit.field);return}
+ if(action==='trail'){cockpit.trail=!cockpit.trail;syncTrail(lab.pilot);dirty=true}
  if(action==='pause')pilotPause();
  if(action==='reset')pilotReset();
  if(action==='lab')exitPilot();
@@ -93,7 +127,7 @@ function pilotChange(action){
  if(action==='sound'){sound().then(()=>{if(cockpit.active)pilotHUD()});return}
  if(action==='view'){
   cockpit.view=(cockpit.view+1)%3;
-  if(paused){cockpit.az=[-.39,-1.157,.30][cockpit.view];cockpit.el=[-.036,.067,-.071][cockpit.view];pilotFrame()}
+  if(paused){cockpit.az=(cockpit.field?rangeViews:[-.39,-1.157,.30])[cockpit.view];cockpit.el=[-.036,.067,-.071][cockpit.view];pilotFrame()}
  }
  if(action==='ratio'){
   const ratio=lab.ratio===1?1.16:1,profile=at12Profile(ratio);
@@ -103,8 +137,8 @@ function pilotChange(action){
  if(cockpit.active)pilotHUD();
 }
 function pilotKey(e){
- if(e.altKey||e.ctrlKey||e.metaKey)return;
- const k=pilotBindings[e.code],action={Escape:'lab',KeyP:'lab',KeyQ:'view',KeyR:'reset',KeyL:'ratio',KeyM:'sound',KeyC:'pause',Enter:'pause'}[e.code];
+ if(e.altKey||e.ctrlKey||e.metaKey||e.target===$('pilotCourse'))return;
+ const k=(cockpit.field?rangeBindings:pilotBindings)[e.code],action={Escape:'lab',KeyP:'lab',KeyQ:cockpit.field?null:'view',KeyF:'view',KeyB:'course',KeyV:'trail',KeyR:'reset',KeyL:'ratio',KeyM:'sound',KeyC:'pause',Enter:'pause'}[e.code];
  if(!k&&!action)return;
  e.preventDefault();
  if(e.repeat)return;
@@ -115,6 +149,8 @@ function pilotKey(e){
  pilotKeys();
 }
 function setupPilot(){
+ setupRange();
+ $('pilotCourse').onchange=e=>{if(cockpit.active)switchCourse(e.target.value==='field')};
  $('openPilot').onclick=enterPilot;
  for(const b of document.querySelectorAll('#cockpit [data-action]'))b.onclick=()=>{b.blur();pilotChange(b.dataset.action)};
  for(const b of document.querySelectorAll('#cockpit [data-key]')){
@@ -137,13 +173,17 @@ function pilotInfo(){
  if(!cockpit.active)return {active:false};
  const p=lab.pilot;
  return {active:true,paused,t:p.time,z:p.z,velocity:p.v,height:p.pose.walk.jump?.height||0,
-  state:pilotStatus(p),ratio:lab.ratio,view:cockpit.view,steps:p.stepCount,landings:p.landings,low:[lab.frame.contacts[-1].low,lab.frame.contacts[1].low]};
+  field:!!p.field,x:p.x,yaw:p.yaw,energy:p.fuel,trail:uniforms.trailCount.value,
+  state:p.field?rangeStatus(p):pilotStatus(p),ratio:lab.ratio,view:cockpit.view,steps:p.stepCount,landings:p.landings,low:[lab.frame.contacts[-1].low,lab.frame.contacts[1].low]};
 }
 function pilotTake(t){
  if(!cockpit.active)enterPilot();
  cockpit.record=true;
  const n=Math.round(t*120);
  if(!cockpit.tick||n<cockpit.tick){pilotReset();cockpit.tick=0}
- while(cockpit.tick<n)pilotAdvance(lab.pilot,pilotTape(cockpit.tick++),pilotStep);
+ while(cockpit.tick<n){
+  if(cockpit.field)rangeAdvance(lab.pilot,rangeTape(cockpit.tick++),rangeStep);
+  else pilotAdvance(lab.pilot,pilotTape(cockpit.tick++),pilotStep);
+ }
  pilotFrame();render(clock,true);
 }

@@ -41,7 +41,7 @@ function createBiped(T,profile){
    const [width,length,depth]=profile.pad;
    const radius=length*Math.cos(profile.toeOut)+width*Math.abs(Math.sin(profile.toeOut));
    const z=depth*Math.cos(profile.toeOut)+(p>0?radius:-radius);
-   goal.x=s*profile.track;
+   goal.x=s*profile.track+(spec.stepX||0)*scale;
    goal.y+=A.y*(Math.cos(p)-1)+z*Math.sin(p);
    goal.z+=A.y*Math.sin(p)+z*(1-Math.cos(p));
   }
@@ -103,7 +103,7 @@ function createBiped(T,profile){
    const bend=deg=>quat().setFromAxisAngle(normal,deg*toRad);
    const q1=(lock?swing:quat()).multiply(bend(values[hipId]));
    const q2=q1.clone().multiply(bend(-values[kneeId]));
-   const q3=lock?turn(pitch,0,0):q2.clone().multiply(bend(values[ankleId]));
+   const q3=lock?turn(pitch,(targets[s].heading||0)/toRad,0):q2.clone().multiply(bend(values[ankleId]));
    const thigh=transforms[hipId]=rotate(H,q1,h);
    const k=joints[kneeId]=K.clone().applyMatrix4(thigh);
    const shin=transforms[kneeId]=rotate(K,q2,k);

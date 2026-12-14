@@ -31,7 +31,9 @@ function textureNoise(){
 }
 const capture=target(8,8,true,true),reflection=target(8,8,false,true),shadows=target(2048,2048,true,false);
 const airTarget=new T.WebGLRenderTarget(2,2,{depthBuffer:false,type:hdr?T.HalfFloatType:T.UnsignedByteType,minFilter:T.NearestFilter,magFilter:T.NearestFilter});
-const uniforms={jumpFx:{value:new T.Vector4()},boostFlux:{value:new T.Vector4(0,0,0,0)},boostZone:{value:new T.Vector4()},labActive:{value:0},padA:{value:new T.Vector4()},padB:{value:new T.Vector4()},padHeights:{value:new T.Vector2()},
+const trailVectors=()=>({value:Array.from({length:32},()=>new T.Vector4())});
+const uniforms={yardOffset:{value:new T.Vector2()},trailCount:{value:0},rangeMode:{value:0},trailA:trailVectors(),trailB:trailVectors(),
+ jumpFx:{value:new T.Vector4()},boostFlux:{value:new T.Vector4(0,0,0,0)},boostZone:{value:new T.Vector4()},labActive:{value:0},padA:{value:new T.Vector4()},padB:{value:new T.Vector4()},padHeights:{value:new T.Vector2()},
  ventAge:{value:-5},startClock:{value:-1},powerSpin:{value:0},eyeLight:{value:new T.Vector2()},busPoint:{value:V()},eyePoint:{value:V()}};
 for(const [key,value] of Object.entries({...lightField(),finalPass:1,plateMarks:plateWear(),deckFX:1,wetPower:1,grainPower:1,alloyPower:1,runwayPower:1,useMS:1,shotFocus:18,manualFocus:0,airSize:new T.Vector2(),airRT:airTarget.texture,airModel:1,steamPower:1,dustPower:1,hazePower:1,turbulence:airField(),tm:0,look:0,hasMirror:1,mirrorPass:0,atmo:1,ao:1,quality:1,lightFX:1,ev:.785,nearZ:cam.near,farZ:cam.far,
  fullBay:1,legend:serviceInk(),transfers:labelMap(),smap:shadows.depthTexture,noiseMap:textureNoise(),sunVP:new T.Matrix4().multiplyMatrices(lampCam.projectionMatrix,lampCam.matrixWorldInverse),
@@ -116,11 +118,14 @@ function sync(){
 }
 function render(t,force=false){
  animate(t);sync();renderer.info.reset();
+ const field=lab.pilot?.field&&cockpit.yard,world=field?field.yard:scene;
  lamps.visible=false;
  if(force||lab.active||Math.abs(t-lastShadow)>.158){
    lastShadow=t;
    orbit.visible=deck.visible=ceiling.visible=sun.visible=false;
-   pack.flames.visible=false;service.fx.visible=false;scene.overrideMaterial=shadowMat;renderer.setRenderTarget(shadows);renderer.render(scene,lampCam);scene.overrideMaterial=null;service.fx.visible=true;pack.flames.visible=true;
+   if(field)field.horizon.visible=field.sky.visible=false;
+   pack.flames.visible=false;service.fx.visible=false;world.overrideMaterial=shadowMat;renderer.setRenderTarget(shadows);renderer.render(world,lampCam);world.overrideMaterial=null;service.fx.visible=true;pack.flames.visible=true;
+   if(field)field.horizon.visible=field.sky.visible=true;
    orbit.visible=deck.visible=ceiling.visible=sun.visible=true;
  }
  lamps.visible=!!(uniforms.rig.value&&uniforms.finalPass.value&&uniforms.lightFX.value&&uniforms.cinema.value);
@@ -131,22 +136,23 @@ function render(t,force=false){
   mirrorCam.up.copy(u);mirrorCam.lookAt(v.add(mirrorCam.position));mirrorCam.projectionMatrix.copy(cam.projectionMatrix);
   mirrorCam.updateMatrixWorld();
   uniforms.mirrorVP.value.multiplyMatrices(mirrorCam.projectionMatrix,mirrorCam.matrixWorldInverse);
-  uniforms.reflectMap.value=null;deck.visible=false;
-  renderer.setRenderTarget(reflection);renderer.render(scene,mirrorCam);
+  uniforms.reflectMap.value=null;deck.visible=false;if(field)field.floor.visible=false;
+  renderer.setRenderTarget(reflection);renderer.render(world,mirrorCam);
+  if(field)field.floor.visible=true;
   deck.visible=true;uniforms.reflectMap.value=reflection.texture;
  }
  cam.layers.set(uniforms.diagnostic.value?1:0);
  const develop=optics.prepare();
  const particlesInScene=develop&&uniforms.airModel.value&&uniforms.rig.value&&uniforms.atmo.value&&uniforms.dustPower.value>0;
  if(particlesInScene)scene.add(specks);
- renderer.setRenderTarget(capture);renderer.render(scene,cam);
+ renderer.setRenderTarget(capture);renderer.render(world,cam);
  if(particlesInScene)scene.remove(specks);
  if(uniforms.airModel.value&&uniforms.rig.value&&uniforms.atmo.value&&!uniforms.diagnostic.value){
-  if(!develop&&uniforms.dustPower.value>0){
+  if(!field&&!develop&&uniforms.dustPower.value>0){
    renderer.autoClear=false;
    try{renderer.render(specks,cam)}finally{renderer.autoClear=true}
   }
-  if(uniforms.volumeOn.value&&uniforms.steamPower.value>0){vapour.sample(t);uniforms.draft.value=projection.active?0:wind.update(t)}
+  if(!field&&uniforms.volumeOn.value&&uniforms.steamPower.value>0){vapour.sample(t);uniforms.draft.value=projection.active?0:wind.update(t)}
   renderer.setRenderTarget(airTarget);renderer.render(atmosphere,outCam);
  }
  if(develop)optics.develop();

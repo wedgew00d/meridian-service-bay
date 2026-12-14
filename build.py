@@ -71,7 +71,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck light plume air finish optics service propulsion render motion sequence score player adaptive weight gait run boost jump pilot kinematics rig-at12 lab pilot-view input')
+           'illumination deck light plume air finish optics service propulsion range-deck render motion sequence score player adaptive weight gait run boost jump pilot range kinematics rig-at12 lab pilot-view range-view input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -92,12 +92,12 @@ page = page.replace('/*BUNDLE*/', '\n/*\n' + licenses + '\n*/\n' + js.replace('<
 output('index.html', page)
 # The cockpit opens on actual frames of the same motion in script-free readers.
 # Its seven time codes come from the 30 Hz WebGL take in test/capture-lab.py.
-lab_stills = [(0, '待機', '操縦開始時の待機姿勢'), (24, '歩行', '前進入力で歩き出す'), (37, '走行', '前進を保ち走行へ移る'),
-              (49, '噴射', '走行からブーストへ移行'), (74, '空中', '跳躍中の逆方向入力と追加噴射'),
-              (85, '降下', '着地前に両脚を伸ばす'), (116, '着地', '衝撃を吸収して待機へ戻る')]
+lab_stills = [(0, '待機', '軌道試験デッキで待機'), (24, '滑走', '走りから滑走、前方噴射へ'), (37, '旋回', '右へ旋回して進路を変える'),
+              (49, '横移動', '切り返した後も床に残る噴煙'), (74, '上昇', '床を離れて上昇する機体'),
+              (85, '空中', '左へ切り返して空中噴射'), (116, '着地', '両脚で着地し、衝撃の輪が広がる')]
 lab_tiles = []
 for i, (frame, label, caption) in enumerate(lab_stills, 1):
-    src = image(P(f'media/pilot/{frame:03d}.webp'))
+    src = image(P(f'media/range/{frame:03d}.webp'))
     checked = ' checked' if i == 4 else ''
     lab_tiles.append(
         f'<input type="radio" id="cut{i}" name="still" aria-label="{caption}"{checked}>'
@@ -106,11 +106,11 @@ for i, (frame, label, caption) in enumerate(lab_stills, 1):
         f'<figcaption><time>{frame/30:04.1f} s</time>{caption}</figcaption></figure>'
     )
 lab_body = preview_body.replace('\n'.join(shots), '\n'.join(lab_tiles))
-lab_body = lab_body.replace('COLD START', 'PILOT MODE').replace('起動映像の静止画', '全身動作の静止画')
+lab_body = lab_body.replace('COLD START', 'FLIGHT DECK').replace('起動映像の静止画', '全身動作の静止画')
 lab_body = lab_body.replace('/meridian-service-bay/?openExternalBrowser=1', '/meridian-service-bay/motion.html?openExternalBrowser=1')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.7.0', 'AT-12 PILOT MODE · v1.7.0', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.8.0', 'AT-12 FLIGHT DECK · v1.8.0', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
-assert '走行からブーストへ移行' in motion
+assert '切り返した後も床に残る噴煙' in motion
 output('motion.html', motion)

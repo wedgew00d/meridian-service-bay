@@ -12,7 +12,7 @@ with sync_playwright() as pw:
   p.set_default_timeout(150000)
   p.goto(Path('motion.html').resolve().as_uri()+url)
   return p
- p=create('?test=1',1280,720)
+ p=create('?test=1&lane=1',1280,720)
  run=p.evaluate
  def step(t=0):return run('dt=>pilotStep(dt)',t)
  k=p.keyboard
@@ -70,7 +70,7 @@ with sync_playwright() as pw:
  print('simultaneous touch, audio and return OK',flush=True)
  p.close()
  if os.getenv('LIVE'):
-  p=create('',568,320)
+  p=create('?lane=1',568,320)
   p.wait_for_selector('#start',state='hidden')
   assert p.evaluate('meridian.pilot.info().active')
   p.keyboard.down('d');p.wait_for_function('meridian.pilot.info().velocity>.3')

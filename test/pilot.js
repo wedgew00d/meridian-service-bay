@@ -1,5 +1,5 @@
 const T=require('three'),fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=['arms','legs','weight','gait','run','boost','jump','pilot','kinematics','rig-at12'].map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n');
+const source=['arms','legs','weight','gait','run','boost','jump','pilot','range','kinematics','rig-at12'].map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n');
 const {at12Profile,createBiped,pilotState,pilotAdvance,pilotStatus,pilotLimit,pilotStep,pilotTape}=vm.runInNewContext(source+'\n;({at12Profile,createBiped,pilotState,pilotAdvance,pilotStatus,pilotLimit,pilotStep,pilotTape})');
 const exercise=t=>({axis:t<3.7?1:t<4.5?0:t<7.5?-1:0,run:t>.6&&t<3.7||t>5.8&&t<7,
  boost:t===1.35||t===3||t===5,jump:t===1.95||t===6});

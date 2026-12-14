@@ -73,12 +73,59 @@
  #cockpit .read{display:none}
  #cockpit .pbrand{display:none}
 }
+#courseBox,#rangeStick,#courseHint,#cockpit.field [data-key=back],#cockpit.field [data-key=go]{display:none}
+#cockpit.field{--dial:clamp(96px,9vw,126px);background:linear-gradient(#02091499,transparent 23%,transparent 61%,#030d18cf)}
+#cockpit.field .pad.left{align-items:end;gap:15px}
+#cockpit.field .read.left{bottom:calc(var(--b) + var(--dial) + 12px)}
+#cockpit.field #rangeStick{display:grid;place-items:center;width:var(--dial);height:var(--dial);border-radius:50%;background:radial-gradient(circle,#0b1c269e 0 44%,#6cd9ff3a 44% 46%,#0a2639b8 47% 62%,#7ddcff4f 63% 65%,#0b18236e 66%),linear-gradient(transparent 49%,#b6edff55 50%,transparent 51%),linear-gradient(90deg,transparent 49%,#b6edff55 50%,transparent 51%);border:1px solid #bcecff9c;touch-action:none;cursor:grab}
+#rangeKnob{width:33%;height:33%;background:#173445;border:2px solid var(--ice);border-radius:50%;box-shadow:0 2px 11px #0007;display:grid;place-items:center}
+#rangeKnob:before{content:"";width:21%;height:21%;background:var(--ice);border-radius:50%}
+#rangeStick.fast #rangeKnob{background:#b5752e;border-color:var(--gold)}
+#cockpit.field .lane{height:5px;background:#99eaff38;border:0;margin:9px 0 0}
+#cockpit.field .lane:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(21.3% - 2px),#051727 0 21.3%)}
+#cockpit.field #pilotMarker{transform:none;left:0;height:100%}
+#cockpit.field.reserve #pilotMarker{background:var(--gold)}
+#cockpit.field #courseHint{display:block;margin-top:13px;text-align:center;color:#daedf8;font:11px monospace;letter-spacing:.06em}
+#cockpit.field #courseBox{position:absolute;display:flex;align-items:center;gap:9px;top:calc(var(--top) + 61px);left:var(--x);font:12px monospace;text-shadow:0 2px 5px #000;line-height:1.7}
+#courseBox small{display:block;font:9px monospace;color:#c2e6fb;letter-spacing:.12em}
+#courseBox .map{width:66px;height:66px;border:1px solid #a5ecfc77;background:linear-gradient(90deg,transparent 49%,#bbddee66 50%,transparent 51%),linear-gradient(transparent 49%,#bbddee66 50%,transparent 51%),radial-gradient(circle,#234258ae 0 23%,#d4f4ff99 24%,#071b2dae 26%);border-radius:3px}
+#radarUnit{width:100%;height:100%;display:grid;place-items:center}
+#radarUnit:before{content:"";display:block;width:11px;height:14px;clip-path:polygon(50% 0,100% 100%,50% 74%,0 100%);background:var(--ice)}
+#cockpit #pilotTrail{font-size:11px;min-width:30px}
+@media(max-width:990px),(max-height:550px){
+ #cockpit.field{--dial:88px}
+ #cockpit.field #courseBox{top:calc(var(--top) + 48px)}
+ #cockpit.field .map{height:46px;width:46px}
+ #cockpit.field #courseHint{font-size:9px;letter-spacing:0}
+ #cockpit.field .pad.left{gap:7px}
+}
+@media(pointer:coarse){#cockpit.field #courseHint{font-size:0}#cockpit.field #courseHint:after{content:"外周で滑走　／　ドラッグで旋回";font:10px system-ui}}
+@media(max-width:660px){
+ #cockpit.field{--dial:clamp(67px,20vw,85px)}
+ #cockpit.field #courseBox{left:auto;right:var(--x);top:calc(var(--top) + 49px)}
+ #cockpit.field .read{bottom:calc(var(--b) + var(--dial) + 7px)}
+ #cockpit.field .track{bottom:calc(var(--b) + var(--dial) + 39px)}
+ #cockpit.field #pilotJump{font-size:10px}
+ #cockpit #pilotTrail{padding:0 4px;min-width:21px}
+}
+@media(max-width:660px) and (max-height:490px){
+ #cockpit.field #courseBox{left:var(--x);right:auto}
+ #cockpit.field .track{bottom:auto}
+ #cockpit.field #courseHint{display:none}
+}
+#cockpit .courseSelect{position:relative;display:flex;align-items:center;gap:8px}
+#cockpit .courseSelect:after{content:"";display:block;width:6px;height:6px;border:solid var(--ice);border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+#cockpit .courseSelect:focus-within{outline:1px solid var(--ice)}
+#pilotCourse{position:absolute;width:100%;height:100%;inset:0;opacity:0;cursor:pointer;touch-action:manipulation}
+@media(max-width:660px){#cockpit .courseSelect{gap:4px;letter-spacing:.102em}}
 </style>
 <section id="cockpit" hidden aria-label="AT-12 操縦">
- <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.7.0</small><strong>PILOT MODE</strong></div></div>
+ <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.8.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
+ <div id="courseBox"><div class="map"><div id="radarUnit"></div></div><div><small>FD / 208 M</small><output id="course"></output></div></div>
  <div class="pnav">
   <button id="pilotRatio" data-action="ratio" title="脚長切替　L">AT–12</button>
   <button id="pilotView" data-action="view" title="視点切替　Q">斜め</button>
+  <button id="pilotTrail" data-action="trail" title="噴煙の表示　V">煙</button>
   <button id="pilotSound" data-action="sound" aria-label="サウンド" title="サウンド　M"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/><path class="mute" d="m3 3 18 18"/></svg></button>
   <button id="pilotPause" data-action="pause" title="再生・停止　C"><svg viewBox="0 0 24 24"><path class="stop" d="M8 5v14m8-14v14" stroke-width="4"/><path class="play" d="M6 4v16l14-8z"/></svg></button>
   <button data-action="reset" title="初期位置へ　R" aria-label="初期位置"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 4v7h7"/></svg></button>
@@ -87,13 +134,14 @@
  <div class="read left"><small>SPEED</small><output id="pilotSpeed">0.0</output><b>km/h</b></div>
  <div class="read right"><small>ALT</small><output id="pilotHeight">0.00</output><b>m</b></div>
  <div class="pad left">
+  <div id="rangeStick" role="group" aria-label="移動スティック　外周で滑走"><div id="rangeKnob"></div></div>
   <button data-key="back" aria-label="後退"><svg viewBox="0 0 24 24"><path d="m16 4-8 8 8 8"/></svg><kbd>A</kbd></button>
   <button data-key="go" aria-label="前進"><svg viewBox="0 0 24 24"><path d="m8 4 8 8-8 8"/></svg><kbd>D</kbd></button>
-  <button data-key="run"><svg viewBox="0 0 24 24"><path d="M3 17h5M2 12h9m-6-5h9m0-4 7 9-7 9"/></svg><span>走行</span><kbd>SHIFT</kbd></button>
+  <button data-key="run"><svg viewBox="0 0 24 24"><path d="M3 17h5M2 12h9m-6-5h9m0-4 7 9-7 9"/></svg><span id="runLabel">走行</span><kbd>SHIFT</kbd></button>
  </div>
- <div class="track"><div><output id="pilotPhase">待機</output><span id="pilotCode">IDLE</span><output id="pilotRange"></output></div><div class="lane"><i id="pilotMarker"></i></div></div>
+ <div class="track"><div><output id="pilotPhase">待機</output><span id="pilotCode">IDLE</span><output id="pilotRange"></output></div><div class="lane"><i id="pilotMarker"></i></div><span id="courseHint">WASD 移動　 /　 Q E・ドラッグ 旋回</span></div>
  <div class="pad right">
   <button data-key="boost" id="pilotBoost"><svg viewBox="0 0 24 24"><path d="m3 4 8 8-8 8M12 4l8 8-8 8"/></svg><span id="pilotThrust">ブースト</span><kbd>X</kbd></button>
-  <button data-key="jump"><svg viewBox="0 0 24 24"><path d="m4 12 8-8 8 8M12 4v14M6 21h12"/></svg><span>跳躍</span><kbd>SPACE</kbd></button>
+  <button data-key="jump"><svg viewBox="0 0 24 24"><path d="m4 12 8-8 8 8M12 4v14M6 21h12"/></svg><span id="pilotJump">跳躍</span><kbd>SPACE</kbd></button>
  </div>
 </section>

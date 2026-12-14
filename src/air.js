@@ -82,6 +82,62 @@ float vapour(vec3 p,float id){
  float jet=exp(-rr*.83)*(.098+1.97*detail*detail)*life*(.68+.64*surge)*(1.39-.66*side);
  return jet*(1.-smoothstep(1.22,1.64,length(p.xz-mid)));
 }
+uniform vec2 yardOffset;
+uniform int trailCount;
+uniform float rangeMode;
+uniform vec4 trailA[32],trailB[32];
+// Clip each expanding ellipsoid against the actual surface. Extinction
+// is integrated only on the visible chord. A gust can't delete an old wake.
+void wakes(vec3 ray,float depth,inout vec3 L,inout float through){
+ for(int i=0;i<32;++i){
+  if(i>=trailCount)break;
+  vec4 a=trailA[i],b=trailB[i];
+  float t=a.w,age=sqrt(t),ring=step(1.5,b.w),blast=step(.5,b.w);
+  float size=mix(.73,1.18,blast);
+  float radius=1.28*size+age*mix(2.65,7.9,ring);
+  vec3 c=a.xyz,origin=c;
+  if(rangeMode>1.5)origin.xz+=yardOffset;
+  float seed=dot(origin.xz,vec2(.745,-1.279));
+  c.xz+=vec2(-b.y,b.x)*(.56+.71*age)*sin(seed);
+  c.xz+=b.xy*(.74+age*1.47)+vec2(.97,-.47)*t;
+  c.y+=mix(.77,.27,ring)+t*mix(1.55,.74,ring)+age*.4*sin(seed);
+  vec3 inv=1./vec3(radius,(.78+1.66*age)*mix(size,.71,ring),radius);
+  vec3 dir=ray*inv,o=(eye-c)*inv;
+  float dd=dot(dir,dir),l=-dot(o,dir)/dd;
+  vec3 axis=o+dir*l;
+  float rr=1.-dot(axis,axis);
+  if(rr<=0.)continue;
+  float halfSpan=sqrt(rr/dd);
+  float start=max(l-halfSpan,0.),end=min(depth,l+halfSpan);
+  if(end<=start)continue;
+  float stride=(end-start)*.125,mass=0.,brightness=0.;
+  for(int j=0;j<8;++j){
+   vec3 q=eye+ray*(start+(float(j)+.5)*stride)-c;
+   vec3 cell=q*inv;
+   vec3 flow=q*(.142-.045*age)+origin*.107+vec3(t*.19,-t*.37,t*.08);
+   float eddy=fb(flow*.8)-.5;
+   cell.y-=.91*eddy;
+   cell.xz+=b.xy*(.34*eddy-.07);
+   float shell=max(0.,1.-dot(cell,cell));
+   if(ring>.5){
+    float band=(length(q.xz)-radius*.76)/(.56+age*1.45)-1.18*eddy;
+    shell=max(0.,1.-cell.y*cell.y-band*band);
+   }
+   float curl=fb(flow.yzx*.63)-.5;
+   float n=.65*fb(flow+vec3(curl,eddy,-curl)*.44)+.35*fb(flow*2.67-curl*.35);
+   float rho=shell*shell*(.053+2.3*smoothstep(.436,.617,n))*
+     smoothstep(.0,.33,q.y+c.y);
+   mass+=rho;
+   brightness+=rho*(.79+.55*cell.y+.76*curl);
+  }
+  float fade=smoothstep(0.,.037,t)*(1.-smoothstep(.08,1.,t));
+  float opacity=1.-exp(-mass*stride*fade*b.z*(.89+.37*ring)/(1.+1.68*t));
+  vec3 tint=vec3(.53,.68,.81)*brightness/max(.001,mass);
+  tint+=vec3(.14,.57,1.)*(1.-ring)*exp(-9.*t);
+  L+=through*opacity*tint;
+  through*=1.-opacity;
+ }
+}
 void main(){
  vec4 world=worldFromClip*vec4(v*2.-1.,texture2D(dep,v).r*2.-1.,1.);
  vec3 delta=world.xyz/world.w-eye;
@@ -90,6 +146,8 @@ void main(){
  float jitter=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
  vec3 L=vec3(0.);
  float through=1.;
+ if(trailCount>0)wakes(d,hit,L,through);
+ if(rangeMode>1.5){gl_FragColor=vec4(sqrt(max(L,vec3(0.))),through);return;}
  vec3 sun=normalize(vec3(-.34,1.,-.39));
  // March a sheared box around the skylights, not the whole frustum.
  vec2 span=bounds(vec3(skylight(eye)+vec2(2.,9.12),eye.y-9.13),

@@ -7,12 +7,12 @@ with sync_playwright() as pw:
  p=b.new_page(java_script_enabled=False,viewport={'width':390,'height':844},has_touch=True)
  p.route('https://**',lambda r:r.abort())
  p.goto(Path('motion.html').resolve().as_uri())
- assert 'PILOT MODE' in p.title()
- assert '走行からブーストへ移行' in p.locator('#start figure:visible').inner_text()
+ assert 'FLIGHT DECK' in p.title()
+ assert '切り返した後も床に残る噴煙' in p.locator('#start figure:visible').inner_text()
  for i in range(1,8):
   p.tap(f'label[for=cut{i}]')
   assert p.locator('#start figure:visible img').evaluate('img=>img.naturalWidth===640&&img.naturalHeight===360')
   assert p.locator('#start figure:visible').count()==1
- assert '衝撃を吸収して待機へ戻る' in p.locator('#start figure:visible').inner_text()
+ assert '両脚で着地し、衝撃の輪が広がる' in p.locator('#start figure:visible').inner_text()
  print('Seven offline poses OK')
  b.close()
