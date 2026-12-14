@@ -9,7 +9,7 @@ with sync_playwright() as pw:
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.on('console',lambda e:errors.append(e.text) if e.type=='error' else None)
- p.goto(Path('motion.html').resolve().as_uri()+'?test=1')
+ p.goto(Path('motion.html').resolve().as_uri()+'?test=1&free=1')
  run=p.evaluate
  def snap(code='pilotRender()'):
   data=run('()=>{'+code+';return document.querySelector("#view").toDataURL()}')

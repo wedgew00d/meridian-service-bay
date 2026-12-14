@@ -5,9 +5,9 @@ const hoverSpeed=12,fastHover=16,groundRecharge=1.65,airRecharge=.26;
 const boostCost=.213,cruiseDrain=.285,cruiseSpeed=29;
 const radialClamp=(x,z,max=1)=>{const k=Math.min(1,max/(Math.hypot(x,z)||1));return [x*k,z*k]};
 const slew=(a,b,d)=>a+Math.max(-d,Math.min(d,b-a));
-function rangeState(scale=5.624){
+function rangeState(scale=5.624,focus=-1){
  const p=pilotState(scale);
- Object.assign(p,{field:true,x:0,z:43,y:0,vx:0,vz:0,vy:0,yaw:Math.PI,turn:0,steer:0,
+ Object.assign(p,{field:true,focus:-1,lastFocus:0,lockMix:0,nearFocus:0,panBias:0,aimPitch:0,x:0,z:43,y:0,vx:0,vz:0,vy:0,yaw:Math.PI,turn:0,steer:0,
   fuel:1,refill:0,boost:0,linked:false,sustain:false,needsRelease:false,boostDir:[0,-1],boostAge:5,jumpAge:4,
   pending:-1,air:false,lift:false,
   bank:0,surge:0,camYaw:Math.PI,arc:'',carryJump:false,
@@ -15,6 +15,7 @@ function rangeState(scale=5.624){
   impulseAge:4,kickX:0,kickZ:0,impulse:0,stopAge:4,stopPower:0,brace:0,
   followX:0,followZ:0,stepLean:0,floatPose:0,coastPose:0,
   tiltCam:0,frontSpeed:0,rightSpeed:0,vent:0,glide:0,angular:0,braking:0,streak:0});
+ if(focus>=0)selectKite(p,focus,true);
  p.pose=rangePose(p,0,0);return p;
 }
 // Particles never inherit a pose after emission. Radius, motion and alpha
@@ -79,12 +80,16 @@ function rangeTick(p,i){
  p.refill-=dt;p.airJet+=dt;p.boostAge+=dt;p.jumpAge+=dt;p.smokeClock-=dt;
  p.history=p.history.filter(e=>p.time-e.birth<e.life);
  const yaw0=p.yaw;
- p.turn=slew(p.turn,(i.turn||0)*2.38,dt*19);
- p.yaw-=dt*p.turn;
- // Consume pointer rotation over fixed ticks. Keep some angular lag on the chase mount.
- const delta=Math.max(-.036,Math.min(.036,p.steer*(1-Math.exp(-dt*31))));
- p.yaw-=delta;p.steer-=delta;
- p.camYaw+=(p.yaw-p.camYaw)*(1-Math.exp(-dt*12));
+ p.lockMix=slew(p.lockMix,p.focus>=0?1:0,dt*2.9);
+ const target=p.focus>=0?trackKite(p,i,dt):null;
+ if(!target){
+  p.turn=slew(p.turn,(i.turn||0)*2.38,dt*19);
+  p.yaw-=dt*p.turn;
+  // Consume pointer rotation over fixed ticks. Keep some angular lag on the chase mount.
+  const delta=Math.max(-.036,Math.min(.036,p.steer*(1-Math.exp(-dt*31))));
+  p.yaw-=delta;p.steer-=delta;
+  p.camYaw+=(p.yaw-p.camYaw)*(1-Math.exp(-dt*12));
+ }
  const si=Math.sin(p.yaw),co=Math.cos(p.yaw);
  const [side,fw]=radialClamp(i.side||0,i.forward||0);
  const dx=si*fw-co*side,dz=co*fw+si*side,m=Math.hypot(dx,dz);
@@ -156,6 +161,7 @@ function rangeTick(p,i){
  const [ax,az]=radialClamp(goalX-p.vx,goalZ-p.vz,acceleration*dt);
  const v0=p.v,oldX=p.vx,oldZ=p.vz;
  p.vx+=ax;p.vz+=az;
+ if(target)orbitClearance(p,target,dt);
  // A soft fence kills only the normal component. Tangential speed survives.
  for(const axis of ['x','z']){
   const key='v'+axis;
@@ -254,6 +260,7 @@ function rangePose(p,dt,omega){
    pelvisAngles:[0,-twist*.52,4*strafe],walk:{jump,boost,travel:0,speed:p.v/k,dir:1,total:0,stepLength:0,inAir:air||slide>.01}};
 }
 function rangeAdvance(p,input,dt){
+ if(input.focus!==undefined)selectKite(p,input.focus,input.snap);
  if(input.jump)p.jumpBuffer=.26;
  if(input.evade){
   p.stepBuffer=.128;
@@ -277,10 +284,9 @@ function rangeStatus(p){
 }
 function rangeTape(i){
  return {
-  forward:i>=216&&i<402?1:0,
-  side:i>=10&&i<20||i>=32&&i<48?1:i>=91&&i<100||i>=112&&i<130?-1:0,
-  turn:i>=269&&i<361?.66:0,
-  evade:i===32||i===112,boost:i===234,boostHeld:i>=234&&i<394,
-  jump:i===46||i===126||i===348,jumpHeld:false
+  focus:i===0?0:undefined,snap:i===0,
+  side:i<142?1:i<245?-1:i<428?1:0,forward:i>=255&&i<290?.62:0,
+  evade:i===36||i===142,boost:i===250,boostHeld:i>=250&&i<425,
+  jump:i===55||i===158||i===352,jumpHeld:false
  };
 }

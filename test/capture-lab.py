@@ -2,7 +2,7 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import time, os, subprocess, base64, sys
-out=Path(os.getenv('OUT','../cruise30'));out.mkdir(exist_ok=True,parents=True)
+out=Path(os.getenv('OUT','../orbit30'));out.mkdir(exist_ok=True,parents=True)
 fps=int(os.getenv('FPS','30'))
 w,h=map(int,os.getenv('SIZE','800x450').split('x'))
 with sync_playwright() as pw:
@@ -15,7 +15,30 @@ with sync_playwright() as pw:
  for f in range(round(fps*4.8)):
   path=out/('%03d.jpg'%f)
   if path.exists() and not os.getenv('REDRAW'):continue
-  data=p.evaluate("""t=>{pilotTake(t);return document.getElementById('view').toDataURL('image/jpeg',.995)}""",f/fps)
+  data=p.evaluate("""t=>{
+    pilotTake(t);
+    // Use the on-screen SVG and its true projected position, no screen-space keyframes.
+    const c=document.createElement('canvas'),src=document.getElementById('view');
+    c.width=innerWidth;c.height=innerHeight;
+    const g=c.getContext('2d');
+    g.drawImage(src,0,0,c.width,c.height);
+    const scope=document.getElementById('kiteScope'),r=scope.getBoundingClientRect();
+    if(scope.hidden||scope.classList.contains('edge'))throw Error('lost lock at '+t);
+    g.save();g.translate(r.x,r.y);g.scale(r.width/100,r.height/100);
+    g.shadowColor='#111a';g.shadowBlur=2;g.shadowOffsetY=1;
+    g.strokeStyle=g.fillStyle='#ffd18c';
+    for(const el of scope.querySelectorAll('path')){
+     g.lineWidth=Number(el.getAttribute('stroke-width')||1)*100/r.width;
+     const path=new Path2D(el.getAttribute('d'));
+     if(el.getAttribute('fill'))g.fill(path);else g.stroke(path);
+    }
+    g.restore();g.translate(r.left+r.width/2,r.bottom);
+    g.fillStyle='#071320dc';g.fillRect(-49,-10,98,18);
+    g.fillStyle='#ffbf68';g.fillRect(-49,7,98,1);
+    g.font='bold 10px monospace';g.fillText(document.getElementById('kiteName').textContent,-43,2);
+    g.fillStyle='#f4faff';g.fillText(document.getElementById('kiteMeters').textContent,6,2);
+    return c.toDataURL('image/jpeg',.995);
+  }""",f/fps)
   assert not errors,str(errors)[:800]
   path.write_bytes(base64.b64decode(data.split(',')[1]))
   if f%6==0:print(f,round(time.time()-start,1),flush=True)
@@ -41,8 +64,8 @@ def stamp(frame):
  return f'0:00:{t//100:02d}.{t%100:02d}'
 def cue(a,b,style,text):
  return f'Dialogue: 0,{stamp(a)},{stamp(b)},{style},,0,0,0,,{text}\n'
-for a,b,line in [(0,23,'01   右に２回入力 → フワステ'),(23,58,'02   空中で左に２回入力 → フワステ'),
-                 (58,87,'03   R2 を押したまま着地・旋回'),(87,99,'04   噴射を続けて跳躍'),(99,144,'05   R2 を離して慣性で飛ぶ')]:
+for a,b,line in [(0,34,'01   距離を保って右へフワステ'),(34,62,'02   空中で左へ切り返す'),
+                 (62,89,'03   ブーストで右へ旋回'),(89,107,'04   噴射を続けて跳躍'),(107,144,'05   慣性で離れながら追従')]:
  script+=cue(a,b,'Label',line)
 script+=cue(0,144,'Mono',r'{\an9\pos(775,25)}REPLAY   /   0.5x')
 for j,(_,state,speed,height,keys,energy) in enumerate(frames):
@@ -50,7 +73,7 @@ for j,(_,state,speed,height,keys,energy) in enumerate(frames):
  script+=cue(j,j+1,'Mono',f'EN {energy:03d}    {speed:05.1f} km/h   ALT {height:04.1f} m')
 captions=out/'review.ass'
 captions.write_text(script,encoding='utf-8')
-# One clean pass with the original audio, then the annotated slow replay.
+# One tracked pass with the original audio, then the annotated slow replay.
 filters=('[0:v]scale=in_range=full:out_range=tv,format=yuv420p,split[real][slow];'
  '[real]fps=30[first];'
  '[slow]setpts=2*PTS,fps=30,drawbox=y=0:w=iw:h=61:color=0x031423@0.61:t=fill,'
@@ -59,10 +82,10 @@ filters=('[0:v]scale=in_range=full:out_range=tv,format=yuv420p,split[real][slow]
  '[1:a]afade=t=in:d=0.15,afade=t=out:st=4.48:d=0.32,volume=-1.4dB,asplit[clean][replay];'
  '[replay]asetrate=22050,aresample=44100,volume=-2dB[half];'
  '[first][clean][second][half]concat=n=2:v=1:a=1[v][a]')
-subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_complex_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-i','../cruise30/servo.wav','-filter_complex',filters,'-map','[v]','-map','[a]','-c:a','aac','-b:a','192k','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v192.mp4'],check=True)
+subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_complex_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-i','../orbit30/servo.wav','-filter_complex',filters,'-map','[v]','-map','[a]','-c:a','aac','-b:a','192k','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v1100.mp4'],check=True)
 
 # Encode offline fallback images from the WebGL frame sequence.
 if fps==30 and (w,h)==(800,450):
- Path('media/cruise').mkdir(exist_ok=True)
+ Path('media/orbit').mkdir(exist_ok=True)
  for f in [0,10,21,40,83,103,131]:
-  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-vf','scale=640:360:flags=lanczos','-c:v','libwebp','-quality','90','-threads','1',f'media/cruise/{f:03d}.webp'],check=True)
+  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-vf','scale=640:360:flags=lanczos','-c:v','libwebp','-quality','90','-threads','1',f'media/orbit/{f:03d}.webp'],check=True)

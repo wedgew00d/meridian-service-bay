@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 schedule='[(0,0,48)]'
 fx=P('src/input.js').read_text().split('ctx=new AudioContext();')[1].split("document.addEventListener('visibilitychange',serviceSound)")[0]
 fx=fx.replace('now=ctx.currentTime','now=at')
-env=P('src/ignition.js').read_text().split('const powerRig=')[0]+P('src/service.js').read_text().split('function makeService')[0]+P('src/score.js').read_text()+P('src/weight.js').read_text()+P('src/gait.js').read_text()+P('src/run.js').read_text()+P('src/boost.js').read_text()+P('src/jump.js').read_text()+P('src/pilot.js').read_text()+P('src/range.js').read_text()+P('src/kinematics.js').read_text()
+env=P('src/ignition.js').read_text().split('const powerRig=')[0]+P('src/service.js').read_text().split('function makeService')[0]+P('src/score.js').read_text()+P('src/weight.js').read_text()+P('src/gait.js').read_text()+P('src/run.js').read_text()+P('src/boost.js').read_text()+P('src/jump.js').read_text()+P('src/pilot.js').read_text()+P('src/lock.js').read_text()+P('src/range.js').read_text()+P('src/kinematics.js').read_text()
 rng=P('src/geometry.js').read_text().split('let seed=')[1].split('const tau')[0]
 src='''async ()=>{
  const rate=44100,shots='''+schedule.replace('(','[').replace(')',']')+''';
@@ -39,8 +39,8 @@ with sync_playwright() as p:
  page=b.new_page(viewport={'width':400,'height':225})
  page.goto('about:blank')
  pcm=base64.b64decode(page.evaluate(src))
- P('../cruise30').mkdir(exist_ok=True)
- with wave.open('../cruise30/servo.wav','wb') as w:
+ P('../orbit30').mkdir(exist_ok=True)
+ with wave.open('../orbit30/servo.wav','wb') as w:
   w.setparams((2,2,44100,0,'NONE','NONE'))
   w.writeframes(pcm)
  b.close()

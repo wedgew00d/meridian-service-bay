@@ -78,10 +78,14 @@ function pollPilotPad(dt,now=performance.now()){
  const trigger=(i,a,bit)=>down(i)||(raw&&axes[a]>(pad.prev&bit?.06:.15));
  const jump=down(raw?1:0)||down(5),boost=down(raw?2:1)||trigger(7,4,2);
  const step=down(raw?0:2)||down(4),fast=trigger(6,3,64);
- const bits=+jump|boost<<1|step<<2|down(3)<<3|down(9)<<4|down(11)<<5|fast<<6;
+ const bits=+jump|boost<<1|step<<2|down(3)<<3|down(9)<<4|down(11)<<5|fast<<6|down(10)<<7;
  const onset=bits&~pad.prev;pad.prev=bits;
  if(onset&16){pilotPause();return}
  if(paused)return;
+ if(cockpit.field){
+  if(onset&128)pilotChange('lock');
+  else if((onset&32)&&lab.pilot.focus>=0)pilotChange('cycle');
+ }
  let [x,y]=padAxes(axes[0],axes[1],.16);
  let dx=0,dy=0;
  if(raw&&axes.length>9){

@@ -1,5 +1,5 @@
 const T=require('three'),fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=['arms','legs','weight','gait','run','boost','jump','pilot','range','kinematics','rig-at12'].map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n');
+const source=['arms','legs','weight','gait','run','boost','jump','pilot','lock','range','kinematics','rig-at12'].map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n');
 const {at12Profile,createBiped,rangeState,rangeAdvance,rangeStatus,rangeStep,rangeTape,fieldLimit}=vm.runInNewContext(source+'\n;({at12Profile,createBiped,rangeState,rangeAdvance,rangeStatus,rangeStep,rangeTape,fieldLimit})');
 const up=new T.Vector3(0,1,0);
 function measure(ratio,mode,seed=43){

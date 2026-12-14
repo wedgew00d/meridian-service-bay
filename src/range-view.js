@@ -25,26 +25,31 @@ function rangeCamera(p,film){
  const recoil=fx*p.impulse*(1-Math.exp(-p.impulseAge*55))*Math.exp(-p.impulseAge*6);
  const land=fx*p.hit*Math.sin(29*p.land)*Math.exp(-9*p.land);
  const brake=fx*p.stopPower*Math.sin(19*p.stopAge)*Math.exp(-6.4*p.stopAge);
- const az=y+Math.PI+(film?.14+.56*gaitEase(t/1.9)+1.59*gaitEase((t-2.51)/2.18):cockpit.az);
- const along=film?0:1.74*Math.min(1,cam.aspect*.72);
+ const blend=gaitEase(p.lockMix),portrait=gaitSat((1.2-cam.aspect)/.68);
+ // Frame the pilot left and the contact right. The shoulder offset is
+ // world-space, not an asymmetric crop, so the reflected camera matches.
+ const yaw=y+cockpit.az*(1-blend)+blend*(.505-.19*portrait+.27*p.nearFocus+p.panBias);
+ const az=yaw+Math.PI;
+ const along=(1-blend)*1.74*Math.min(1,cam.aspect*.72)+blend*(5.9-2.53*portrait);
  const f=p.streak,speed=gaitSat(p.v/30);
- const distance=18.7+2.55*speed;
+ const distance=18.7+2.55*speed+blend*p.nearFocus*1.6;
  const punch=1.45*land+.45*brake;
  const height=5.68+(lab.ratio-1)*2.81+.84*p.y-.37*punch;
- const center=V(-Math.cos(y)*along,height,Math.sin(y)*along);
+ const center=V(-Math.cos(yaw)*along,height,Math.sin(yaw)*along);
  // The rig follows the input immediately. The boom trails acceleration,
  // then passes the stopping point by a small, bounded amount.
  center.x+=fx*(p.followX-p.vx)*.037-p.kickX*recoil*.56;
  center.z+=fx*(p.followZ-p.vz)*.037-p.kickZ*recoil*.56;
  center.y+=.21*recoil-.19*brake;
- const elev=film?.065+.089*gaitEase(t/1.05)+.081*gaitEase((t-1.76)/1.32)-.315*gaitEase((t-3)/1.49):.189+p.tiltCam;
+ const lockEl=Math.min(.68,Math.max(.005,.226+p.aimPitch*.79+p.tiltCam*.24));
+ const elev=(.189+p.tiltCam)*(1-blend)+lockEl*blend;
  const el=Math.max(Math.asin((.96-height)/distance),elev);
- const size=Math.max((film?17.95:20.42+gaitSat((590-innerHeight)/250)*2.4)+
+ const size=Math.max((20.42+gaitSat((590-innerHeight)/250)*2.4+blend*1.25)+
   (lab.ratio-1)*6+speed*1.66+fx*(1.39*f+3.75*recoil-.51*brake),14.7/cam.aspect+fx*recoil*1.8);
  cam.position.copy(center).addScaledVector(V(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)),distance);
  cam.lookAt(center);
  if(fx){
-  cam.rotateZ((-.029*p.bank-.015*p.turn)*(.6+.4*speed)-.029*p.bank*recoil+.005*land);
+  cam.rotateZ((-.029*p.bank-(.015-.009*blend)*p.turn)*(.6+.4*speed)-.029*p.bank*recoil+.005*land);
   cam.rotateX(.008*brake-.013*land);
  }
  cam.fov=2*Math.atan(size/(2*distance))*180/Math.PI;

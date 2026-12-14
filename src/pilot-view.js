@@ -54,6 +54,7 @@ function pilotHUD(){
  if(!p.field)label('pilotJump','跳躍');
  $('pilotTrail').setAttribute('aria-pressed',String(cockpit.trail));
  if(p.field){
+  syncKiteHUD(p);
   const heading=((Math.round((Math.PI-p.yaw)*180/Math.PI)%360)+360)%360;
   label('course',String(heading).padStart(3,'0')+'°');
   $('radarUnit').style.transform='translate('+p.x/fieldLimit*41+'%,'+p.z/fieldLimit*41+'%) rotate('+heading+'deg)';
@@ -72,7 +73,7 @@ function pilotFrame(){
  lab.t=p.time;clock=p.time+1.2;
  lab.frame=lab.rig.sample(()=>p.pose,lab.t,{},true);
  if(p.field){
-  model.root.rotation.y=p.yaw;
+  model.root.rotation.y=p.yaw;flyKites(p);
   cockpit.yard.horizon.position.set(-p.x,0,-p.z);
   uniforms.yardOffset.value.set(p.x,p.z);
  }
@@ -89,7 +90,10 @@ function pilotUpdate(dt){
  pilotFrame();
 }
 function pilotReset(){
- pilotClear();cockpit.tick=0;lab.pilot=(cockpit.field?rangeState:pilotState)(lab.rig.profile.scale);
+ pilotClear();cockpit.tick=0;
+ const auto=new URLSearchParams(location.search).get('free')!=='1';
+ lab.pilot=cockpit.field?rangeState(lab.rig.profile.scale,auto?0:-1):pilotState(lab.rig.profile.scale);
+ if(cockpit.field&&auto)cockpit.view=0;
  paused=false;prev=performance.now();pilotFrame();
 }
 function enterPilot(field){
@@ -127,6 +131,13 @@ function pilotPause(value=!paused){
  pilotClear();paused=value;prev=performance.now();pilotHUD();dirty=true;
 }
 function pilotChange(action){
+ if(cockpit.field&&(action==='lock'||action==='cycle')){
+  const p=lab.pilot;
+  if(action==='cycle'&&p.focus<0)return;
+  const next=action==='lock'&&p.focus>=0?-1:action==='cycle'?(p.lastFocus+1)%kiteNames.length:p.lastFocus;
+  if(next>=0){cockpit.view=0;p.tiltCam=0}
+  selectKite(p,next);cockpit.look=0;pilotFrame();return;
+ }
  if(action==='motion'&&cockpit.field){cockpit.motion=!cockpit.motion;pilotFrame()}
  if(action==='course'){switchCourse(!cockpit.field);return}
  if(action==='trail'){cockpit.trail=!cockpit.trail;syncTrail(lab.pilot);dirty=true}
@@ -136,6 +147,7 @@ function pilotChange(action){
  if(action==='bay')exitPilot(true);
  if(action==='sound'){sound().then(()=>{if(cockpit.active)pilotHUD()});return}
  if(action==='view'){
+  if(cockpit.field&&lab.pilot.focus>=0)selectKite(lab.pilot,-1);
   cockpit.view=(cockpit.view+1)%3;
   if(paused){cockpit.az=(cockpit.field?rangeViews:[-.39,-1.157,.30])[cockpit.view];cockpit.el=[-.036,.067,-.071][cockpit.view];pilotFrame()}
  }
@@ -148,7 +160,7 @@ function pilotChange(action){
 }
 function pilotKey(e){
  if(e.altKey||e.ctrlKey||e.metaKey||e.target===$('pilotCourse'))return;
- const k=(cockpit.field?rangeBindings:pilotBindings)[e.code],action={Escape:'lab',KeyP:'lab',KeyQ:cockpit.field?null:'view',KeyF:'view',KeyB:'course',KeyG:'motion',KeyV:'trail',KeyR:'reset',KeyL:'ratio',KeyM:'sound',KeyC:'pause',Enter:'pause'}[e.code];
+ const k=(cockpit.field?rangeBindings:pilotBindings)[e.code],action={KeyT:cockpit.field?'lock':null,KeyY:cockpit.field?'cycle':null,Escape:'lab',KeyP:'lab',KeyQ:cockpit.field?null:'view',KeyF:'view',KeyB:'course',KeyG:'motion',KeyV:'trail',KeyR:'reset',KeyL:'ratio',KeyM:'sound',KeyC:'pause',Enter:'pause'}[e.code];
  if(!k&&!action)return;
  e.preventDefault();
  if(e.repeat)return;
@@ -197,7 +209,7 @@ function pilotInfo(){
  if(!cockpit.active)return {active:false};
  const p=lab.pilot;
  return {active:true,paused,t:p.time,z:p.z,velocity:p.v,height:p.pose.walk.jump?.height||0,
-  field:!!p.field,sustained:!!p.sustain,gamepad:pilotPad.name,tilt:p.tiltCam,arc:p.arc,canFloat:p.stepOpen&&p.fuel>=hopCost,vx:p.vx,vz:p.vz,vy:p.vy,motion:cockpit.motion,x:p.x,yaw:p.yaw,energy:p.fuel,trail:uniforms.trailCount.value,
+  field:!!p.field,focus:p.focus,distance:p.focus>=0?kiteRange(p):null,sustained:!!p.sustain,gamepad:pilotPad.name,tilt:p.tiltCam,arc:p.arc,canFloat:p.stepOpen&&p.fuel>=hopCost,vx:p.vx,vz:p.vz,vy:p.vy,motion:cockpit.motion,x:p.x,yaw:p.yaw,energy:p.fuel,trail:uniforms.trailCount.value,
   state:p.field?rangeStatus(p):pilotStatus(p),ratio:lab.ratio,view:cockpit.view,steps:p.stepCount,landings:p.landings,low:[lab.frame.contacts[-1].low,lab.frame.contacts[1].low]};
 }
 function pilotTake(t){

@@ -12,7 +12,7 @@ with sync_playwright() as pw:
   p.set_default_timeout(150000)
   p.goto(Path('motion.html').resolve().as_uri()+url)
   return p
- p=create('?test=1',1280,720)
+ p=create('?test=1&free=1',1280,720)
  run=p.evaluate
  def step(t=0):return run('dt=>pilotStep(dt)',t)
  k=p.keyboard

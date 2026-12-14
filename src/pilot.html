@@ -153,10 +153,52 @@
  #cockpit.field.hasPad #courseHint{font:10px monospace;letter-spacing:0}
  #cockpit.field.hasPad #courseHint:after{content:none}
 }
+#kiteRack,#kiteScope{display:none}
+#cockpit.field #kiteRack{position:absolute;display:flex;left:var(--x);top:calc(var(--top) + 140px);gap:5px}
+#cockpit #kiteRack button{font-size:11px;gap:6px;height:32px;padding:0 9px;background:#0b1826d9}
+#cockpit #kiteRack button[aria-pressed=true]{color:var(--gold);border-color:#ffbf66ae;background:#281c10dc}
+#cockpit #kiteRack button:disabled{opacity:.48}
+#cockpit #kiteRack kbd{color:inherit;font-size:10px}
+#cockpit #kiteRack svg{width:15px}
+#cockpit.field #kiteScope:not([hidden]){display:block;position:absolute;pointer-events:none;transform:translate(-50%,-50%);aspect-ratio:1;color:#ffd18c;filter:drop-shadow(0 1px 2px #000b);z-index:-1}
+#kiteScope svg{width:100%;height:100%;overflow:visible;fill:none;stroke:currentColor}
+#kiteScope svg path{vector-effect:non-scaling-stroke}
+#kiteScope .readout{position:absolute;display:flex;gap:8px;align-items:center;bottom:-9px;left:50%;transform:translateX(-50%);background:#0a1420de;color:#f4faff;border-bottom:1px solid #ffa63f;padding:4px 7px;white-space:nowrap;font:11px/1.2 monospace;letter-spacing:.04em}
+#kiteScope b{color:#ffbf68;letter-spacing:.08em}
+#kiteScope.edge svg,#kiteScope.edge div{display:none}
+#kiteScope.edge:before{content:'';display:block;width:12px;height:12px;border-top:3px solid;border-right:3px solid;position:absolute;top:50%;left:50%;transform:rotate(calc(45deg + var(--bearing)))}
+#courseBox .map{position:relative}
+#courseBox .map i{width:5px;height:5px;transform:translate(-50%,-50%) rotate(45deg);border:1px solid #c2e9ff;position:absolute;background:#0f2234}
+#courseBox .map i.chosen{background:#ffb354;border-color:#ffdeaf;box-shadow:0 0 6px #ffaf44}
+@media(max-width:990px),(max-height:550px){
+ #cockpit.field #kiteRack{top:calc(var(--top) + 102px)}
+ #cockpit #kiteRack button{padding:0 6px;height:29px;font-size:10px;min-width:28px;gap:4px}
+ #kiteScope .readout{font-size:10px;gap:5px;padding:3px 5px}
+}
+@media(max-width:660px) and (min-height:491px){
+ #cockpit.field #kiteRack{top:calc(var(--top) + 84px)}
+}
+@media(max-width:660px) and (max-height:490px){
+ #cockpit.field #kiteRack{top:calc(var(--top) + 103px)}
+ #cockpit #kiteRack button{font-size:10px;padding:0 6px;min-width:32px}
+}
 </style>
 <section id="cockpit" hidden aria-label="AT-12 操縦">
- <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.9.2</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
- <div id="courseBox"><div class="map"><div id="radarUnit"></div></div><div><small>FD / 208 M</small><output id="course"></output></div></div>
+ <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.10.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
+ <div id="courseBox"><div class="map"><div id="radarUnit"></div><i id="blip0"></i><i id="blip1"></i><i id="blip2"></i></div><div><small>FD / 208 M</small><output id="course"></output></div></div>
+ <div id="kiteRack">
+  <button id="kiteLock" title="ロック切替　T / L3" data-action="lock"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 7V1H7M13 1H19V7M19 13V19H13M7 19H1V13"/><circle cx="10" cy="10" r="4"/></svg><span>解除</span><kbd>T</kbd></button>
+  <button id="kiteCycle" title="次の対象　Y / R3" data-action="cycle"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 9a8 8 0 0 1 15-3l1 2M13 8h5V3M18 11a8 8 0 0 1-15 3l-1-2M7 12H2v5"/></svg>次の機体<kbd>Y</kbd></button>
+ </div>
+ <div id="kiteScope" hidden>
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+   <path d="M12 31V24H24M76 24H88V31M88 69V76H76M24 76H12V69" stroke-width="2"/>
+   <path d="M24 23Q50 0 76 23M24 77Q50 100 76 77M2 50H8M92 50H98" opacity=".85" stroke-width="1"/>
+   <path d="M10 46V54M90 46V54M50 7V12M50 88V93" stroke-width="1.5"/>
+   <path d="M46 16H54L50 21Z" fill="currentColor" stroke="none"/>
+  </svg>
+  <div class="readout"><b id="kiteName"></b><span id="kiteMeters"></span></div>
+ </div>
  <div class="pnav">
   <button id="pilotRatio" data-action="ratio" title="脚長切替　L">AT–12</button>
   <button id="pilotView" data-action="view" title="視点切替　Q">斜め</button>

@@ -41,7 +41,10 @@ function buildRange(){
   c=mix(c,vec3(.084,.147,.214)*(.75+.39*sat(p.y*.033)),min(.92,fog));
   gl_FragColor=vec4(c,1.);
  }`);
+ const beacons=kiteNames.map(()=>V());
+ uniforms.kiteSpots={value:beacons};
  const floorMat=material(`
+ uniform vec3 kiteSpots[3];
 
  float lineAA(float d,float w){float a=max(fwidth(d)*.62,.004);return 1.-smoothstep(w-a,w+a,abs(d));}
  float foot(vec4 shoe,float h){
@@ -92,6 +95,18 @@ function buildRange(){
   c+=vec3(.11,.68,1.22)*inset*lineAA(mod(p.y+3.,6.)-3.,.61)*1.85;
   c+=vec3(.97,.34,.037)*lineAA(m-103.75,.065)*2.35;
   c+=boostLight(pos)*(.31+wet*.37);
+  for(int j=0;j<3;j++){
+   vec3 b=kiteSpots[j];
+   vec2 offset=p-b.xy;
+   float radius=length(offset);
+   c*=1.-.58*exp(-.055*radius*radius);
+   if(b.z>.5&&radius<7.){
+    float arc=fract(atan(offset.y,offset.x)*3.81972);
+    float ring=lineAA(radius-5.6,.088)*smoothstep(.14,.25,arc);
+    float notch=lineAA(min(abs(offset.x),abs(offset.y)),.11)*lineAA(radius-5.55,.68);
+    c+=vec3(1.,.31,.029)*(1.75*max(ring,notch)+.16*lineAA(radius-5.62,.44));
+   }
+  }
   c=mix(c,vec3(.133,.209,.293),1.-exp(-.0049*max(0.,dist-12.)));
   gl_FragColor=vec4(c,1.);
  }`);
@@ -158,5 +173,5 @@ function buildRange(){
   if(j%3===0)box(...arc(j,246,21),8,8,8,ink);
  }
  finish('mooring towers',horizon,worksMat);
- return {yard,horizon,floor,sky};
+ return {yard,horizon,floor,sky,kites:buildKites(horizon,material),beacons};
 }
