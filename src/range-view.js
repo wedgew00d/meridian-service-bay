@@ -21,32 +21,54 @@ function setRange(field){
  lastShadow=-1000;
 }
 function rangeCamera(p,film){
- const t=p.time,y=p.camYaw;
- const az=y+Math.PI+(film?1.25-.39*gaitEase(t/1.77)+1.65*gaitEase((t-2.43)/2.42):cockpit.az);
+ const t=p.time,y=p.camYaw,fx=cockpit.motion?1:0;
+ const recoil=fx*p.impulse*(1-Math.exp(-p.impulseAge*55))*Math.exp(-p.impulseAge*6);
+ const land=fx*p.hit*Math.sin(29*p.land)*Math.exp(-9*p.land);
+ const brake=fx*p.stopPower*Math.sin(19*p.stopAge)*Math.exp(-6.4*p.stopAge);
+ const az=y+Math.PI+(film?.14+.56*gaitEase(t/1.9)+1.59*gaitEase((t-2.51)/2.18):cockpit.az);
  const along=film?0:1.74*Math.min(1,cam.aspect*.72);
  const f=p.streak,speed=gaitSat(p.v/30);
  const distance=18.7+2.55*speed;
- const punch=1.17*Math.sin(p.land*22)*Math.exp(-8*p.land)*p.hit;
+ const punch=1.45*land+.45*brake;
  const height=5.68+(lab.ratio-1)*2.81+.84*p.y-.37*punch;
  const center=V(-Math.cos(y)*along,height,Math.sin(y)*along);
- const elev=film?.04+.2*gaitEase((t-.97)/1.32)-.32*gaitEase((t-2.86)/1.65):.189+p.tiltCam;
+ // The rig follows the input immediately. The boom trails acceleration,
+ // then passes the stopping point by a small, bounded amount.
+ center.x+=fx*(p.followX-p.vx)*.037-p.kickX*recoil*.56;
+ center.z+=fx*(p.followZ-p.vz)*.037-p.kickZ*recoil*.56;
+ center.y+=.21*recoil-.19*brake;
+ const elev=film?.065+.089*gaitEase(t/1.05)+.081*gaitEase((t-1.76)/1.32)-.315*gaitEase((t-3)/1.49):.189+p.tiltCam;
  const el=Math.max(Math.asin((.96-height)/distance),elev);
  const size=Math.max((film?17.95:20.42+gaitSat((590-innerHeight)/250)*2.4)+
-  (lab.ratio-1)*6+speed*1.8+1.65*f,14.7/cam.aspect);
+  (lab.ratio-1)*6+speed*1.66+fx*(1.39*f+3.75*recoil-.51*brake),14.7/cam.aspect+fx*recoil*1.8);
  cam.position.copy(center).addScaledVector(V(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)),distance);
  cam.lookAt(center);
- cam.rotateZ((-.025*p.bank-.016*p.turn)*(.6+.4*speed));
+ if(fx){
+  cam.rotateZ((-.029*p.bank-.015*p.turn)*(.6+.4*speed)-.029*p.bank*recoil+.005*land);
+  cam.rotateX(.008*brake-.013*land);
+ }
  cam.fov=2*Math.atan(size/(2*distance))*180/Math.PI;
  cam.updateProjectionMatrix();uniforms.shotFocus.value=distance;dirty=true;
 }
-const rangeBindings={...pilotBindings,KeyA:'left',KeyD:'right',ArrowLeft:'left',ArrowRight:'right',KeyW:'ahead',KeyS:'aft',ArrowUp:'ahead',ArrowDown:'aft',KeyQ:'ccw',KeyE:'cw'};
+function queueBoost(){
+ cockpit.boost=true;
+ if(cockpit.field){
+  const input=pilotKeys();
+  cockpit.boostInput={boostSide:input.side,boostForward:input.forward};
+ }
+}
+function queueStep(){
+ const input=pilotKeys();
+ cockpit.evade=true;cockpit.stepInput={stepSide:input.side,stepForward:input.forward};
+}
+const rangeBindings={KeyZ:'evade',...pilotBindings,KeyA:'left',KeyD:'right',ArrowLeft:'left',ArrowRight:'right',KeyW:'ahead',KeyS:'aft',ArrowUp:'ahead',ArrowDown:'aft',KeyQ:'ccw',KeyE:'cw'};
 const rangeViews=[0,1.18,Math.PI];
 function rangeKeys(keys){
- const side=Number(keys.has('right'))-Number(keys.has('left'))+cockpit.side;
- const forward=Number(keys.has('ahead'))-Number(keys.has('aft'))+cockpit.forward;
- const turn=Number(keys.has('cw'))-Number(keys.has('ccw'));
- return {side,forward,turn,look:cockpit.look,run:keys.has('run')||cockpit.sprint,
-  jump:cockpit.jump,jumpHeld:keys.has('jump'),boost:cockpit.boost};
+ const side=Number(keys.has('right'))-Number(keys.has('left'))+cockpit.side+pilotPad.side;
+ const forward=Number(keys.has('ahead'))-Number(keys.has('aft'))+cockpit.forward+pilotPad.forward;
+ const turn=Math.max(-1,Math.min(1,Number(keys.has('cw'))-Number(keys.has('ccw'))+pilotPad.turn));
+ return {side,forward,turn,evade:cockpit.evade,...cockpit.stepInput,...cockpit.boostInput,look:cockpit.look,run:keys.has('run')||cockpit.sprint,
+  jump:cockpit.jump,jumpHeld:keys.has('jump'),boost:cockpit.boost,boostHeld:keys.has('boost')};
 }
 function setupRange(){
  const stick=$('rangeStick'),root=$('cockpit');
@@ -61,6 +83,7 @@ function setupRange(){
   stick.classList.toggle('fast',cockpit.sprint);
  };
  stick.onpointerdown=e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return;
   if(cockpit.stickId!=null)return;
   e.preventDefault();if(paused)pilotPause(false);
   cockpit.stickId=e.pointerId;stick.setPointerCapture(e.pointerId);move(e);
@@ -69,18 +92,41 @@ function setupRange(){
  stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
   if(e.pointerId===cockpit.stickId)releaseRangeStick();
  };
+ // With the left button held, pressing the right one is a pointermove.
+ // A cancelled pointerdown can suppress the compatibility mousedown.
+ const rightPress=e=>{
+  if(e.pointerType!=='mouse'||e.button!==2||!(e.buttons&2)||!cockpit.active||e.target.closest('select'))return;
+  e.preventDefault();
+  if(paused)pilotPause(false);
+  if(e.type==='pointerdown'&&!root.hasPointerCapture(e.pointerId))root.setPointerCapture(e.pointerId);
+  cockpit.rightHeld=true;
+  queueBoost();
+ };
+ // Chord release may also arrive as pointermove. Listen outside the
+ // cockpit so the jet cannot stay latched when the mouse leaves a button.
+ const rightRelease=e=>{
+  if(cockpit.rightHeld&&e.pointerType==='mouse'&&(!(e.buttons&2)||e.type==='pointercancel')){
+   cockpit.rightHeld=false;pilotKeys();
+  }
+ };
+ for(const event of ['pointermove','pointerup','pointercancel'])addEventListener(event,rightRelease,true);
+ root.addEventListener('pointerdown',rightPress,true);
+ root.addEventListener('pointermove',rightPress,true);
  root.onpointerdown=e=>{
+  if(e.pointerType==='mouse'&&e.button!==0)return;
   if(!cockpit.field||cockpit.pan||e.target.closest('button,select,#rangeStick')||paused)return;
   e.preventDefault();root.setPointerCapture(e.pointerId);
   cockpit.pan={id:e.pointerId,x:e.clientX,y:e.clientY};
  };
  root.onpointermove=e=>{
   const ptr=cockpit.pan;if(ptr?.id!==e.pointerId||!lab.pilot)return;
+  if(e.pointerType==='mouse'&&!(e.buttons&1)){cockpit.pan=null;return}
   cockpit.look+=(e.clientX-ptr.x)*Math.max(.005,4.5/innerWidth);
   const p=lab.pilot;p.tiltCam=Math.max(-.399,Math.min(.49,p.tiltCam+(e.clientY-ptr.y)*1.41/innerHeight));
   ptr.x=e.clientX;ptr.y=e.clientY;
  };
  root.onpointerup=root.onlostpointercapture=root.onpointercancel=e=>{
+  if(e.type==='lostpointercapture'&&e.pointerType==='mouse'&&(e.buttons&1))return;
   if(cockpit.pan?.id===e.pointerId)cockpit.pan=null;
  };
  root.oncontextmenu=e=>e.preventDefault();

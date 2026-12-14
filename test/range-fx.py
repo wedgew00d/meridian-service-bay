@@ -27,6 +27,21 @@ with sync_playwright() as pw:
  bay=snap('snap(0,0)')
  run('meridian.pilot.enter()')
  k=p.keyboard
+ k.down('d');k.press('z')
+ for _ in range(5):
+  run('pilotStep(1/30)');snap()
+ k.up('d');k.press('Space');run('pilotStep(.04)')
+ before=run('meridian.pilot.info()')
+ assert before['arc']=='float'
+ original=snap()
+ k.press('g');plain=snap()
+ assert not run('meridian.pilot.info().motion')
+ k.press('g');on=snap()
+ assert run('meridian.pilot.info()')==before
+ assert not ImageChops.difference(original,on).getbbox()
+ assert ImageChops.difference(original,plain).getbbox()
+ print('Float and wake A/B OK',flush=True)
+ k.press('r')
  k.down('d');k.press('x');run('pilotStep(.31)');k.up('d')
  k.down('a');k.press('x');run('pilotStep(.31)');k.up('a')
  assert compare()>160

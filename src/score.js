@@ -153,14 +153,18 @@ function motionSound(ctx,master,reverb,noise){
    braking=b.brake*.86;
    if(flight){
     if(flight.field){
-     rush+=.37*speed+.55*flight.streak;
+     const impulse=flight.impulse*Math.exp(-flight.impulseAge*13);
+     rush+=.37*speed+.55*flight.streak+.39*impulse;
+     impact+=.38*impulse+.34*flight.brace;
+     braking+=.33*flight.brace;
+     heat+=.31*impulse+.12*flight.floatPose;
      thrust+=.14*Math.exp(-12*flight.boostAge);
     }
     const tap=Math.exp(-flight.footAge*18)*(.27+.58*speed);
     feet[flight.last===1?1:0]=tap;
     const hit=flight.hit*Math.exp(-flight.land*7);
     feet[0]+=hit;feet[1]+=.74*hit;
-    impact=.73*tap+1.52*hit;braking+=hit*.42;
+    impact+=.73*tap+1.52*hit;braking+=hit*.42;
    }else if(lab.lock!==false){
     for(let j=0;j<2;j++){
      const dt=lab.t-labClips[lab.index].ground-(jumping?.095:.18)*j;

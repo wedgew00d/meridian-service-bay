@@ -39,8 +39,8 @@ with sync_playwright() as p:
  page=b.new_page(viewport={'width':400,'height':225})
  page.goto('about:blank')
  pcm=base64.b64decode(page.evaluate(src))
- P('../range30').mkdir(exist_ok=True)
- with wave.open('../range30/servo.wav','wb') as w:
+ P('../cruise30').mkdir(exist_ok=True)
+ with wave.open('../cruise30/servo.wav','wb') as w:
   w.setparams((2,2,44100,0,'NONE','NONE'))
   w.writeframes(pcm)
  b.close()

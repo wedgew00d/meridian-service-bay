@@ -14,10 +14,11 @@ function measure(ratio,mode,seed=43){
    if(tick%39===0)input={side:Math.floor(rand()*3)-1,forward:Math.floor(rand()*3)-1,turn:Math.floor(rand()*3)-1,
     run:mode==='flight'&&rand()>.58,jumpHeld:mode==='flight'&&rand()>.52};
    input.boost=mode==='flight'&&rand()<.013;
-   input.jump=mode==='flight'&&rand()<.009;
+   input.evade=mode==="flight"&&rand()<.012;input.jump=mode==='flight'&&rand()<.009;
    input.look=rand()<.021?rand()*2-1:0;
   }
-  const pose=rangeAdvance(p,input,rangeStep),frame=rig.sample(()=>pose,p.time);
+  // Sample two consecutive contacts before the hover lifts both pads.
+  const pose=rangeAdvance(p,tick<3&&mode!=='tape'?{}:input,rangeStep),frame=rig.sample(()=>pose,p.time);
   assert(Math.abs(p.x)<=fieldLimit&&Math.abs(p.z)<=fieldLimit&&p.y>=0&&p.y<=14&&p.fuel>=0&&p.fuel<=1);
   record('events',p.history.length);record('speed',p.v);record('alt',p.y);record('adjust',-frame.correction);
   const a=frame.contacts[-1],b=frame.contacts[1];
@@ -39,7 +40,7 @@ function measure(ratio,mode,seed=43){
  assert(stats.penetration<1e-6&&stats.miss<1e-6&&stats.slip<1e-6);
  assert(stats.cross< -2&&stats.ankle<49);
  assert(Math.max(stats.hipStep,stats.ankleStep,stats.wristStep)<.43);
- if(mode==='tape')assert(p.landings===1&&stats.alt>6&&p.v===0);
+ if(mode==='tape')assert(p.landings===2&&stats.alt>3.6&&p.v===0);
  console.log(ratio,mode,Object.keys(stats).map(k=>k+'='+stats[k].toFixed(4)+'@'+worst[k][0]).join(' '));
 }
 for(const ratio of [1,1.16])for(const mode of ['tape','ground','flight'])measure(ratio,mode);
@@ -68,8 +69,9 @@ for(const hz of [24,30,60,90,144])assert.deepEqual(replay(hz),replay(120));
 }
 {
  const p=rangeState();
- for(let j=0;j<5;j++)rangeAdvance(p,{boost:true},.3);
- assert(p.boostAge>.5&&p.fuel<.213);
+ for(let j=0;j<4;j++)rangeAdvance(p,{boost:true},.26);
+ assert(p.boostAge>.24&&p.fuel<.213);
+ rangeAdvance(p,{boost:true},.05);assert(p.boostAge>.28&&p.fuel<.213);
  rangeAdvance(p,{},3);assert.equal(p.fuel,1);
  rangeAdvance(p,{forward:1,run:true},12);
  rangeAdvance(p,{forward:1,side:1,run:true},.6);
@@ -86,3 +88,122 @@ for(const hz of [24,30,60,90,144])assert.deepEqual(replay(hz),replay(120));
  }
 }
 console.log('Rate independence, steering, smoke continuity, energy limit and boundary OK');
+
+// A short hop and an inertia jump have distinct envelopes. Measure from
+// liftoff to the first contact, without counting the ground dash.
+function arc(kind,steer=0,hz=120){
+ const p=rangeState(),dt=1/hz;
+ let height=0,origin=null,mode,entry;
+ for(let n=0;n<hz*4;n++){
+  const t=n*dt,first=n===hz/2;
+  const input={jump:first,run:t<.5&&kind==='slide',
+   forward:t<.5?(kind==='float'?0:kind==='normal'?.5:1):steer,
+   side:t<.5&&kind==='float'?1:0,evade:kind==='float'&&n===hz/3,
+   boost:kind==='boost'&&n===hz/3};
+  rangeAdvance(p,input,dt);
+  if(p.air&&!origin){origin=[p.x,p.z];mode=p.arc;entry=p.v}
+  height=Math.max(height,p.y);
+  if(p.landings){
+   assert(origin);
+   return {kind,mode,height,entry,distance:Math.hypot(p.x-origin[0],p.z-origin[1])};
+  }
+ }
+ throw Error('Did not land');
+}
+const hop=arc('float'),leap=arc('normal'),slide=arc('slide'),dash=arc('boost');
+assert(hop.mode==='float'&&hop.height>2.5&&hop.height<2.7&&hop.distance>23);
+assert(!leap.mode&&slide.mode==='coast'&&dash.mode==='coast');
+assert(slide.distance>leap.distance*2&&dash.distance>slide.distance*1.55);
+assert(arc('boost',-1).distance<dash.distance*.7);
+console.table([hop,leap,slide,dash]);
+for(const hz of [24,30,60,90,120,144]){
+ const p=rangeState();
+ for(let n=0;n<hz*3;n++){
+  rangeAdvance(p,{side:n<hz/2?1:-1,evade:n===0||n===hz/2,jump:n===hz/6||n===hz*2/3},1/hz);
+  if(n===hz-1)assert(p.arc==='float'&&p.y>1.5&&p.vx< -5&&p.landings===0);
+ }
+ assert(p.landings===1);
+ if(hz===24)globalThis.reference=[p.x,p.z,p.time,p.fuel,p.landings];
+ assert.deepEqual([p.x,p.z,p.time,p.fuel,p.landings],globalThis.reference);
+}
+{
+ const p=rangeState();
+ rangeAdvance(p,{evade:true,side:1},.32);
+ rangeAdvance(p,{jump:true},.13);
+ assert(p.air&&p.arc!=='float');
+ const empty=rangeState();empty.fuel=.03;empty.refill=1;
+ rangeAdvance(empty,{evade:true,side:-1},.2);
+ assert(!empty.stepOpen&&empty.fuel===.03);
+}
+// Hover at every ground speed, with both soles released and no footfall events.
+for(const input of [{side:1},{side:-1},{forward:1},{forward:-1},{side:1,forward:1},{side:.5,forward:0}]){
+ const p=rangeState();
+ rangeAdvance(p,input,1.2);
+ assert.equal(rangeStatus(p),'hover');
+ assert(Math.abs(p.v-(input.side===.5?6:12))<1e-6&&p.stepCount===0&&p.fuel===1);
+ for(const s of [-1,1])assert(p.pose.targets[s].lift>.06&&p.pose.targets[s].stage==='swing');
+ rangeAdvance(p,{...input,side:0,forward:1,run:true},.65);
+ assert(p.v===16&&rangeStatus(p)==='glide'&&p.stepCount===0);
+ rangeAdvance(p,{},1);
+ for(const s of [-1,1])assert.equal(p.pose.targets[s].stage,'flat');
+ assert.equal(p.v,0);
+}
+for(const hz of [24,30,60,90,120,144]){
+ const p=rangeState();
+ rangeAdvance(p,{evade:true,side:1},1/hz);
+ rangeAdvance(p,{},1-1/hz);
+ assert(p.v===0&&p.x>12.2&&p.x<12.3);
+}
+{
+ const p=rangeState();p.fuel=0;
+ rangeAdvance(p,{},.6);assert(p.fuel>.98&&p.fuel<1);
+ rangeAdvance(p,{},rangeStep);assert.equal(p.fuel,1);
+ rangeAdvance(p,{boost:true},.45);assert(p.fuel<1);
+ rangeAdvance(p,{},rangeStep);assert.equal(p.fuel,1);
+}
+console.log('Hover, step distance, full recovery and single boost recharge OK');
+// Holding feeds the original engine with no pulsed launches, including
+// during a jump. A spent tank must recharge without a surprise restart.
+function runHeld(hz){
+ const p=rangeState();
+ for(let i=0;i<hz*2;i++){
+  rangeAdvance(p,{boost:i===0,boostHeld:true,forward:1,turn:i>=hz/2&&i<hz?1:0,jump:i===hz/2},1/hz);
+  assert(p.history.length<=32&&p.fuel>=0&&p.v<32.01);
+  if(i>=hz/2)assert(p.sustain&&Math.abs(p.v-29)<.0001);
+  assert(p.history.filter(e=>e.type===1&&e.power===1).length<=1);
+ }
+ assert(p.landings===1&&p.fuel>.29&&p.fuel<.32);
+ assert(p.x>30&&p.boostAge>1.98);
+ rangeAdvance(p,{},.13);assert(!p.sustain&&p.v<25&&p.history.length>0);
+ return [p.x,p.z,p.y,p.v,p.time,p.fuel,p.landings,p.history.length];
+}
+const heldRun=runHeld(120);
+for(const hz of [24,30,60,90,144])assert.deepEqual(runHeld(hz),heldRun);
+{
+ const p=rangeState();
+ let start=null,empty=null,full=null;
+ for(let i=0;i<120*5;i++){
+  rangeAdvance(p,{boost:i===0,boostHeld:true},rangeStep);
+  if(p.sustain&&!start)start=p.time;
+  if(p.fuel===0&&!empty)empty=p.time;
+  if(empty&&p.fuel===1&&!full)full=p.time;
+  if(empty&&p.time>empty)assert(!p.sustain);
+ }
+ assert(start>.31&&start<.32&&empty>3.07&&empty<3.1&&full>empty&&full-empty<.8);
+ assert(p.fuel===1&&p.v===0&&p.boostAge>4.9);
+ assert(p.history.every(e=>p.time-e.birth<e.life));
+ rangeAdvance(p,{boostHeld:true},.4);assert.equal(p.history.length,0);
+ console.log('Hold transition, empty, recharged, resting displacement',start,empty,full,43-p.z);
+}
+{
+ const p=rangeState();
+ rangeAdvance(p,{side:-1,boost:true,boostHeld:true},.62);
+ const ign=p.history.find(e=>e.power===1&&e.type===1);
+ rangeAdvance(p,{evade:true,side:1,boostHeld:true},.13);
+ assert(p.stepOpen&&!p.sustain&&p.vx>23);
+ rangeAdvance(p,{jump:true,boostHeld:true},.14);
+ assert(p.arc==='float'&&!p.sustain&&p.vx>20&&p.history.includes(ign));
+ rangeAdvance(p,{boostHeld:true,side:1},.185);assert(p.sustain&&p.vx>27);
+ rangeAdvance(p,{},.1);assert(!p.sustain&&p.vx>20&&p.y>1);
+}
+console.log('Hold / coast, energy depletion, step cancel and thrust resumption OK');

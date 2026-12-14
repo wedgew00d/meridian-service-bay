@@ -85,6 +85,12 @@ function pilotTick(p,input){
  }
  for(const key of ['age','time','land','footAge','airJet'])p[key]+=dt;
  for(const key of ['jumpBuffer','jetBuffer','jetCool'])p[key]=Math.max(0,p[key]-dt);
+ // The comparison lane uses a finite clip. Sustain its thrust pose
+ // and let the original braking phase finish on release or at the fence.
+ if(input.boostHeld&&p.act==='boost'&&p.age<=.54+dt&&pilotLimit-p.dir*p.z>2.85)
+  p.age=Math.min(p.age,.54);
+ if(input.boostHeld&&p.act==='jump'&&p.airUsed&&p.airJet<=.16+dt&&p.age<1.44)
+  p.airJet=Math.min(p.airJet,.16);
  const a=p.age,fly=p.act==='jump',jet=p.act==='boost';
  const end=fly?1.81:1.04;
  const dash=fly&&p.airJet<.37;

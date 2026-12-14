@@ -20,6 +20,21 @@ with sync_playwright() as pw:
  prior=run('meridian.motion.info()')
  p.tap('#openPilot')
  assert step()['field'] and step()['ratio']==1.16
+ # Two taps with both releases before the next render must still go right.
+ k.press('d');k.press('d');st=step(.10)
+ assert st['state']=='step' and st['canFloat'] and st['vx']>20,st
+ assert p.locator('#pilotJump').inner_text()=='フワステ'
+ k.press('Space');st=step(.29)
+ assert st['state']=='float' and st['height']>.7 and st['x']>4
+ k.down('a');k.press('z');k.up('a');step(.1);k.press('Space')
+ st=step(.13);assert st['state']=='float' and st['vx']< -10 and st['landings']==0
+ k.press('r');k.down('w');k.down('Shift');step(.44);k.up('w');k.up('Shift')
+ k.press('Space');st=step(.43)
+ assert st['arc']=='coast' and st['vz']< -11
+ k.press('g');assert not step()['motion']
+ k.press('g');assert step()==st
+ k.press('r')
+ print('Double tap, step, airborne float, coasting and G toggle OK',flush=True)
  k.down('w');k.down('d');step(.28);k.down('Shift')
  assert step(.32)['state']=='glide'
  k.press('x');a=step(.28)
@@ -70,6 +85,12 @@ with sync_playwright() as pw:
  move=point(1,'#rangeStick',.5,.117)
  aim=point(2,'#cockpit',.67,.54)
  jump=point(3,'#cockpit [data-key=jump]')
+ dodge=point(4,'#pilotStepButton')
+ lateral=point(1,'#rangeStick',.85,.5)
+ touch('Start',lateral,dodge);assert step(.11)['canFloat']
+ touch('End');touch('Start',jump);st=step(.23);touch('End')
+ assert st['state']=='float' and st['vx']>11
+ p.tap('#cockpit [data-action=reset]')
  touch('Start',move);assert step(.37)['state']=='glide'
  touch('Start',move,aim,jump);step(.19)
  aim['x']+=52
@@ -78,6 +99,13 @@ with sync_playwright() as pw:
  assert a['state']=='lift' and a['yaw']<3 and a['height']>2
  touch('Cancel');assert step(3.7)['velocity']==0
  p.tap('#pilotBoost');assert step(.15)['state']=='boost'
+ step(.85)
+ thrust=point(3,'#pilotBoost')
+ touch('Start',move,thrust);assert step(.63)['sustained']
+ touch('Cancel');assert not step(.1)['sustained']
+ step(1.2)
+ touch('Start',thrust);assert step(.56)['sustained']
+ touch('End');assert not step(.12)['sustained']
  p.tap('#pilotSound');p.wait_for_selector('#pilotSound[aria-pressed=true]')
  p.tap('#pilotSound');p.tap('#cockpit [data-action=bay]');assert not run('meridian.motion.info().active')
  print('Multitouch, cancel, audio and hangar exit OK',flush=True)

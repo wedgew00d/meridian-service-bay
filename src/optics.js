@@ -148,8 +148,35 @@ vec3 timed(vec3 c){
  if(look>1.5)color=mix(c,color,.46);
  return max(color,vec3(0.));
 }
+uniform vec4 jetA[2],jetB[2];
+uniform float heatClock;
+// Refract the linear source before the bloom composite. Hide the warp
+// on nearer armour and reject the far side of depth discontinuities.
+vec2 refractJet(vec2 uv){
+ if(heatClock<0.)return uv;
+ vec2 drift=vec2(0.);
+ float z=zAt(uv);
+ for(int k=0;k<2;k++){
+  vec4 a=jetA[k],b=jetB[k];
+  if(a.w<.14||min(a.z,b.z)<.2)continue;
+  vec2 ab=(b.xy-a.xy)/px,q=(uv-a.xy)/px;
+  float along=clamp(dot(q,ab)/max(dot(ab,ab),1.),0.,1.);
+  float depth=mix(a.z,b.z,along);
+  if(z<depth-.25)continue;
+  float r=b.w*(.47+.87*along)/max(.001,2.*depth*px.y);
+  vec2 d=(q-along*ab)/max(r,.01);
+  float band=1.-smoothstep(.42,1.24,length(d));
+  if(band<.001)continue;
+  float t=heatClock*11.6;
+  vec2 w=vec2(sin(d.y*6.+along*23.-t),cos(d.x*5.+along*18.-t*1.39));
+  w+=.51*sin(d.yx*10.+along*29.-t*.69);
+  drift+=w*band*smoothstep(.046,.35,along)*a.w*a.w*.0028*px/px.y;
+ }
+ if(dot(drift,drift)>0.&&abs(zAt(uv+drift)-z)<max(.29,z*.082))return uv+drift;
+ return uv;
+}
 void main(){
- vec4 plate=texture2D(src,v);
+ vec4 plate=texture2D(src,refractJet(v));
  vec3 c=finiteRGB(plate.rgb);
  if(aperture>0.)c=focus(c,zAt(v));
  // Keep the in-focus plume separate from the blurred bulkhead behind it.
@@ -242,7 +269,7 @@ function makeOptics(){
  const gl=renderer.getContext();
  const formats=[hdr?gl.RGBA16F:gl.RGBA8,gl.DEPTH_COMPONENT24];
  const support4=formats.every(f=>Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,f,gl.SAMPLES)||[]).includes(4));
- const values={reelIris:1,reelFade:1,lateAir:0,cinema:1,grading:1,response:1,glowPower:1,lensPower:1,focusGain:1,
+ const values={heatClock:-1,jetA:[new T.Vector4(),new T.Vector4()],jetB:[new T.Vector4(),new T.Vector4()],reelIris:1,reelFade:1,lateAir:0,cinema:1,grading:1,response:1,glowPower:1,lensPower:1,focusGain:1,
     contactGain:1,edgeAA:1,stableEdge:1,src:null,defocus:null,fine:null,plateVP:new T.Matrix4(),halo:null,streak:null,
     focusDist:18,aperture:0,multi:0,px:new T.Vector2(),headroom:hdr?1:.54,detail:0,distanceStep:1};
  for(const [k,value] of Object.entries(values))uniforms[k]={value};

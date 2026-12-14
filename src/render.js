@@ -80,6 +80,7 @@ const bridgeDetails=scene.getObjectByName('works:bridge');
 const {crane,arms,cart,deck,ceiling,sun}=bay;
 const service=makeService(),outlets=ventHardware();
 const pack=makeBoostPack();
+const updateWake=makeWake();
 function animate(t){
  uniforms.tm.value=t;outlets.visible=!!uniforms.volumeOn.value;
  for(const head of [model.head,legacyHead]){
@@ -117,7 +118,7 @@ function sync(){
  uniforms.worldFromClip.value.multiplyMatrices(cam.matrixWorld,cam.projectionMatrixInverse);
 }
 function render(t,force=false){
- animate(t);sync();renderer.info.reset();
+ animate(t);sync();updateWake(lab.pilot);renderer.info.reset();
  const field=lab.pilot?.field&&cockpit.yard,world=field?field.yard:scene;
  lamps.visible=false;
  if(force||lab.active||Math.abs(t-lastShadow)>.158){

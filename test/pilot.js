@@ -70,3 +70,17 @@ pilotAdvance(a,{},.085);
 pilotAdvance(a,{jump:true},.395);
 assert.equal(a.act,'jump');assert.equal(a.landings,1);
 console.log('Fixed step, input tape, jump buffer and air jet OK');
+// The laboratory lane holds the high-thrust pose only as far as its brake zone.
+const held=pilotState();
+pilotAdvance(held,{boost:true,boostHeld:true},1.1);
+assert.equal(pilotStatus(held),'boost');assert(held.v>10);
+pilotAdvance(held,{boostHeld:true},2);
+assert.equal(held.v,0);assert(held.z<=pilotLimit&&held.landings===1);
+const jet=pilotState();
+pilotAdvance(jet,{jump:true},.3);
+pilotAdvance(jet,{boost:true,boostHeld:true},.75);
+assert.equal(pilotStatus(jet),'dash');
+pilotAdvance(jet,{},.3);assert.notEqual(pilotStatus(jet),'dash');
+pilotAdvance(jet,{boost:true,boostHeld:true},.05);
+assert.notEqual(pilotStatus(jet),'dash');
+console.log('Held lane thrust, boundary braking and air jet release OK');
