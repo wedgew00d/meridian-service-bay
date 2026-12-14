@@ -41,3 +41,43 @@ function inspectionSound(ctx,master,reverb,noise){
   air.gain.setTargetAtTime(amount*(.116*blast+.022*scan+.061*lock),now,.072)
  };
 }
+
+// Four audible steps: individual relays, spin-up, optics lock and a settled chord.
+// Derive envelopes from the playhead, including when the timeline runs at 1/4 speed.
+function ignitionSound(ctx,master,reverb,noise){
+ const bank=[];
+ for(const [freq,pan,kind] of [[48,0],[98,-.33],[146.83,.32],[196,.45],[293.66,-.59],
+      [369.99,.21],[493.88,-.23],[739.99,.42],[1174.66,.28],[184,-.38,'triangle']]){
+  const o=ctx.createOscillator(),g=ctx.createGain(),p=ctx.createStereoPanner();
+  o.frequency.value=freq;o.type=kind||'sine';g.gain.value=0;p.pan.value=pan;
+  o.connect(g);g.connect(p);p.connect(master);p.connect(reverb);o.start();
+  bank.push([o.frequency,g.gain,freq]);
+ }
+ const relay=ctx.createBiquadFilter(),clack=ctx.createGain(),stage=ctx.createStereoPanner();
+ relay.type='bandpass';relay.frequency.value=2450;relay.Q.value=.83;clack.gain.value=0;
+ noise.connect(relay);relay.connect(clack);clack.connect(stage);stage.connect(master);stage.connect(reverb);
+ const hit=(t,a,k)=>t<a?0:(1-Math.exp(-116*(t-a)))*Math.exp(-k*(t-a));
+ let last=false;
+ return (time,now,on)=>{
+  if(time<0&&!last)return;
+  last=time>=0;
+  const t=Math.max(0,time),s=powerAt(t);
+  const f=last&&on?duty(t,0,.29)*(1-duty(t,17.24,18)):0;
+  const click=[.33,.71,1.1,1.5,1.91,2.36,2.78].reduce((v,n)=>v+hit(t,n,21),0);
+  const latch=hit(t,5.03,10)+hit(t,6.42,13)+hit(t,7.36,9);
+  const coil=windowAt(t,3.05,3.58,4.91,5.52),focus=windowAt(t,10.28,10.94,11.11,11.32);
+  const flash=hit(t,11.22,3.2),bell=hit(t,11.36,1.58),answer=hit(t,11.67,2.03);
+  const bass=hit(t,3.05,4)+hit(t,5.02,4)+hit(t,7.89,3.1)+flash+hit(t,15.1,2.67);
+  const bed=duty(t,11.35,14.73),lift=duty(t,13.63,15.18);
+  clack.gain.setTargetAtTime(f*(.17*click+.31*latch+.088*flash),now,.015);
+  stage.pan.setTargetAtTime(-.58+.96*duty(t,0,5.77),now,.09);
+  const gains=[.13*bass+.047*click+.028*lift,.014+.022*bed,.018*s.charge+.011*lift,
+   .009+.017*coil+.013*bed,.024*bed+.013*bell,.012*lift+.008*answer,
+   .012*bed+.017*bell,.018*answer+.004*lift,.006*answer+.008*flash,.038*coil+.019*focus+.021*latch];
+  for(let i=0;i<bank.length;i++){
+   const [hz,gain,h]=bank[i];
+   let pitch=i===0?49+52*bass+44*click:i===9?(t<8?85+400*s.charge:412+565*s.eye):h+.17*Math.sin(i+t);
+   hz.setTargetAtTime(pitch,now,.031);gain.setTargetAtTime(gains[i]*f,now,i===0?.015:.032);
+  }
+ };
+}

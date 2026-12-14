@@ -100,7 +100,7 @@ function printSurface(root){
  const uniforms={};
  for(const [key,value] of Object.entries({noiseMap:textureNoise(),outlineMap:pressTools(),scores:abrasion(),
   shellField:proximity(model),useLevel:1,strip:0,diagnostic:0,ao:1,look:0,transfers:labels,
-  inRestPose:new T.Matrix4()}))uniforms[key]={value};
+  startClock:-1,inRestPose:new T.Matrix4()}))uniforms[key]={value};
  const shader=new T.ShaderMaterial({uniforms,vertexShader:unitVS,
     fragmentShader:frag.split('void main(){')[0]+unitFS,defines:{PRINT_MAPS:1},
     side:T.DoubleSide,depthTest:false,depthWrite:false});

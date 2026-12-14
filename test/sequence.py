@@ -14,15 +14,17 @@ with sync_playwright() as p:
  a.on('pageerror',lambda e:errors.append(str(e)))
  a.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
  a.goto(Path(os.getenv('APP','index.html')).resolve().as_uri()+'?test=1')
+ if errors:raise Exception(str(errors)[:2400])
  start=time.time()
  still=len(sys.argv)>1
  times=map(float,sys.argv[1:]) if still else [i/fps for i in range(18*fps)]
  for j,t in enumerate(times):
+  if not still and not (int(os.getenv('FIRST',0))<=j<int(os.getenv('LAST',18*fps))):continue
   fmt='png' if os.getenv('PNG') else 'jpeg'
   path=out/('%03d.%s'%(j,'png' if fmt=='png' else 'jpg'))
   if not still and path.exists() and not os.getenv('REDRAW'):continue
-  img=a.evaluate("""([t,l,lock,rack,ms,fmt])=>{reelFrame(t,l,lock,rack,ms);return document.querySelector('#view').toDataURL('image/'+fmt,.99)}""",[t,look,bool(os.getenv('LOCK')),not os.getenv('DEEP'),bool(os.getenv('MS')),fmt])
-  assert not errors,errors
+  img=a.evaluate("""([t,l,lock,rack,ms,fmt,power,lit])=>{reelFrame(t,l,lock,rack,ms,power,lit);return document.querySelector('#view').toDataURL('image/'+fmt,.99)}""",[t,look,bool(os.getenv('LOCK')),not os.getenv('DEEP'),bool(os.getenv('MS')),fmt,not os.getenv('INSPECTION'),not os.getenv('BYPASS')])
+  assert not errors,str(errors)[:2400]
   path.write_bytes(base64.b64decode(img.split(',')[1]))
   if j%5==0 or still:print('frame',j,t,round(time.time()-start,1),flush=True)
  b.close()

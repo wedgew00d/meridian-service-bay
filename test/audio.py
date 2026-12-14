@@ -6,17 +6,17 @@ from playwright.sync_api import sync_playwright
 schedule='[(0,13,180)]'
 fx=P('src/input.js').read_text().split('ctx=new AudioContext();')[1].split("document.addEventListener('visibilitychange',serviceSound)")[0]
 fx=fx.replace('now=ctx.currentTime','now=at')
-env=P('src/service.js').read_text().split('function makeService')[0]+P('src/score.js').read_text()
+env=P('src/ignition.js').read_text().split('const powerRig=')[0]+P('src/service.js').read_text().split('function makeService')[0]+P('src/score.js').read_text()
 rng=P('src/geometry.js').read_text().split('let seed=')[1].split('const tau')[0]
 src='''async ()=>{
  const rate=44100,shots='''+schedule.replace('(','[').replace(')',']')+''';
- let at=0,master,swirl,serviceSound,paused=false,service={},projection={active:true,t:0};
+ let at=0,master,swirl,serviceSound,paused=false,service={},projection={active:true,power:true,t:0};
  const ctx=new OfflineAudioContext(2,rate*18,rate);
  let seed='''+rng+env+fx+'''
  master.gain.setTargetAtTime(.64,0,.09);
  for(const [view,t,n] of shots)for(let s=0;s<n*4;s++){
     const clock=t+s/40;
-    projection.t=at;service.info=sampleService(clock);
+    projection.t=at;service.info=sampleService(clock,at);
     serviceSound();
     swirl.frequency.setTargetAtTime(370+Math.cos(clock*.38)*166+Math.sin(clock*1.8)*41,at,.18);
     at+=.025;

@@ -48,7 +48,7 @@ with sync_playwright() as p:
     oldClose=frame('meridian.cinema(false);snap(25,0)')
     close=frame('meridian.cinema(true);snap(25,0)')
     init=state()
-    for i,name in enumerate(['v060','response','grade','bloom','lens','AA','DOF','contacts']):
+    for i,name in enumerate(['v060','response','grade','bloom','lens','AA','DOF','contacts','stableEdge']):
         left,right=both(panel+'("'+('pairToggle' if i else 'filmCompare')+'").click()')
         change,err=difference(close,left),difference(close,right)
         print(name,'left delta, right delta',change,err,flush=True)

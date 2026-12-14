@@ -68,6 +68,7 @@ const focusMath=`
 uniform sampler2D dep,halo,streak;
 uniform float ev,look,nearZ,farZ,focusDist,aperture,quality;
 uniform float response,grading,glowPower,lensPower,lightFX,headroom;
+uniform float startClock;uniform vec2 eyeLight;
 float zAt(vec2 uv){
  float depth=texture2D(dep,uv).r;
  return nearZ*farZ/max(.00001,(farZ-depth*(farZ-nearZ)));
@@ -164,6 +165,7 @@ void main(){
   vec3 spread=fog*(.263/(1.+.53*white));
   vec3 halation=vec3(1.,.335,.124)*min(1.,fog.r)*.036;
   vec3 line=texture2D(streak,v).rgb*vec3(.9,.923,1.116)*.168;
+  if(startClock>=0.)line*=1.+eyeLight.y*3.4;
   c+=(spread*glowPower+(line+halation)*lensPower)*style/headroom;
  }
  float vignette=1.-.413*dot(v-.5,v-.5);
@@ -186,7 +188,7 @@ void main(){
 // Directional luminance resolve in display space. Sample along the local
 // tangent, with an independent small subpixel term for isolated glints.
 const resolveFS=lensHeader+`
-uniform float multi;
+uniform float multi,stableEdge;
 void main(){
  vec3 m=texture2D(src,v).rgb;
  vec2 x=vec2(px.x,0.),y=vec2(0.,px.y);
@@ -195,9 +197,36 @@ void main(){
  float a=luma(m),b=luma(n),c=luma(s),d=luma(e),f=luma(w);
  float l=min(a,min(min(b,c),min(d,f))),h=max(a,max(max(b,c),max(d,f)));
  float contrast=h-l;
- if(contrast<max(.036,h*.107)){gl_FragColor=vec4(m,1.);return;}
+ if(contrast<(stableEdge>.5?max(.018,h*.055):max(.036,h*.107))){gl_FragColor=vec4(m,1.);return;}
  float nw=luma(texture2D(src,v+y-x).rgb),ne=luma(texture2D(src,v+y+x).rgb);
  float sw=luma(texture2D(src,v-y-x).rgb),se=luma(texture2D(src,v-y+x).rgb);
+ // Add the axial gradients to keep near-horizontal and near-vertical
+ // edges from flipping their tangent as the camera crosses a pixel.
+ if(stableEdge>.5){
+  vec2 tangent=vec2(nw+ne-sw-se+2.*(b-c),nw+sw-ne-se+2.*(f-d));
+  float slope=max(abs(tangent.x),abs(tangent.y));
+  vec2 along=px*tangent/max(.001,slope);
+  vec3 adjacent=(n+s+e+w)*.25;
+  vec3 line=.5*(texture2D(src,v+along*.68).rgb+texture2D(src,v-along*.68).rgb);
+  vec3 wide=.5*(texture2D(src,v+along*1.43).rgb+texture2D(src,v-along*1.43).rgb);
+  // The wider taps are for continuous contours only. Thin lines have
+  // similar neighbours on opposite sides, unlike one-pixel hot spots.
+  float continuity=smoothstep(.42,2.83,slope/contrast);
+  float weight=multi>.5?.57:.77;
+  vec3 base=mix(m,mix(line,wide,.28*continuity),weight*smoothstep(.0,.79,slope/contrast));
+  float across=min(max(abs(b-a),abs(c-a)),max(abs(d-a),abs(f-a)));
+  float diagonal=min(max(abs(nw-a),abs(se-a)),max(abs(ne-a),abs(sw-a)));
+  float spike=smoothstep(.17,.77,min(across,diagonal)/contrast);
+  float local=abs(a-luma(adjacent))/contrast;
+  float alias=smoothstep(.11,.61,local);
+  float blend=(multi>.5?.29:.43)*alias+.32*spike*alias;
+  // A limited cross-edge term stabilizes staircase steps. In-focus
+  // low-contrast paint and continuous ink lines retain their texture.
+  float strength=smoothstep(.018,.105,contrast);
+  vec3 filtered=mix(base,adjacent,min(.76,blend+.084*continuity));
+  gl_FragColor=vec4(mix(m,filtered,strength),1.);
+  return;
+ }
  vec2 t=vec2((nw+ne)-(sw+se),(nw+sw)-(ne+se));
  float span=max(abs(t.x),abs(t.y));
  t=t/max(span,.0001)*px;
@@ -214,7 +243,7 @@ function makeOptics(){
  const formats=[hdr?gl.RGBA16F:gl.RGBA8,gl.DEPTH_COMPONENT24];
  const support4=formats.every(f=>Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,f,gl.SAMPLES)||[]).includes(4));
  const values={reelIris:1,reelFade:1,lateAir:0,cinema:1,grading:1,response:1,glowPower:1,lensPower:1,focusGain:1,
-    contactGain:1,edgeAA:1,src:null,defocus:null,fine:null,plateVP:new T.Matrix4(),halo:null,streak:null,
+    contactGain:1,edgeAA:1,stableEdge:1,src:null,defocus:null,fine:null,plateVP:new T.Matrix4(),halo:null,streak:null,
     focusDist:18,aperture:0,multi:0,px:new T.Vector2(),headroom:hdr?1:.54,detail:0,distanceStep:1};
  for(const [k,value] of Object.entries(values))uniforms[k]={value};
  const material=fragmentShader=>new T.ShaderMaterial({vertexShader:screenV,fragmentShader,

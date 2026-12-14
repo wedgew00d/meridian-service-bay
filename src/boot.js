@@ -9,7 +9,7 @@
   cover.hidden=false;
  }
  window.addEventListener('error',e=>{
-  if(!cover.hidden && e instanceof ErrorEvent)show('3Dの起動に失敗しました。静止画と映像を利用できます。');
+  if(!cover.hidden && e instanceof ErrorEvent)show('3Dの起動に失敗しました。番号で静止画を選べます。');
  });
  canvas.addEventListener('webglcontextlost',()=>{
   show('3Dの描画が中断されました。再開するにはページを開き直してください。');

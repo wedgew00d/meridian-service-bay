@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MERIDIAN · INSPECTION 01　7カットのプレビュー</title>
+<title>MERIDIAN · AT-12 COLD START　7カットのプレビュー</title>
 <style>
 body{margin:0;background:#080e15}
  /* PREVIEW_STYLE */
@@ -12,7 +12,7 @@ body{margin:0;background:#080e15}
 #start *{box-sizing:border-box}
 #start .sheet{width:min(100%,1000px);margin:auto}
 #start header,#start footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-#start header{margin-bottom:12px;font:11px monospace;letter-spacing:.14em;color:#a0b6ca}
+#start header{margin-bottom:12px;font:10px monospace;letter-spacing:.14em;color:#a0b6ca}
 #start strong{color:#fff;font:700 clamp(14px,2vw,21px) Arial,sans-serif;letter-spacing:.24em}
 #start em{font:inherit;color:#ffb65c}
 #start .shots{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
@@ -33,8 +33,13 @@ body{margin:0;background:#080e15}
 #start a{display:flex;white-space:nowrap;align-items:center;justify-content:center;padding:0 15px;min-height:42px;border-radius:4px;text-decoration:none;color:white;font-weight:600;background:#1a2c3b}
 #start a:first-child{background:#ffb65c;color:#141c24}
 #start a:hover{filter:brightness(1.12)}
-@media(max-width:640px){
+@media(max-width:815px){
+ #start label{gap:3px}
+ #start label span{font-size:11px}
+}
+@media(max-width:715px){
  #start label span{display:none}
+ #start header{gap:4px;letter-spacing:.08em}
  #start nav{width:100%}
  #start a{flex:1;font-size:12px;padding:0 3px}
  #start figcaption{font-size:12px;padding:20px 10px 6px}
@@ -54,17 +59,16 @@ body{margin:0;background:#080e15}
 </style>
 </head>
 <body>
-<section id="start" aria-label="整備映像の静止画プレビュー">
+<section id="start" aria-label="起動映像の静止画プレビュー">
  <div class="sheet">
-  <header><strong>MERIDIAN</strong><span>INSPECTION <em>01</em>　/　v0.11.0</span></header>
+  <header><strong>MERIDIAN</strong><span>COLD START <em>AT-12</em>　/　v0.12.1</span></header>
   <div class="shots" role="group" aria-label="カットを選択">
    <!-- SHOTS -->
   </div>
   <footer>
    <p id="bootStatus" role="status">番号で静止画を切り替えられます。</p>
    <nav>
-    <a href="https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1" target="_blank" rel="noopener">3D版を開く ↗</a>
-    <a href="https://wedgew00d.github.io/meridian-service-bay/media/Meridian-v0110.mp4" target="_blank" rel="noopener">▶ 映像を見る　18秒</a>
+    <a href="https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1" target="_blank" rel="noopener">公開版を開く ↗</a>
    </nav>
   </footer>
  </div>

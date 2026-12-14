@@ -47,7 +47,7 @@ const airFS=common+airLight+`
 uniform highp sampler3D turbulence;
 uniform sampler2D dep;
 uniform vec3 eye;
-uniform float steamPower;
+uniform float steamPower,ventAge;
 varying vec2 v;
 float fb(vec3 p){return textureLod(turbulence,p,0.).r;}
 vec2 bounds(vec3 o,vec3 d,vec3 halfSize,float hit){
@@ -164,7 +164,7 @@ void main(){
   if(span.y<=span.x)continue;
   int samples=quality>.5?23:13;
   float stepLen=(span.y-span.x)/float(samples);
-  float elapsed=mod(tm+3.,18.);elapsed-=elapsed<11.?5.78:14.41;
+  float elapsed=ventAge;
   for(int i=0;i<23;i++){
    if(i>=samples)break;
    vec3 p=eye+d*(span.x+(float(i)+.31+.38*jitter)*stepLen);
@@ -191,6 +191,10 @@ void main(){
    L+=through*(1.-T)*tint;
    through*=T;
   }
+ }
+ if(startClock>=0.){
+  L*=mix(vec3(.15,.39,.65),vec3(.97,1.02,1.12),workLights(eye));
+  L+=vec3(.04,.48,.8)*eyeLight.y*(1.-through);
  }
  gl_FragColor=vec4(sqrt(max(L,vec3(0.))),through);
 }`;

@@ -9,7 +9,7 @@ void main(){
  base=tint;uvp=panel;code=kind;
  gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
 }`;
-const common=`
+const common=circuitLight+`
 uniform vec3 arcTip,scanTip,scanAxis,ventOrigin,ventAxis;
 uniform float workPulse,scanPulse,servoActive,gasPulse,smokePulse;
 vec3 serviceLight(vec3 p,vec3 n){
@@ -105,7 +105,8 @@ float lobe(vec3 N,vec3 V,vec3 L,float rough){
 void main(){
  vec3 P=pos;vec3 N=normalize(nrm),V=normalize(cameraPosition-P);float dist=distance(cameraPosition,P);
  float k=floor(code+.5);
- if(k==12.){gl_FragColor=vec4(backdrop(-V),1.);return;}
+ if(k==12.){gl_FragColor=vec4(backdrop(-V)*(startClock<0.?1.:.33+.67*workLights(P)),1.);return;}
+ if(k>=18.){gl_FragColor=vec4(startClock<0.?vec3(.012):coreEmission(P,k),1.);return;}
  vec2 uv=abs(N.y)>.7?P.xz:abs(N.x)>.7?P.zy:P.xy;
  float grime=cloud(uv*.48);
  float fine=ns(uv*.186)-.5;
@@ -154,6 +155,11 @@ void main(){
     if(rig>.5){
       if(base.b<.23)radiant*=vec3(1.15,.958,.833)*(.09+.68*taskPower);
       else if(pos.y>17.8)radiant*=vec3(.62,.56,.51);
+    }
+    if(startClock>=0.){
+      float lit=P.y<.21?bank(P):base.b>.23?workLights(P):.17+.83*bank(P);
+      radiant*=lit;
+      if(base.b<.21&&P.y>1.)radiant*=1.+1.24*pow(max(0.,cos(startClock*5.17)),9.)*(1.-smoothstep(8.,13.,startClock));
     }
     gl_FragColor=vec4(haze(P,radiant,dist),1.);return;
  }
@@ -326,5 +332,15 @@ void main(){
  c+=bounce*(rig>.5?.29*taskPower:1.)*vec3(.21,.093,.033)*(.19+.81*abs(N.x));
  if(workPulse+scanPulse>0.)c+=serviceLight(P,N);
  c=haze(P,c,dist);
+ if(startClock>=0.){
+   vec3 tint=stageTint(P);
+   if(k==13.){
+    float lane=exp(-pow(abs(abs(P.x)-5.94)*2.14,2.));
+    float turn=bank(P);
+    tint=mix(tint,vec3(turn*1.5,turn*.94,turn*.37),lane);
+    c+=lane*vec3(.37,.123,.014)*turn*exp(-3.8*abs(mod(P.z+21.105,2.21)-1.105));
+   }
+   c=c*tint+feedLight(P,N,V)*(.15+.52*albedo.r);
+ }
  gl_FragColor=vec4(c,1.);
 }`;

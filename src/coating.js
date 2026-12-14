@@ -19,7 +19,7 @@ varying vec3 link,axis,toolNormal;
 varying vec4 tag;
 uniform sampler2D outlineMap,scores;
 uniform highp sampler3D shellField;
-uniform float useLevel,strip,diagnostic;
+uniform float useLevel,strip,diagnostic,stableEdge,edgeAA,cinema;
 uniform mat4 inRestPose;
 vec4 fetchTool(int index,int row){return texelFetch(outlineMap,ivec2(index,row),0);}
 // Minimum distance to segments in the original polygon, including concave ends.
@@ -92,7 +92,19 @@ void main(){
  if(k>=3.&&k<=9.){
    if(diagnostic>.5){gl_FragColor=vec4(0.,0.,0.,1.);return;}
    float flick=base.b<.05&&base.g<.061?.56+.43*sin(tm*3.+pos.z):1.;
-   gl_FragColor=vec4(haze(P,base*(k-2.)*2.2*flick,dist),1.);return;
+   vec3 energy=base*(k-2.)*2.2*flick;
+   if(startClock>=0.){
+     if(base.b>.53){
+      float u=link.x;
+      float lead=eyeLight.x*.67;
+      float sweep=exp(-abs(abs(u)-lead)*39.);
+      float gate=1.-smoothstep(lead-.035,lead+.035,abs(u));
+      float strip=.78+.22*smoothstep(.05,.2,fract(u*46.));
+      float core=exp(-abs(u-.237*sin(startClock*2.4))*34.);
+      energy=vec3(.005,.022,.031)+vec3(.026,.773,1.2)*eyeLight.x*(strip*gate*2.67+sweep*12.+eyeLight.y*17.+core*2.43);
+     }else energy*=smoothstep(1.56,2.61,startClock);
+   }
+   gl_FragColor=vec4(haze(P,energy,dist),1.);return;
  }
  vec3 rest=(inRestPose*vec4(P,1.)).xyz;
  vec3 restN=normalize(mat3(inRestPose)*N);
@@ -197,6 +209,15 @@ void main(){
  if(diagnostic>.5){
   vec3 view=diagnostic<1.5?vec3(rough):diagnostic<2.5?vec3(metal):vec3(chip+.38*primer,leak*amount+oil,scrape+.29*detritus);
   gl_FragColor=vec4(view,1.);return;
+ }
+ // Broaden the specular lobe as a curved or receding surface falls below
+ // one pixel. Use the mesh normal, not a derivative of the relief gradient.
+ if(stableEdge>.5&&edgeAA>.5&&cinema>.5){
+   vec3 nx=dFdx(clearN),ny=dFdy(clearN);
+   float variance=min(.009,.14*(dot(nx,nx)+dot(ny,ny)));
+   float distant=smoothstep(.014,.068,footprint);
+   float alpha2=rough*rough;
+   rough=sqrt(sqrt(alpha2*alpha2+variance+.0037*distant));
  }
  vec3 L=normalize(vec3(-.34,1.,-.39)),B=normalize(vec3(.93,.54,-.21)),F=normalize(vec3(-.55,.86,.46));
  float nl=sat(dot(N,L)),nv=sat(dot(N,V)),nb=sat(dot(N,B)),nf=sat(dot(N,F));
@@ -325,5 +346,10 @@ void main(){
   c=mix(c,art,strength);
  }
  if(workPulse+scanPulse>0.)c+=serviceLight(P,N);
+ if(startClock>=0.){
+   vec3 nn=normalize(nrm);
+   vec3 rim=vec3(.058,.21,.38)*pow(1.-abs(dot(nn,V)),3.)*(1.-.65*workLights(P));
+   c=c*stageTint(P)+rim+feedLight(P,nn,V);
+ }
  gl_FragColor=vec4(haze(P,c*(.212+.788*fall),dist),inkOn>.5&&look>.5?.2:1.);
 }`;

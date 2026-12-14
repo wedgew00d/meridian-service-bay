@@ -29,18 +29,18 @@ def image(path):
 
 # These stills are part of the first screen, before any large script is parsed.
 cuts = [
-    (41, '白煙', '白煙を抜けて'),
-    (69, '接合', '前腕の接合点'),
-    (91, '排熱', '肩の排熱弁'),
-    (113, '作動', '指の作動'),
-    (140, '走査', '外装走査'),
-    (156, 'センサー', '頭部センサー'),
-    (173, '全景', '待機姿勢'),
+    (27, '給電', '給電ライン'),
+    (44, '同期', '同期リング'),
+    (66, '駆動', '駆動テスト'),
+    (87, '排気', '圧力解放'),
+    (113, '点火', '光学系の点火'),
+    (146, '復帰', '姿勢復帰'),
+    (169, '全景', '起動完了'),
 ]
 shots = []
 for i, (frame, label, caption) in enumerate(cuts, 1):
-    src = image(P(f'media/inspection/{frame:03d}.webp'))
-    checked = ' checked' if i == 1 else ''
+    src = image(P(f'media/startup/{frame:03d}.webp'))
+    checked = ' checked' if i == 5 else ''
     shots.append(
         f'<input type="radio" id="cut{i}" name="still" aria-label="{caption}"{checked}>'
         f'<label for="cut{i}"><b>{i:02d}</b><span>{label}</span></label>'
@@ -48,12 +48,30 @@ for i, (frame, label, caption) in enumerate(cuts, 1):
         f'<figcaption><time>{frame/10:04.1f} s</time>{caption}</figcaption></figure>'
     )
 preview = text('src/preview.html').replace('<!-- SHOTS -->', '\n'.join(shots))
-output('preview.html', preview)
+# The companion has a native offline movie. The 3D viewer keeps just the seven
+# stills, so parsing the main app never requires opening a media decoder.
+clip = P('media/startup/preview.mp4')
+if clip.is_file():
+    player = (
+        '<input type="radio" id="movie" name="still" aria-label="起動映像" checked>'
+        '<label for="movie"><b>▶</b><span>18s</span></label>'
+        f'<figure><video controls playsinline preload="metadata" poster="{image(P("media/startup/113.webp"))}" '
+        f'src="data:video/mp4;base64,{encoded(clip.read_bytes())}"></video></figure>'
+    )
+    compact = preview.replace(' checked>', '>').replace('<input type="radio"', player + '<input type="radio"', 1)
+    compact = compact.replace('repeat(7,1fr)', 'repeat(8,1fr)').replace('#start img{', '#start img,#start video{')
+    compact = compact.replace('番号で静止画を切り替えられます。', '動画は中央の再生ボタンで開始。番号で静止画に切り替えられます。')
+    compact = compact.replace('</body>', """<script>
+document.querySelector('.shots').onchange=()=>document.querySelector('video').pause();
+</script></body>""")
+    output('preview.html', compact)
+else:
+    output('preview.html', preview)
 preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0].rstrip()
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
-sources = ('packed geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck light plume air finish optics service render motion sequence score player input')
+sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
+           'illumination deck light plume air finish optics service render motion sequence score player adaptive input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())

@@ -7,7 +7,7 @@ root='https://wedgew00d.github.io/meridian-service-bay/'
 def checks(page, frame, name):
     frame.wait_for_selector('#start',state='visible')
     assert frame.locator('#start a').evaluate_all("a=>a.map(el=>el.href)")==[
-        root+'?openExternalBrowser=1',root+'media/Meridian-v0110.mp4']
+        root+'?openExternalBrowser=1']
     for i in (1,2,3,4,5,6,7):
         frame.locator(f'label[for="cut{i}"]').click()
         frame.wait_for_function("n=>document.querySelector('#cut'+n+':checked+label+figure img')?.naturalWidth===640",arg=i)
@@ -53,11 +53,15 @@ with sync_playwright() as pw:
             checks(page,f,'no-scripts')
             assert f.locator('#start a').evaluate_all('els=>els.every(a=>a.scrollWidth<=a.clientWidth+1)')
             page.goto(Path('preview.html').resolve().as_uri())
+            assert page.evaluate('document.querySelector("video").duration')==18
+            page.evaluate('document.querySelector("video").play()')
+            page.wait_for_function('document.querySelector("video").currentTime>.2')
             checks(page,page,'light')
+            assert page.evaluate('document.querySelector("video").paused')
         else:
             f=mount(True,480,300)
             f.wait_for_function('window.meridian?.stats().frames>0 && document.getElementById("start").hidden')
-            f.evaluate('meridian.reel.play()')
+            f.evaluate('meridian.reel.ignite()')
             f.wait_for_function('meridian.reel.info().active && meridian.reel.info().t>0')
             f.evaluate('meridian.reel.exit()')
             assert f.evaluate('!meridian.reel.info().active')

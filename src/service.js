@@ -36,19 +36,25 @@ function makeService(){
      .multiply(M().makeTranslation(-s*a,-b,-c));
  }
  function animateUnit(t,u,live){
-   const east=windowAt(u,.1,1.95,5.95,8.95),west=windowAt(u,7.7,10.3,14.5,17.9);
-   const dip=east+west,side=east-west,breath=Math.sin(t*1.06);
-   const cycle=windowAt(u,6.15,8.46,9.24,11.4);
+   const a=powerRig.phase;
+   const east=a?0:windowAt(u,.1,1.95,5.95,8.95),west=a?0:windowAt(u,7.7,10.3,14.5,17.9);
+   const dip=east+west,side=east-west,breath=a?a.rise*Math.sin(t*1.06):Math.sin(t*1.06);
+   const cycle=a?a.clutch:windowAt(u,6.15,8.46,9.24,11.4);
    const body=pose.trunk=swivel(I,[0,6.87,-.1],1,.023*dip+.009*breath,.066*side,-.024*side);
    body.elements[13]=-.021-.024*dip+.015*breath;
+   if(a){
+    pose.trunk=body.copy(swivel(I,[0,6.87,-.1],1,.058*(1-a.rise)-.014*a.settle,-.045*a.rise,.009*a.clutch));
+    body.elements[13]=-.071+.067*a.rise+.022*a.settle;
+   }
    model.head.position.set(0,10.763,.147);
    if(live){
     model.head.position.applyMatrix4(body);
     model.head.rotation.set(.052+.157*dip+.031*Math.sin(t*1.72),.324*side-.094+.078*Math.cos(t*.85),-.043*side,'XYZ');
+    if(a)model.head.rotation.set(a.pitch,a.yaw,.021*a.sweep,'YXZ');
     model.head.quaternion.premultiply(new T.Quaternion().setFromRotationMatrix(body));
    }
    for(const s of [-1,1]){
-    const active=s>0?east:west,load=s>0?cycle:.21*cycle;
+    const active=a ? .836*(1-a.rise) : s>0?east:west,load=a?cycle*(s>0?1:.68):s>0?cycle:.21*cycle;
     const arm=pose['vent'+s]=pose['arm'+s]=swivel(body,shoulderA,s,-.058*active-.081*load+.014*Math.sin(t*1.05-.51),s*(.032*active+.062*load),s*(.071*active+.044*load));
     const fore=pose['fore'+s]=pose['socket'+s]=swivel(arm,elbowA,s,-.051*active-.225*load+.014*Math.cos(t*.86),-.095*s*load,.019*s*active);
     const hand=pose['hand'+s]=swivel(fore,wristA,s,.068*load-.033*active,-.21*s*load,.115*s*load+.017*s*Math.cos(t*1.05-.89));
@@ -58,7 +64,7 @@ function makeService(){
       const id='digit'+s+'_'+j+'_'+k,lag=.084*j+.069*k;
       const test=s>0?windowAt(u-lag,6.44,7.33,7.57,8.41)-.89*windowAt(u-lag,8.46,9.03,9.44,10.6):
                         .67*windowAt(u-lag,14.43,15.24,15.74,16.91);
-      const f=test+.048*Math.sin(t*1.26-lag*3.4);
+      const f=a?(.14+1.15*windowAt(a.t-lag,5.47,6.21,6.71,7.94)-.34*windowAt(a.t-lag,7.94,8.59,8.78,9.57)):test+.048*Math.sin(t*1.26-lag*3.4);
       parent=pose[id]=parent.clone().multiply(axes[id]).multiply(M().makeRotationZ(-f*[.29,.398,.308][k])).multiply(inverse[id]);
      }
     }
@@ -71,6 +77,7 @@ function makeService(){
    U.servoActive.value=Number(live);
    return cycle;
  }
+ const ignition=powerAssembly();
  const rigs=arms.map(({s,gondola})=>precisionRig(s,gondola,tools));
  const shower=serviceParticles(fx);
  const info={};
@@ -78,12 +85,15 @@ function makeService(){
   const u=cycleAt(t),active=!!U.ops.value&&revision!=='old',live=active&&!!U.servo.value;
   const move=animateUnit(t,u,live);
   tools.visible=active&&!!U.toolsOn.value&&!!(works.mask&4)&&revision==='full';
-  const task=tools.visible?1:0;
+  ignition(pose.trunk);
+  const a=powerRig.phase;
+  const task=tools.visible&&!a?1:0;
   const arc=U.workPulse.value=task*U.arcGain.value*arcAt(u);
   const scan=U.scanPulse.value=task*U.arcGain.value*windowAt(u,10.14,10.5,14.1,14.45);
-  const east=u<11;
-  const ventTime=u-(east?5.78:14.41);
-  const vent=U.gasPulse.value=active?U.purgeGain.value*windowAt(ventTime,0,.24,1.21,3.56):0;
+  const east=a?a.t<12:u<11;
+  const ventTime=a?a.t-(east?7.88:14.02):u-(east?5.78:14.41);
+  U.ventAge.value=ventTime;
+  const vent=U.gasPulse.value=a?a.purge:active?U.purgeGain.value*windowAt(ventTime,0,.24,1.21,3.56):0;
   U.smokePulse.value=task*U.purgeGain.value*windowAt(u,2.13,2.95,5.73,7.09);
   model.root.updateWorldMatrix(true,false);
   const world=model.root.matrixWorld,grille=east?'vent1':'vent-1';
@@ -96,8 +106,8 @@ function makeService(){
    const normal=V(0,0,1).transformDirection(socket);
    const along=V(0,1,0).transformDirection(socket);
    const across=V(1,0,0).transformDirection(socket);
-   const reach=isArc?windowAt(u,.12,1.84,5.85,7.82):windowAt(u,8,9.98,14.52,16.73);
-   const track=isArc?-.32+.99*duty(u,1.79,5.96):.24-.66*Math.cos(tau*duty(u,10.02,14.59));
+   const reach=a?1-duty(a.t,.16,2.5):isArc?windowAt(u,.12,1.84,5.85,7.82):windowAt(u,8,9.98,14.52,16.73);
+   const track=a?0:isArc?-.32+.99*duty(u,1.79,5.96):.24-.66*Math.cos(tau*duty(u,10.02,14.59));
    const p=isArc?cfg.arcTip:cfg.scanTip;
    p.set(isArc?-.158:0,track,.064).applyMatrix4(socket);
    if(!isArc)cfg.scanAxis.copy(along);

@@ -1,7 +1,7 @@
 from pathlib import Path
 import subprocess,os,base64
 from playwright.sync_api import sync_playwright
-build='import * as T from "three";\n'+'\n'.join(Path('src/'+f+'.js').read_text() for f in ['geometry','panels','atlas','arms','legs','stock','coating','illumination','deck','light'])+'\nfunction textureNoise(){'+Path('src/render.js').read_text().split('function textureNoise(){')[1].split('const capture=')[0]+'\n'+Path('tools/atlasUV.js').read_text()+'\n'+Path('tools/export.js').read_text()
+build='import * as T from "three";\n'+'\n'.join(Path('src/'+f+'.js').read_text() for f in ['ignition','geometry','panels','atlas','arms','legs','stock','coating','illumination','deck','light'])+'\nfunction textureNoise(){'+Path('src/render.js').read_text().split('function textureNoise(){')[1].split('const capture=')[0]+'\n'+Path('tools/atlasUV.js').read_text()+'\n'+Path('tools/export.js').read_text()
 cmd='bin/esbuild' if Path('bin/esbuild').exists() else ('node_modules/.bin/esbuild.cmd' if os.name=='nt' else 'node_modules/.bin/esbuild')
 js=subprocess.check_output([cmd,'--bundle','--minify','--target=es2020'],input=build.encode()).decode()
 with sync_playwright() as p:

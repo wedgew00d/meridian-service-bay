@@ -2,20 +2,20 @@
 from pathlib import Path
 import sys,base64,json
 from record import marks
-out=Path(sys.argv[1] if len(sys.argv)>1 else '../Meridian-v0110-Compare.html')
+out=Path(sys.argv[1] if len(sys.argv)>1 else '../Meridian-v0121-Compare.html')
 def still(folder,n):
     return 'data:image/jpeg;base64,'+base64.b64encode((Path('..')/folder/f'{n:03}.jpg').read_bytes()).decode()
 cuts=[
- ('白煙','煙を抜け、装甲の距離に合わせてピントを送る。'),
- ('接合','光る接点を追いながら前腕を回り込む。'),
- ('排熱','肩からの排気と、奥のセンサーの重なりに注目。'),
- ('作動','低い位置から手首の正面へ。開き始めた指を追う。'),
- ('走査','検査アームと装甲の奥行きの差に注目。'),
- ('センサー','視線の高さで横へ滑り、バイザーに寄る。'),
- ('全景','胸の高さからデッキ側へ引き、全身と周囲の設備を収める。')]
+ ('給電','手前から奥へ灯る誘導灯と、足元の反射。'),
+ ('同期','琥珀色の接点が円周を進み、中心の光が立ち上がる。'),
+ ('駆動','握り込んだ指と、金属に当たる作業灯の色。'),
+ ('排気','右肩から吹き上がる圧力解放の白煙。'),
+ ('点火','バイザー中央から光が走り、ひさしと頬に反射する。'),
+ ('復帰','白色灯の復帰と、肩の奥に残る蒸気。'),
+ ('全景','整備灯が戻った機体と胸の同期リング。')]
 data=[[str(i+1).zfill(2),name,f'{k/10:.1f} s　'+note,still('locked',i),still('reel',k)] for i,(k,(name,note)) in enumerate(zip(marks,cuts))]
 out.write_text('''<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MERIDIAN　カメラとピント送りの比較　v0.11.0</title>
+<title>MERIDIAN　起動時の照明比較　v0.12.1</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0a1016;color:#e7eef4;font:14px/1.5 system-ui,sans-serif;min-height:100svh;display:grid;align-content:center}
 main{width:min(1230px,96vw,calc((100svh - 228px)*20/9));min-width:min(96vw,680px);margin:14px auto}
@@ -37,10 +37,10 @@ footer{border-top:1px solid #344352;padding-top:10px}p{font-size:13px;color:#c2d
 @media(max-width:490px) and (orientation:portrait){nav{grid-template-columns:repeat(4,1fr)}nav button{font-size:12px}}
 @media(max-height:510px) and (orientation:landscape){nav{display:flex;flex-direction:column;justify-content:center}nav button{padding:0;font-size:10px;min-height:20px;height:calc((100svh - 98px)/7)}footer{padding:0}main{grid-template-columns:minmax(0,1fr) 78px;max-height:100svh}figure{align-self:center}}
 </style>
-<main><header><div><h1>MERIDIAN</h1><small>ORBITAL SERVICE BAY　 /　 INSPECTION 01　 /　 18 s</small></div><em>CAMERA STUDY　 /　 v0.11.0</em></header>
+<main><header><div><h1>MERIDIAN</h1><small>ORBITAL SERVICE BAY　 /　 COLD START　 /　 18 s</small></div><em>POWER STUDY　 /　 v0.12.1</em></header>
 <figure aria-label="左右をドラッグして比較" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
-<img id="now" alt="移動・ピント送り"><img id="prev" alt="固定・全焦点"><b id="oldTag">固定・全焦点</b><b id="newTag">移動・ピント送り</b><div id="bar"></div></figure>
-<nav aria-label="視点"></nav><footer><p aria-live="polite"></p><div class="switch"><button data-x="100">固定・全焦点</button><button data-x="50">左右比較</button><button data-x="0">移動・ピント送り</button></div></footer></main>
+<img id="now" alt="起動光"><img id="prev" alt="通常光"><b id="oldTag">通常光</b><b id="newTag">起動光</b><div id="bar"></div></figure>
+<nav aria-label="視点"></nav><footer><p aria-live="polite"></p><div class="switch"><button data-x="100">通常光</button><button data-x="50">左右比較</button><button data-x="0">起動光</button></div></footer></main>
 <script>
 const cuts='''+json.dumps(data,ensure_ascii=False)+''';
 const $=s=>document.querySelector(s),fig=$('figure'),menu=$('nav'),modes=[...document.querySelectorAll('[data-x]')];

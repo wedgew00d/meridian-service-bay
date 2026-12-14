@@ -54,9 +54,9 @@ function pose(p,q,f){
 function stop(i){
  view=(i+stops.length)%stops.length;const [,p,q,f]=stops[view];pose(p,q,f);fly=cam.position.y>2.01;
 }
-function resize(w,h){
- renderer.setSize(w,h,false);capture.setSize(w,h);optics.resize(w,h);reflection.setSize(Math.round(w*.52),Math.round(h*.52));
- const scale=uniforms.quality.value>.5?.5:.34;
+function resize(w,h,aux=1){
+ renderer.setSize(w,h,false);capture.setSize(w,h);optics.resize(w,h);reflection.setSize(Math.round(w*.52*aux),Math.round(h*.52*aux));
+ const scale=(uniforms.quality.value>.5?.5:.34)*aux;
  airTarget.setSize(Math.ceil(w*scale),Math.ceil(h*scale));
  uniforms.airSize.value.set(airTarget.width,airTarget.height);
  uniforms.pixels.value.set(w,h);cam.aspect=w/h;sizeFov();sync();dirty=true;
