@@ -274,3 +274,112 @@ for(const rapid of [true,false]){
  assert(across&&before&&after,JSON.stringify({across,before,after}));
  console.log('Air-step trajectories match through contact:',cases,'cases;',before,'early,',across,'lit,',after,'after recovery');
 }
+
+// Crossing the threshold in either direction must not switch a held attack.
+{
+ const {bladeTarget,bladeTape,kiteRange,clearCharge}=vm.runInNewContext(source+';({bladeTarget,bladeTape,kiteRange,clearCharge})');
+ const close=(focus=0)=>{const p=deck(focus);p.z=26;return p};
+ for(const hz of [24,30,60,90,120,144]){
+  for(const full of [false,true]){
+   const p=deck(),f=p.combat;
+   for(let i=0;i<(full?1.6:.33)*hz;i++)move(p,{attackHeld:true},1/hz);
+   const shots=f.shots;
+   for(let i=0;i<.60*hz;i++)move(p,{attackHeld:true,boost:!i,boostHeld:true,forward:1},1/hz);
+   assert.equal(bladeTarget(p),0);assert.equal(f.kind,'pulse');assert.equal(f.swings,0);
+   assert(f.shots>shots+4);assert.equal(f.beams,0);
+   move(p,{},.05);assert.equal(f.bank,full?0:-1);assert.equal(f.swings,0);
+   move(p,{attack:true},0);move(p,{},.39);
+   assert.equal(f.chargedCuts,+full);assert.equal(f.bank,-1);assert.equal(f.beams,0);
+   assert.equal(f.cutHits,1);assert.equal(f.cutTarget,0);assert.equal(f.cutPower,full?32:7);
+   assert.equal(f.power[0],f.hits+f.cutPower);
+  }
+ }
+ const p=close(),f=p.combat;
+ move(p,{attackHeld:true},.6);p.z=43;
+ move(p,{attackHeld:true},.7);assert.equal(f.swings,1);assert.equal(f.shots,0);
+ move(p,{},.03);move(p,{attack:true},.2);assert.equal(f.shots,1);
+ console.log('Held attack identity, normal and charged re-press at 24–144 Hz OK');
+ // A nearby bystander must not take priority over a distant lock.
+ const other=close(1);assert.equal(bladeTarget(other),-1);
+ move(other,{attack:true},.7);assert.equal(other.combat.lastId,1);assert.equal(other.combat.swings,0);
+ const free=close(-1);move(free,{attack:true},.38);
+ assert.equal(free.combat.cutTarget,0);assert.equal(free.focus,-1);assert.equal(free.yaw,Math.PI);
+ for(const degrees of [0,23.99,24.1,90,180]){
+  const q=close(-1);q.yaw=Math.PI+degrees*Math.PI/180;
+  move(q,{attack:true},.38);assert.equal(q.combat.cutHits,+(degrees<24));assert.equal(q.focus,-1);
+  assert.equal(q.combat.shots,+(degrees>24));
+ }
+ const z=close();z.z=29;assert.equal(bladeTarget(z),0);
+ z.z+=.001;assert.equal(bladeTarget(z),-1);
+ z.z=25;z.y=18;assert.equal(bladeTarget(z),-1);
+ console.log('Locked target precedence, free cone, range and height gates OK');
+ for(const abort of ['clear','retarget','distance','disable','repress']){
+  const q=deck(),a=q.combat;
+  move(q,{attackHeld:true},1.55);q.z=27;
+  if(abort==='repress'){
+   move(q,{attack:true,attackHeld:true},.34);
+   assert.equal(a.chargedCuts,1);assert.equal(a.cutHits,1);assert.equal(a.beams,0);continue;
+  }
+  move(q,{},.1);assert.equal(a.bank,0);
+  if(abort==='clear')clearCharge(a);
+  if(abort==='retarget')move(q,{focus:1},.05);
+  if(abort==='distance')q.z=33;
+  if(abort==='disable')a.chargeEnabled=false;
+  move(q,{},.05);assert.equal(a.bank,-1);assert.equal(a.beams,0);
+ }
+ for(const action of ['evade','boost','quick']){
+  const q=close(),a=q.combat;
+  move(q,{attack:true},.09);move(q,{attack:true},.01);
+  assert.equal(a.buffer,1);move(q,{[action]:true,side:1},.05);
+  assert.equal(a.cancels,1);assert(!a.blade&&!a.buffer&&a.ribbon.length>0);
+  move(q,{},.7);assert(!a.ribbon.length&&!a.cutHits&&a.swings===1);
+ }
+ const q=close();for(let i=0;i<5;i++)move(q,{attack:true},.05);
+ move(q,{},1.23);
+ assert.equal(q.combat.swings,3);assert.equal(q.combat.cutHits,3);assert.equal(q.combat.power[0],31);
+ const take=deck(),a=take.combat;
+ const tags=[];
+ for(let i=0;i<576;i++){
+  const prev=a.cutHits;
+  move(take,bladeTape(i),rangeStep);
+  if(a.cutHits>prev)tags.push([a.cutPower,take.air]);
+ }
+ assert.deepEqual(tags,[[32,false],[7,true],[9,true],[15,true]]);assert.equal(a.beams,0);
+ assert.equal(a.shots,a.hits);assert.equal(a.chargedCuts,1);assert.equal(a.cancels,1);
+ console.log('Charge lifetime, buffered chain, three cancels, afterimage and air replay OK');
+}
+// Sweep the three live paths from the front and both sides, including the
+// entry boundary and airborne approaches. Exclude genuinely out-of-reach poses.
+{
+ const {bladeTarget,kiteAt,selectKite}=vm.runInNewContext(source+';({bladeTarget,kiteAt,selectKite})');
+ let attempts=0;
+ for(const id of [0,1,2])for(const t of [0,3,6,10,16])
+ for(const side of [-1,0,1])for(const d of [14,18,20])for(const height of [0,6,9]){
+  const p=deck(id),a=kiteAt(id,t);
+  p.time=t;p.air=!!height;p.y=height;p.x=a.x+d*side;p.z=a.z+(side?0:d);
+  selectKite(p,id,true);
+  if(bladeTarget(p)<0)continue;
+  attempts++;
+  for(let i=0;i<3;i++)move(p,{attack:true},.3);
+  move(p,{},.45);
+  assert.equal(p.combat.swings,3);
+  assert.equal(p.combat.cutHits,3,JSON.stringify({id,t,side,d,height}));
+  assert.equal(p.combat.cutTarget,id);
+ }
+ assert(attempts>=350);
+ console.log('Three-hit chains across heights, directions, distances and drone paths:',attempts);
+}
+
+// Keeping X/R2 down through a fresh close press is not a boost cancel.
+// A lock switch during the stroke must not move the original contact away.
+{
+ const p=deck();
+ move(p,{boost:true,boostHeld:true,forward:1},.56);
+ move(p,{attack:true,boostHeld:true},.04);
+ assert.equal(p.combat.blade.target,0);
+ move(p,{boostHeld:true,focus:1},.25);
+ assert(p.sustain&&p.combat.cutHits===1&&p.combat.cutTarget===0);
+ move(p,{boostHeld:true,side:1},.6);assert(p.sustain&&p.v>50);
+ move(p,{},.14);assert(!p.sustain);
+ console.log('Held manual boost and contact identity survive a mid-strike lock change');
+}

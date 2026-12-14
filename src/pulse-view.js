@@ -276,6 +276,55 @@ function makePulses(parent){
    }
   }
  }
+ const ribbon=makeBladeRibbon(parent),rose=[4.4,.16,.44],sun=[5.2,1.4,.22];
+ function drawBlade(p,f,fx,lamp,impact){
+  ribbon(p,fx);
+  const b=f.blade,e=f.ribbon[f.ribbon.length-1],t=p.time-f.cutAt;
+  const heavy=b?.heavy||f.cutPower===32&&t<.26;
+  if(e&&b&&b.id===e.id){
+   const {base:a,tip:z,intensity:k}=e;
+   const col=e.heavy?sun:ice;
+   const width=(e.heavy?.96:.64)*Math.sqrt(k);
+   add(a,z,width*2.6,-.5,e.heavy?rose:violet,.31*k);
+   add(a,z,width,-.5,col,1.67*k);
+   add(a,z,width*.34,-.5,hot,1.65*k);
+   add(a,a,1.32,1,col,.77*k);
+   add(z,z,1.55,1,col,k);
+   lamp.set(a.x-p.x,a.y,a.z-p.z,k*2.4);
+   if(fx){
+    for(let l=1;l<8;l++){
+     const q=(l*.38197+b.tick*.056)%1;
+     const a0=lerp3(a,z,q),a1=lerp3(a,z,Math.min(1,q+.19));
+     a1.y+=Math.sin(l*3.8+b.tick*.12)*.61;
+     add(a0,a1,.17,0,l%2?col:hot,.89*k);
+    }
+    if(e.heavy&&b.tick<b.hit){
+     const w=b.tick/b.hit;
+     add(a,a,1+3*(1-w),7+w*6,sun,.73);
+     for(let j=0;j<16;j++){
+      const phi=j*2.4+w*2.5,d=1+((j*.68+w*2)%1)*4;
+      point(a0,a,Math.cos(phi),Math.sin(phi),.62*Math.cos(j),d);
+      add(a0,a,.079,0,j%2?sun:rose,.81*(1-w));
+     }
+    }
+   }
+  }
+  if(t>=0&&t<.33&&f.cutTarget>=0){
+   const h=dronePoint(p,f.cutTarget),power=(heavy?1:.65)*(fx?1:.38);
+   const u=1-gaitEase(t/.33),edge=Math.exp(-18*t)*power;
+   impact.set(h.x-p.x,h.y,h.z-p.z,5.2*power*u);
+   add(h,h,heavy?8.1:5.5,1,heavy?rose:aqua,edge);
+   add(h,h,1.36+t*(heavy?47:33),5+t*7,heavy?hot:ice,power*u*.93);
+   if(fx)for(let j=0;j<(heavy?32:16);j++){
+    const a=j*2.39996+f.cutHits,vel=20+46*Math.sin(j*1.44)**2;
+    const x=Math.cos(a)*vel,y=Math.sin(a)*vel,z=.76*vel*Math.cos(4.7*a);
+    const travel=1-Math.exp(-t*4.8);
+    point(a0,h,x,y,z,travel*.217,17*t*t);
+    point(a1,h,x,y,z,travel*(.123+.085*t/.33),17*t*t);
+    add(a1,a0,.16,0,j%3?hot:heavy?rose:ice,power*u*1.74);
+   }
+  }
+ }
  function update(p){
   const f=p.combat,age=p.time-f.report,fx=cockpit.motion;
   count=0;
@@ -318,8 +367,65 @@ function makePulses(parent){
    contact(h,t,fx);
   }
   discharge(p,f,tip,fx,lamp,impact);
+  drawBlade(p,f,fx,lamp,impact);
   mesh.visible=count>0;geo.instanceCount=count;
   if(count)for(const a of attributes)a.needsUpdate=true;
  }
  return {mesh,update};
+}
+
+// Sweep the recorded blade, not a screen-space arc. A single strip carries
+// the leading rim, the translucent body, and the split inner filaments.
+function makeBladeRibbon(parent){
+ const n=32,geom=new T.BufferGeometry(),indices=[];
+ const xyz=new T.BufferAttribute(new Float32Array(n*6),3);
+ const param=new T.BufferAttribute(new Float32Array(n*8),4);
+ for(let i=2;i<2*n;i+=2)indices.push(i-2,i-1,i,i,i-1,i+1);
+ geom.setIndex(indices);geom.setAttribute('position',xyz);geom.setAttribute('arc',param);
+ xyz.setUsage(T.DynamicDrawUsage);param.setUsage(T.DynamicDrawUsage);
+ const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
+  blending:T.AdditiveBlending,forceSinglePass:true,
+  vertexShader:`
+   attribute vec4 arc;
+   varying vec4 v;
+   void main(){v=arc;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+  `,
+  fragmentShader:`
+   varying vec4 v;
+   void main(){
+    float u=v.x,a=v.y,k=v.z,h=v.w;
+    float lit=smoothstep(.04,.49,u)*smoothstep(0.,.035,1.-u);
+    float tail=(1.-smoothstep(.02,1.,a))*k;
+    float rays=pow(.5+.5*cos(86.*u+2.25*sin(a*6.)-7.*a),8.);
+    float spine=exp(-abs(u-.967)*72.)+.38*exp(-abs(u-.77)*95.);
+    vec3 inner=mix(vec3(.28,.10,1.67),vec3(1.96,.025,.27),h);
+    vec3 outer=mix(vec3(.07,2.6,4.4),vec3(4.5,1.04,.08),h);
+    vec3 color=mix(inner,outer,smoothstep(.34,1.,u));
+    float body=.08+.29*u*u+.16*rays+.94*spine;
+    color=color*body+vec3(2.1,2.35,2.52)*spine;
+    gl_FragColor=vec4(color*tail*lit,1.);
+   }`
+ });
+ const ribbon=new T.Mesh(geom,material);
+ ribbon.name='ARC / blade wake';ribbon.frustumCulled=false;ribbon.renderOrder=5;
+ parent.add(ribbon);
+ return (p,fx)=>{
+  const events=p.combat.ribbon;let count=0,idx=0,last=-1;
+  for(const e of events){
+   const age=(p.time-e.t)/(e.heavy?.231:.172);
+   if(age>=1)continue;
+   if(last===e.id){
+    const j=count*2,ids=geom.index.array;
+    ids[idx++]=j-2;ids[idx++]=j-1;ids[idx++]=j;
+    ids[idx++]=j;ids[idx++]=j-1;ids[idx++]=j+1;
+   }
+   last=e.id;
+   xyz.setXYZ(count*2,e.base.x,e.base.y,e.base.z);
+   xyz.setXYZ(count*2+1,e.tip.x,e.tip.y,e.tip.z);
+   for(let i=0;i<2;i++)param.setXYZW(count*2+i,i,age,e.intensity*(fx?1:.28),+e.heavy);
+   count++;
+  }
+  ribbon.visible=idx>0;
+  if(idx){geom.setDrawRange(0,idx);geom.index.needsUpdate=xyz.needsUpdate=param.needsUpdate=true}
+ };
 }

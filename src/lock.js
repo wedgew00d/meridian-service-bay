@@ -71,7 +71,8 @@ function orbitClearance(p,a,dt){
  const x=a.x-p.x,z=a.z-p.z,d=Math.hypot(x,z);
  const nx=d>.01?x/d:Math.sin(p.yaw),nz=d>.01?z/d:Math.cos(p.yaw);
  const rad=nx*p.vx+nz*p.vz,side=-nz*p.vx+nx*p.vz;
- const limit=d<13?-Math.min(14,(13-d)*5):Math.sqrt(2*88*(d-13));
+ const gap=p.combat?.blade?10:13;
+ const limit=d<gap?-Math.min(14,(gap-d)*5):Math.sqrt(2*(p.combat?.blade?566:88)*(d-gap));
  const inward=Math.min(rad,limit);
  // A straight Euler step follows a tangent and slowly spirals outside.
  // Correct the chord before integration. Do not bend coasting jumps.

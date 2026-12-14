@@ -75,9 +75,19 @@ with sync_playwright() as pw:
  p.tap('#beamSwitch');assert not step()['chargeEnabled']
  m.down();step(1.66);m.up();assert not step(.44)['beams']
  k.press('j');assert step()['chargeEnabled']
- k.press('i');s=step(1.97);assert s['beamHits']==1 and s['beamDive']
- s=step(2.5);assert s['beamHits']==2 and s['demo'] and s['beamDive'] and s['height']>1,s
- s=step(.4);assert s['demo'] and not s['beams']
+ # Fire at 34 m, hold through the approach, bank at close range, press again.
+ k.press('r');step(.2);m.down();step(1.56);k.down('w');k.down('x');s=step(.57)
+ assert s['near']==0 and s['attackKind']=='pulse' and s['shots']>24 and not s['swings'],s
+ assert '離して保持' in p.locator('#beamSwitch').inner_text()
+ k.up('w');k.up('x');m.up();s=step(.12)
+ assert s['bank']==0 and not s['beams'] and '溜め斬り' in p.locator('#pilotFire').inner_text(),s
+ m.click(650,302);s=step(.38)
+ assert s['heavy'] and s['cutHits']==1 and s['cutTarget']==0 and s['bank']==-1,s
+ k.press('z');s=step(.08);assert s['cancels']==1,s
+ k.press('i');s=step(1.85);assert s['bank']==0 and s['beams']==0 and s['shots']>=22,s
+ s=step(.44);assert s['heavy'] and s['cutHits']==1,s
+ s=step(1.9);assert s['cutHits']==4 and s['chargedCuts']==1 and s['demo'],s
+ s=step(.75);assert s['demo'] and not s['swings'],s
  k.press('d');assert not step()['demo']
  k.press('r')
  print('Charge hold and release, pause, opt-out, automatic playback and takeover OK')
@@ -96,6 +106,11 @@ with sync_playwright() as pw:
  a=step(.14,[2,4],(-1,0,0,0));s=step(.23)
  assert s['beamDive'] and s['velocity']>40 and s['height']<a['height'] and s['vy']< -12,s
  assert s['beamHits']==1 and step(.35)['landings']==1
+ k.press('r');step(.24);step(1.55,[2])
+ s=step(.59,[2,7],(0,-1,0,0));assert s['near']==0 and not s['swings'],s
+ s=step(.12);assert s['bank']==0,s
+ s=step(.36,[2]);assert s['chargedCuts']==s['cutHits']==1 and not s['beams'],s
+ step(.4)
  print('DS4 Square, R2, L2, R1 jump and L1 slide/dive release OK')
  k.press('r');k.press('t');assert step(.7)['focus']==-1
  x,y=run("()=>{const el=document.querySelector('#pick1');if(el.hidden)throw Error('missing target');return [parseFloat(el.style.left),parseFloat(el.style.top)]}")
@@ -105,6 +120,10 @@ with sync_playwright() as pw:
  session=p.context.new_cdp_session(p)
  def touch(action,*pts):
   session.send('Input.dispatchTouchEvent',{'type':'touch'+action,'touchPoints':list(pts)})
+  # Chromium can acknowledge a compositor cancel before the page receives
+  # pointercancel. Do not advance half a second of simulated time in that gap.
+  if action in ('Cancel','End') and not pts:
+   p.wait_for_function("!document.querySelector('#cockpit [data-key].held')",timeout=5000)
  def point(i,sel,x=.5):
   r=p.locator(sel).bounding_box()
   return dict(id=i,x=r['x']+r['width']*x,y=r['y']+r['height']*.5)
@@ -143,6 +162,18 @@ with sync_playwright() as pw:
   if os.getenv('SHOTS'):
    run('pilotRender()');p.screenshot(path=f'../shots/phone{w}.png')
   s=step(.36);assert s['landings']==1 and s['beamLevel']>0 and s['velocity']>30,s
+  k.press('r');step(.31)
+  forward=point(1,'#rangeStick')
+  forward['y']-=p.locator('#rangeStick').bounding_box()['height']*.38
+  touch('Start',fire);step(1.56)
+  touch('Start',forward,fire,point(3,'#pilotBoost'));s=step(.58)
+  assert s['near']==0 and s['attackKind']=='pulse' and s['charge']==1,s
+  touch('End');s=step(.09)
+  assert s['bank']==0 and not s['beams'],s
+  if os.getenv('SHOTS'):
+   run('pilotRender()');p.screenshot(path=f'../shots/hold{w}.png')
+  p.tap('#pilotFire');s=step(.36)
+  assert s['cutHits']==s['chargedCuts']==1 and not s['beams'],s
   print('Direct touch, multi-touch and cancel OK',w,h)
  assert not errors,errors
  b.close()

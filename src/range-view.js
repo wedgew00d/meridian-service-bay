@@ -75,9 +75,12 @@ function rangeCamera(p,film){
    cam.rotateX(.014*Math.sin(age*35)*Math.exp(-age*12));
   }
  }
+ const cutAge=p.time-p.combat.cutAt;
+ const cutKick=fx*(p.combat.cutPower===32?2.05:1.23)*Math.exp(-cutAge*12);
+ if(cutKick>.01)cam.rotateZ(.012*cutKick*Math.sin(cutAge*49));
  const blast=p.combat.beam;
  const bump=fx&&blast?.start?1.7*Math.exp(-(blast.tick-beamDelay)*rangeStep*9):0;
- cam.fov=2*Math.atan((size+bump)/(2*distance))*180/Math.PI;
+ cam.fov=2*Math.atan((size+bump+cutKick)/(2*distance))*180/Math.PI;
  cam.updateProjectionMatrix();uniforms.shotFocus.value=distance;dirty=true;
 }
 function queueQuick(){

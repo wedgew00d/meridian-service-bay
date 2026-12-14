@@ -65,7 +65,7 @@ with sync_playwright() as pw:
             f.wait_for_function('meridian.reel.info().active && meridian.reel.info().t>0')
             f.evaluate('meridian.reel.exit()')
             assert f.evaluate('!meridian.reel.info().active')
-            assert f.evaluate('meridian.version')=='1.12.3'
+            assert f.evaluate('meridian.version')=='1.13.0'
             f.evaluate('''()=>{
               window.dispatchEvent(new KeyboardEvent("keydown",{code:"Space"}));
               window.dispatchEvent(new PointerEvent("pointermove"));

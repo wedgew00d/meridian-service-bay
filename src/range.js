@@ -12,9 +12,140 @@ const slew=(a,b,d)=>a+Math.max(-d,Math.min(d,b-a));
 // The input is one action. Keep its choice separate from motion, so different
 // attack animations can be selected later without changing the bindings.
 const mainPulse={name:'PULSE',periods:[16,13,11,9,8],speed:166,windup:.066,life:1.42};
-function actionFor(p){return mainPulse}
+// Input is sampled once per press, before any fixed ticks consume movement.
+// Free aim only assists a contact in front. It never changes the camera lock.
+const bladeRange=20,bladeCone=Math.cos(24*Math.PI/180);
+function bladeTarget(p){
+ const inReach=id=>kiteRange(p,id)<=bladeRange&&Math.abs(dronePoint(p,id).y-p.y-7.6)<=10;
+ if(p.focus>=0)return inReach(p.focus)?p.focus:-1;
+ let best=-1,score=Infinity;
+ for(let id=0;id<kiteNames.length;id++){
+  if(!inReach(id))continue;
+  const a=kiteAt(id,p.time),x=a.x-p.x,z=a.z-p.z,d=Math.hypot(x,z);
+  const dot=(Math.sin(p.yaw)*x+Math.cos(p.yaw)*z)/(d||1);
+  if(dot<bladeCone)continue;
+  const cost=d+45*(1-dot);
+  if(cost<score){best=id;score=cost}
+ }
+ return best;
+}
+function attackEdge(p,input){
+ const f=p.combat,held=!!input.attackHeld;
+ const down=input.attack||held&&!f.wasHeld;
+ // A release and a fresh press can land between two animation frames.
+ if(down&&!isBraced(f)){
+  const id=bladeTarget(p);
+  f.kind=id>=0?'blade':'pulse';
+  if(id>=0){
+   const heavy=f.chargeEnabled&&(f.bank===id||f.chargeTicks===chargeLimit);
+   f.chargeTicks=0;f.readyAt=-10;f.bank=-1;f.queue=0;
+   if(!f.blade)startCut(p,id,1,heavy);
+   else if(f.blade.target===id&&!f.blade.heavy&&f.blade.stage+f.buffer<3)f.buffer++;
+  }else{
+   f.bank=-1;f.queue=.335;
+  }
+ }
+ f.wasHeld=held;
+}
+function startCut(p,target,stage,heavy){
+ const f=p.combat;
+ const hit=heavy?35:stage===3?29:stage===2?22:25;
+ f.blade={id:++f.swings,stage,target,heavy,tick:0,hit,hold:0,scored:false,
+  life:hit+(heavy?42:stage===3?36:28),chain:hit+13};
+ f.queue=f.raise=f.ready=f.reload=0;f.run=0;
+ if(heavy)f.chargedCuts++;
+ // The strike steers the lunge, but a held manual boost stays connected.
+ // Only a fresh thrust command cancels the strike.
+ p.autoJet=p.stepOpen=false;p.carryMask=p.boost=0;
+ p.quickAge=1;p.slideStart=-1;p.arc='';p.pending=-1;
+ p.hotBrake=true;p.faceTail=0;
+ const a=kiteAt(target,p.time),dx=a.x-p.x,dz=a.z-p.z,len=Math.hypot(dx,dz)||1;
+ kickFeedback(p,[dx/len,dz/len],heavy?.89:.48);
+}
+function cancelCut(p){
+ const f=p.combat;
+ if(!f.blade)return;
+ f.blade=null;f.buffer=0;f.cancels++;
+}
+function advanceCut(p){
+ const f=p.combat,b=f.blade;
+ if(!b)return;
+ if(b.hold>0){b.hold--;return}
+ b.tick++;
+ if(f.buffer&&b.tick>=b.chain){
+  f.buffer--;
+  startCut(p,b.target,b.stage+1,false);
+ }else if(b.tick>=b.life){f.blade=null;f.buffer=0}
+}
+function cutPhase(b){
+ const t=b.tick,span=b.heavy?15:12;
+ const stroke=gaitEase((t-b.hit+span)/(2*span));
+ const ready=gaitEase(t/Math.max(6,b.hit-span));
+ const release=1-gaitEase((t-b.hit-span)/(b.life-b.hit-span));
+ return {stroke,weight:ready*release,release,span};
+}
+function cutDrive(p,b){
+ const a=dronePoint(p,b.target),dx=a.x-p.x,dz=a.z-p.z;
+ const d=Math.hypot(dx,dz)||1,limit=b.heavy?78:70;
+ // Drive up to the contact ring and keep tangential momentum on recovery.
+ const speed=b.tick<=b.hit?Math.min(limit,Math.max(0,(d-10.3)*19)):0;
+ return [dx/d*speed,dz/d*speed,650];
+}
+function cutPose(p,b,cmd,targets){
+ const {stroke:t,weight:w}=cutPhase(b),side=b.stage===2?-1:1;
+ const sweep=side*(2*t-1),strong=b.heavy||b.stage===3;
+ const rise=strong?1-t:b.stage===2?t:1-t;
+ const set=(key,value)=>cmd[key]+=(value-cmd[key])*w;
+ set('waist',25*sweep);set('neck',-21*sweep);set('nod',5-10*rise);
+ set('lean',-10*sweep);set('pitch',strong?18*t:5+9*t);
+ set('shoulder-1',36+31*rise);set('spread-1',21-17*sweep);
+ set('twist-1',-21*sweep);set('elbow-1',19+38*Math.abs(sweep));
+ set('wrist-1',-18*sweep);set('roll-1',16*sweep);set('grip-1',98);
+ set('shoulder1',8-31*sweep);set('spread1',20+14*t);
+ set('elbow1',62-25*t);set('twist1',19*sweep);set('grip1',78);
+ for(const dir of [-1,1]){
+  const foot=targets[dir];
+  foot.step+=dir*w*(.16*sweep+.06);
+  foot.stepX+=dir*w*.07;
+  foot.lift+=.095*w*(dir<0?1-t:t);
+  foot.pitch+=w*(dir<0?4:12);
+ }
+ return w*sweep;
+}
+// Record the moving edge at simulation frequency. Hand position and stroke
+// endpoints are in world coordinates, so a dodge cannot drag the afterimage.
+function sampleCut(p){
+ const f=p.combat,b=f.blade;
+ if(!b)return;
+ const {stroke,release,span}=cutPhase(b);
+ const base=p.socket?p.socket(p):{x:p.x,y:p.y+7.6,z:p.z};
+ const target=dronePoint(p,b.target),dx=target.x-base.x,dy=target.y-base.y,dz=target.z-base.z;
+ const d=Math.hypot(dx,dy,dz)||1,h=Math.hypot(dx,dz)||1;
+ const fx=dx/d,fy=dy/d,fz=dz/d;
+ const tilt=b.heavy?-.42:b.stage===1?-.62:b.stage===2?2.45:-1.32;
+ const angle=(stroke-.5)*(b.heavy?3.5:2.78);
+ const c=Math.cos(angle),s=Math.sin(angle),u=Math.cos(tilt),v=Math.sin(tilt);
+ const sx=dz/h,sz=-dx/h;
+ const vx=fx*c+s*(sx*u+sz*fy*v),vy=fy*c+s*h/d*v,vz=fz*c+s*(sz*u-sx*fy*v);
+ const reach=(b.heavy?15.8:b.stage===3?12.9:11.5)*gaitEase(b.tick/10)*release;
+ const tip={x:base.x+vx*reach,y:base.y+vy*reach,z:base.z+vz*reach};
+ const first=b.tick===b.hit&&!b.scored;
+ f.ribbon.push({id:b.id,base,tip,t:p.time,heavy:b.heavy,
+  intensity:release*(.28+.72*gaitSat(1-Math.abs(b.tick-b.hit)/(span+4)))});
+ if(!first)return;
+ b.scored=true;
+ if(d>reach+3.2)return;
+ const id=b.target,amount=b.heavy?32:[0,7,9,15][b.stage];
+ b.hold=b.heavy?9:b.stage===3?7:4;
+ f.cutHits++;f.power[id]+=amount;f.cutAt=p.time;f.cutPower=amount;f.cutTarget=id;
+ f.flash[id]=f.stops[id]=f.accent=p.time;
+ f.kicks[id]=b.stage===2?-1:1;
+ f.bursts.push({x:target.x-fx*1.4,y:target.y-fy*1.4,z:target.z-fz*1.4,
+  birth:p.time,target:id,hard:true,slash:true,heavy:b.heavy,id:b.id+71,dx:fx,dy:fy,dz:fz});
+}
 function combatState(){
- return {rapid:true,chargeEnabled:true,chargeTicks:0,readyAt:-10,beam:null,beams:0,beamHits:0,
+ return {kind:'pulse',wasHeld:false,bank:-1,blade:null,swings:0,cutHits:0,chargedCuts:0,cancels:0,
+  cutAt:-10,cutPower:0,cutTarget:-1,buffer:0,ribbon:[],rapid:true,chargeEnabled:true,chargeTicks:0,readyAt:-10,beam:null,beams:0,beamHits:0,
   power:kiteNames.map(()=>0),shots:0,hits:0,run:0,accent:-10,chain:0,frame:0,queue:0,
   stops:kiteNames.map(()=>-10),kicks:kiteNames.map(()=>0),reload:0,ready:0,raise:0,report:-10,
   contact:-10,lastId:-1,bursts:[],rounds:[],flash:[-10,-10,-10]};
@@ -42,7 +173,14 @@ function markContact(p,target,b){
 // Keep the unloaded drones' clearance manoeuvre identical to the rendered mesh.
 function dronePoint(p,id,time=p.time){
  const a=kiteAt(id,kiteClock(p,id,time));
- if(id!==p.focus)a.y+=20*(1-gaitEase((Math.hypot(p.x-a.x,p.z-a.z)-11)/15));
+ if(id!==p.focus&&id!==p.combat.blade?.target){
+  const x=a.x-p.x,z=a.z-p.z,r=Math.hypot(x,z);
+  const dot=(Math.sin(p.yaw)*x+Math.cos(p.yaw)*z)/(r||1);
+  // Unlocked drones normally rise out of the way. Keep a frontal one
+  // reachable until the pilot actually passes underneath it.
+  const front=p.focus<0?gaitEase((dot-.68)/.21)*gaitEase((r-5)/4):0;
+  a.y+=20*(1-gaitEase((r-11)/15))*(1-front);
+ }
  return a;
 }
 // Impose a small, seeded lateral bend in the shot-local plane. The curve
@@ -71,7 +209,7 @@ const beamBrace=beamDelay+Math.ceil(beamDuration/rangeStep)+5;
 const waveTicks=[0,23,47],waveLife=.48;
 const beamLevel=age=>age<0?0:1-gaitEase((age-beamHold)/beamFade);
 function clearCharge(f){
- f.chargeTicks=0;f.readyAt=-10;f.queue=0;
+ f.chargeTicks=0;f.readyAt=-10;f.queue=0;f.wasHeld=false;f.bank=-1;f.buffer=0;
 }
 function isBraced(f){return !!f.beam&&f.beam.tick<beamBrace}
 function divingBeam(p){return !!(p.air&&p.vy<0&&isBraced(p.combat)&&p.combat.beam.slide)}
@@ -82,12 +220,18 @@ function chargeTick(p,i,dx,dz){
   if(f.beam.tick>=beamBrace+48)f.beam=null;
  }
  if(isBraced(f))return;
- if(!f.chargeEnabled){f.chargeTicks=0;return}
+ if(f.bank>=0&&((p.focus>=0&&p.focus!==f.bank)||kiteRange(p,f.bank)>23))f.bank=-1;
+ if(!f.chargeEnabled){f.chargeTicks=0;f.bank=-1;return}
  if(i.attackHeld){
   if(f.chargeTicks<chargeLimit&&++f.chargeTicks===chargeLimit)f.readyAt=p.time;
   return;
  }
  if(f.chargeTicks===chargeLimit){
+  const near=bladeTarget(p);
+  if(near>=0){
+   f.bank=near;f.chargeTicks=0;f.readyAt=-10;f.queue=0;
+   return;
+  }
   // Latch the release target. A cancelled pointer or focus loss clears
   // the capacitor in the input handler, before the next simulation tick.
   // Resolve simultaneous step + release on the same simulation edge.
@@ -247,10 +391,11 @@ function driveAction(p,input,dt){
  const f=p.combat;
  f.reload-=dt;f.ready-=dt;
  // Do not orbit the camera for a tap. Only sustained fire gets extra space.
+ if(f.blade){f.frame=slew(f.frame,1,dt*6);f.raise=0;return}
  const frame=f.run>=2&&p.time-f.report<.235&&p.focus>=0;
  f.frame=slew(f.frame,frame?1:0,dt*(frame?2.7:1.85));
- if((f.queue>0||input.attackHeld)&&f.reload<=0)f.ready=.23;
- const raise=f.ready>0||f.queue>0||input.attackHeld;
+ if((f.queue>0||input.attackHeld&&f.kind==='pulse')&&f.reload<=0)f.ready=.23;
+ const raise=f.ready>0||f.queue>0||input.attackHeld&&f.kind==='pulse';
  f.raise=slew(f.raise,raise?1:0,dt*(raise?11:5.7));
 }
 function launchPulse(p,action){
@@ -305,8 +450,9 @@ function resolvePulses(p,i,dt){
   if(at<=1||p.time-b.birth>b.life)f.rounds.splice(n,1);
  }
  if(isBraced(f)){f.queue=Math.max(0,f.queue-dt);return}
- const action=actionFor(p);
- if((f.queue>0||i.attackHeld)&&f.reload<=0&&f.raise>=action.windup*11){
+ if(f.blade)return;
+ const action=mainPulse;
+ if((f.queue>0||i.attackHeld&&f.kind==='pulse')&&f.reload<=0&&f.raise>=action.windup*11){
   // Let the rig clear the hull when the player reverses during a lock.
   if(p.focus<0||Math.cos(p.faceOffset)>.34)launchPulse(p,action);
  }
@@ -383,6 +529,7 @@ function canStartStep(p,age,buffer){
  return buffer>0&&age>=.245&&p.jetCool<.16&&p.fuel>=stepCost;
 }
 function startStep(p,i,dx,dz){
+ cancelCut(p);
  p.slideStart=p.time;
  p.autoJet=false;p.hotBrake=true;
  const dot=p.nextStep[0]*dx+p.nextStep[1]*dz;
@@ -465,6 +612,7 @@ function rangeTick(p,i){
  p.time+=dt;p.footAge+=dt;p.land+=dt;p.jetCool-=dt;p.jumpBuffer-=dt;p.jetBuffer-=dt;
  p.quickAge+=dt;p.refill-=dt;p.airJet+=dt;p.boostAge+=dt;p.jumpAge+=dt;p.smokeClock-=dt;
  p.history=p.history.filter(e=>p.time-e.birth<e.life);
+ while(p.combat.ribbon.length&&p.time-p.combat.ribbon[0].t>.235)p.combat.ribbon.shift();
  if(p.autoFocus)assistKite(p,dt);
  const yaw0=p.yaw;
  p.lockMix=slew(p.lockMix,p.focus>=0?1:0,dt*2.9);
@@ -480,6 +628,7 @@ function rangeTick(p,i){
  const si=Math.sin(p.yaw),co=Math.cos(p.yaw);
  const [side,fw]=radialClamp(i.side||0,i.forward||0);
  const dx=si*fw-co*side,dz=co*fw+si*side,m=Math.hypot(dx,dz);
+ advanceCut(p);
  chargeTick(p,i,dx,dz);
  if(isBraced(p.combat)){beamStance(p,i,dt,(p.yaw-yaw0)/dt,target);return}
  if(!i.evadeHeld)p.carryMask&=~2;
@@ -502,7 +651,7 @@ function rangeTick(p,i){
  if(canStartStep(p,p.stepAge,p.stepBuffer)){
   startStep(p,i,dx,dz);
  }else if(p.jetBuffer>0&&p.jetCool<=0&&p.fuel>=boostCost){
-  p.slideStart=-1;p.jetBuffer=0;p.jetCool=.256;p.boost=.315;p.boostAge=0;p.fuel-=boostCost;p.refill=.32;
+  cancelCut(p);p.slideStart=-1;p.jetBuffer=0;p.jetCool=.256;p.boost=.315;p.boostAge=0;p.fuel-=boostCost;p.refill=.32;
   p.linked=!!i.boostHeld;p.autoJet=false;p.carryMask=0;p.hotBrake=true;
   p.boostDir=p.nextBoost;p.arc='';p.stepOpen=false;p.stepBuffer=0;
   if(p.air){p.vy=Math.max(-4,p.vy*.66);p.airJet=0}
@@ -510,7 +659,7 @@ function rangeTick(p,i){
  }
  // A separate burst overlays cruise. Releasing its button never ends cruise.
  if(p.quickRequest&&p.quickAge>=quickCooldown&&p.fuel>=quickCost&&p.stepAge>rangeStep){
-  p.slideStart=-1;p.quickDir=p.quickRequest;
+  cancelCut(p);p.slideStart=-1;p.quickDir=p.quickRequest;
   p.quickAge=0;p.quickCount++;p.fuel-=quickCost;p.refill=.275;p.hotBrake=true;
   p.stepOpen=false;if(!p.autoJet)p.carryMask=0;
   p.boostDir=p.quickDir.slice();p.arc='';
@@ -579,14 +728,21 @@ function rangeTick(p,i){
  }else if(p.stepOpen&&!p.air){
   acceleration=130;
  }
+ const cut=p.combat.blade;
+ if(cut)[goalX,goalZ,acceleration]=cutDrive(p,cut);
  const [ax,az]=radialClamp(goalX-p.vx,goalZ-p.vz,acceleration*dt);
  const v0=p.v,oldX=p.vx,oldZ=p.vz;
  p.vx+=ax;p.vz+=az;
- moveInField(p,target,dt);
+ moveInField(p,cut?kiteAt(cut.target,p.time):target,dt);
  if(!step&&!quick&&!p.air&&p.v<=speed*m+.001)p.hotBrake=false;
  p.rightSpeed=-co*p.vx+si*p.vz;p.frontSpeed=si*p.vx+co*p.vz;
  p.lift=!!(p.air&&i.jumpHeld&&p.jumpAge>(p.arc==='float'?.235:.155)&&p.fuel>.003);
- if(p.air)advanceFlight(p,dt,quick);
+ if(p.air&&cut){
+  p.lift=false;
+  const q=dronePoint(p,cut.target);
+  p.vy=slew(p.vy,Math.max(-23,Math.min(14,(q.y-p.y-7.6)*6)),140*dt);
+  p.y=Math.min(flightCeiling,Math.max(.01,p.y+p.vy*dt));
+ }else if(p.air)advanceFlight(p,dt,quick);
  // Keep the HUD continuous at the fixed tick where the paid burst ends.
  if(p.fuel<=0){p.linked=p.autoJet=p.sustain=false;p.carryMask=0}
  if(p.boost>0&&p.boost<=dt&&p.linked)p.sustain=true;
@@ -597,7 +753,7 @@ function rangeTick(p,i){
  p.surge=slew(p.surge,Math.max(-1,Math.min(1,p.frontSpeed/14)),dt*6.7);
  driveAction(p,i,dt);
  faceTravel(p,quick,dt);
- const stopping=!quick&&!step&&!p.air&&v0-p.v>.18;
+ const stopping=!cut&&!quick&&!step&&!p.air&&v0-p.v>.18;
  p.braking=slew(p.braking,stopping?1:0,dt*10);
  if(stopping&&v0>10&&p.stopAge>.44){
   p.stopAge=0;p.stopPower=gaitSat(v0/23);
@@ -621,6 +777,7 @@ function rangeTick(p,i){
  }
  if(v0>13&&p.v<=13&&!p.air)rangeEmit(p,1,.48);
  p.pose=rangePose(p,dt,(p.yaw-yaw0)/(dt||1));
+ sampleCut(p);
  resolvePulses(p,i,dt);
 }
 function rangePose(p,dt,omega){
@@ -657,6 +814,7 @@ function rangePose(p,dt,omega){
    stage:up>1e-8?'swing':'flat',anchorZ:step,nextZ:step};
  }
  firingPose(p,cmd);
+ const swing=p.combat.blade?cutPose(p,p.combat.blade,cmd,targets):0;
  // Shape the upper body response independently from the controls.
  if(p.pose?.commands&&dt){
   for(const key of Object.keys(cmd)){
@@ -672,12 +830,12 @@ function rangePose(p,dt,omega){
  const squat=Math.min(.159,.065+.016*gait+.061*pre+.105*sink-.042*slide+.047*brace+.048*skid);
  return {commands:cmd,targets,offset:[-.044*strafe,
    p.y/k-squat+.003*Math.sin(2.2*p.time),-.032+.04*drive],
-   pelvisAngles:[0,-twist*.52,4*strafe],walk:{jump,boost,travel:0,speed:p.v/k,dir:1,total:0,stepLength:0,inAir:air||slide>.01}};
+   pelvisAngles:[0,-twist*.52+14*swing,4*strafe+3*swing],walk:{jump,boost,travel:0,speed:p.v/k,dir:1,total:0,stepLength:0,inAir:air||slide>.01}};
 }
 function rangeAdvance(p,input,dt){
  if(input.focus!==undefined)selectKite(p,input.focus,input.snap);
  if(input.jump)p.jumpBuffer=.26;
- if(input.attack)p.combat.queue=.335;
+ attackEdge(p,input);
  if(input.quick){
   const x=input.quickSide??input.side??0,z=input.quickForward??input.forward??0;
   p.quickRequest=Math.hypot(x,z)>.08?kick(p,x,z):
@@ -696,6 +854,7 @@ function rangeAdvance(p,input,dt){
  return p.pose;
 }
 function rangeStatus(p){
+ if(p.combat.blade)return 'blade';
  if(isBraced(p.combat))return 'beam';
  if(p.quickAge<quickWindow)return 'quick';
  if(p.stepOpen&&p.stepAge<stepThrust)return 'step';
@@ -738,4 +897,15 @@ function beamTape(i){
  return {focus:i===0?0:undefined,snap:i===0,
   side:right?1:left?-1:0,evade:i===169||i===454,boost:i===286,boostHeld:left&&i<454,
   jump:i===82||i===321,jumpHeld:i>=321&&i<400,attackHeld:i>=0&&i<191||i>=286&&i<477};
+}
+
+// Live inputs only. The charge crosses the threshold during the approach.
+// The three taps in the second pass also demonstrate aerial follow-through.
+function bladeTape(i){
+ const approach=i>=140&&i<205;
+ const attackHeld=i>=0&&i<211||i>=227&&i<235||i>=363&&i<370||
+  i>=397&&i<405||i>=436&&i<443;
+ return {focus:i===0?0:undefined,snap:i===0,
+  forward:approach?1:i>=318&&i<356?-1:0,side:i>=502&&i<542?1:0,
+  boost:i===140,boostHeld:approach,jump:i===343,evade:i===502,attackHeld};
 }
