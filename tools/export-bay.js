@@ -56,13 +56,13 @@ function asStandard(mesh){
 window.exportStation=async()=>{
  uniforms.volumeOn.value=0;uniforms.ops.value=0;animate(0);scene.updateMatrixWorld(true);
  const station=new T.Group();station.name='Meridian_Bay_01';
- station.userData={version:'0.5.0',units:'m',pose:'service at 0s',unitYawRadians:.414};
+ station.userData={version:'1.0.0',units:'m',pose:'service at 0s',unitYawRadians:.414};
  for(const a of arms){
    let sign=a.s<0?'West':'East';
    a.boom.parent.name=sign+'Lift';a.boom.name=sign+'BoomPivot';a.jib.name=sign+'JibPivot';a.gondola.name=sign+'BasketPivot'
  }
  for(const child of scene.children.slice()){
-  if(child===model.root||child===legacyRoot||child===orbit||!child.visible)continue;
+  if(child===lamps||child===service.fx||child===model.root||child===legacyRoot||child===orbit||!child.visible)continue;
   station.add(child)
  }
  let expected=0;

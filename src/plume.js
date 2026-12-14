@@ -74,6 +74,16 @@ void fieldMarch(inout vec3 L,inout float through,vec3 d,float id,float hit,float
   vec3 twist=vec3(fb(u),fb(u.yzx+.32),fb(u.zxy+.74))-.5;
   vec3 p=q+twist*rollPower*(.259+.348*h);
   p.xz*=1./(1.+.123*h);
+  if(finalPass>.5){
+   // Stagger the tops of the three billows. Deflect the expanded upper
+   // stream into the crosswind while the mouth stays on its grate.
+   float release=smoothstep(.06,1.87,h);
+   p.y*=1.+release*(.148*side-.093+.27*twist.x+.12*sin(t*.72+q.x*3.));
+   p.y+=release*.36*twist.z;
+   p.x+=release*(.195*id+.34*twist.y);
+   p.xz/=1.+.213*h;
+   p.x-=.148*h*sin(.88*t+.95*h);
+  }
   vec3 f=vec3(.5+p.x/3.12,.024+p.y/4.26,.5+p.z/2.76);
   if(any(greaterThan(abs(f-.5),vec3(.488))))continue;
   vec3 uv=vec3((f.x+id+1.)/3.,f.y*.5,f.z);
@@ -82,11 +92,18 @@ void fieldMarch(inout vec3 L,inout float through,vec3 d,float id,float hit,float
   float detail=fb(2.24*u+twist*.56);
   float fade=(1.-smoothstep(2.08,3.96,h))*smoothstep(.005,.112,h);
   float dens=mass*fade*clamp(1.+(detail-.5)*rollPower*6.36,.09,2.1);
+  if(finalPass>.5){
+    float cycle=.5+.5*sin(.943*t-.99*h+3.1*id);
+    float decay=mix(1.,.32+.61*cycle,side);
+    dens*=decay*(1.-.53*side)*(.54+.28*cycle);
+    dens*=smoothstep(.24,.56,detail)*1.28+.094;
+  }
   float tr=exp(-dens*inc*steamPower*jetPower*5.94);
   float block=rho(uv+vec3(-.011,.029,-.044));
   float key=mix(.8,.137+1.29*exp(-5.9*block-1.09*mass),flowShade);
   float back=.55+.45*pow(max(0.,dot(normalize(vec3(.32,-1.,.3)),d)),3.);
   vec3 lit=vec3(.109,.144,.208)+vec3(.58,.764,.963)*key*(.47+.57*openSky(pos))*(.79+.42*back);
+  if(finalPass>.5)lit+=vec3(.19,.181,.17)*key*(1.-side*.77);
   lit+=vec3(1.,.404,.097)*taskPower*exp(-h*2.06)*(.105+.31*side);
   if(look>1.5&&inkOn>.5)lit=mix(lit,vec3(.17,.234,.322)+vec3(.4,.506,.592)*smoothstep(.46,.6,key),.6);
   L+=through*(1.-tr)*lit;

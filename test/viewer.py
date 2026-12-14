@@ -4,7 +4,7 @@ import sys,os
 from playwright.sync_api import sync_playwright
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv("CHROME","/tmp/chromium"),args=['--no-sandbox','--disable-webgl'])
- url=Path(sys.argv[1] if len(sys.argv)>1 else '../Meridian-v0121-Compare.html').resolve().as_uri()
+ url=Path(sys.argv[1] if len(sys.argv)>1 else '../Meridian-v100-Power.html').resolve().as_uri()
  errors=[]
  for width,height in [(1080,690),(390,844),(680,360)]:
   a=b.new_page(viewport={'width':width,'height':height},has_touch=width<700)

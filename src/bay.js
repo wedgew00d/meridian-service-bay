@@ -125,6 +125,8 @@ function construct(){
    cable([[12,15.6,-6],[11,12.78+j*.32,-1],[10,12.8+j*.32,4],[8+j*.29,18.68,10]],.051+j*.008,black,20);
   }
  });
+ finish('bay walls');
+ begin();
  // Crane bridge
  box(0,14.48,-7.62,33,1.43,1.99,0xdb8423,0,true);
  for(let y of [13.78,15.13]){
@@ -136,6 +138,8 @@ function construct(){
    if(i%4===0)box(i,13.656,-6.568,.76,.1,.29,lamp,4)
  }
  rails(0,15.24,-6.51,32);
+ const bridge=finish('gantry');
+ begin();
  // Service trusses high overhead. A clear slot opens to the skylights.
  for(let z=-19;z<26;z+=6){
   for(let y of [20.2,22.38])box(0,y,z,36,.35,.73,iron);
@@ -243,5 +247,5 @@ function construct(){
  }
  tube(0,1.114,0,.151,.194,lamp,5);
  const cart=finish('AGV');
- return {crane,arms,cart,deck,ceiling,sun,oldCrates};
+ return {bridge,crane,arms,cart,deck,ceiling,sun,oldCrates};
 }

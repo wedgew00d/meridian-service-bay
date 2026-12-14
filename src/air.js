@@ -108,6 +108,15 @@ void main(){
     float air=(.31+depth*1.4)*(.33+.67*light)*smoothstep(.1,2.79,length(eye-p));
     float footprint=inc*abs(d.x+.34*d.y);
     float grille=slats(u,h,footprint)+.48*slats(u+vec2(1.71,4.3),h,footprint);
+    if(finalPass>.5){
+     // Two banks, behind the AT-12. A quiet central gap reveals the neck.
+     float bankL=gauss((u.x+6.28)/(1.32+.04*h));
+     float bankR=gauss((u.x-2.88)/(1.06+.041*h));
+     float gap=gauss((u.y+10.47)*.677);
+     float bars=.29+.71*gauss((fract((u.x+.4)*.947)-.5)/(.226+.009*h));
+     grille=.41*grille+gap*bars*(1.21*bankL+.781*bankR);
+     air*=.59+.41*smoothstep(1.,9.,p.y);
+    }
     sum+=grille*air*(.16+.94*smoothstep(1.,14.,p.y));
     veil+=gauss((u.x+2.)*.15)*gauss((u.y+9.35)*.276)*air*(.25+.75*gauss((p.y-12.)*.119));
    }
@@ -125,6 +134,7 @@ void main(){
     float carpet=gauss((p.z+1.51)*.37)*gauss(p.x*.159)*gauss((p.y-.14)*2.65);
     float T=exp(-inc*.125*steamPower*carpet*(.15+1.47*smoothstep(.35,.689,n)));
     float glow=gauss((abs(p.x)-5.68)*1.86)*gauss(p.y*1.55);
+    if(finalPass>.5)T=pow(T,1.53);
     vec3 c=vec3(.289,.365,.465)+vec3(.54,.165,.016)*glow*taskPower;
     L+=through*(1.-T)*c;
     through*=T;

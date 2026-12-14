@@ -10,6 +10,7 @@ void main(){
  gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
 }`;
 const common=circuitLight+`
+uniform float finalPass;
 uniform vec3 arcTip,scanTip,scanAxis,ventOrigin,ventAxis;
 uniform float workPulse,scanPulse,servoActive,gasPulse,smokePulse;
 vec3 serviceLight(vec3 p,vec3 n){
@@ -48,6 +49,14 @@ vec3 haze(vec3 p,vec3 c,float dist){
    amount*=.74;
    if(airModel>.5)amount*=.78*hazePower;
  }
+ if(finalPass>.5&&rig>.5){
+   // Atmospheric extinction behind the service arms. Preserve the contrast
+   // of nearby steel even when the observer is inside the far gallery.
+   float deep=smoothstep(4.,18.,-p.z)*smoothstep(7.,26.,dist);
+   float blue=gauss(p.x*.105)*gauss((p.y-7.6)*.111);
+   air=mix(air,vec3(.009,.019,.031)+vec3(.019,.035,.051)*blue,deep);
+   amount=mix(amount,.585,deep*min(hazePower,1.)*airModel);
+ }
  return mix(c,air,amount*atmo*(.68+.32*smoothstep(0.,4.,p.y)));
 }
 `;
@@ -73,6 +82,27 @@ vec3 backdrop(vec3 d){
  vec3 space=vec3(.0019,.0045,.009);
  float star=hash(floor(uv*730.));
  space+=vec3(.78,.86,1.)*step(.997,star)*gauss(length(fract(uv*730.)-.5)*4.)*.93;
+ if(finalPass>.5){
+   // Project onto the near face of a sphere. Meridians compress towards
+   // the limb. A tangent frame keeps the cloud field free of longitude seams.
+   float mu=r+.75;
+   vec3 normal=normalize(d*(mu-sqrt(max(0.,mu*mu-.5625)))-axis);
+   vec3 east=normalize(cross(vec3(0.,1.,0.),axis));
+   vec2 st=vec2(dot(normal,east),dot(normal,cross(axis,east)));
+   vec2 w=st*vec2(2.46,3.54)+vec2(.21,.49);
+   w+=vec2(.18*cloud(w*.85),.146*cloud(w*.74+.31));
+   float belt=cloud(w*1.27);
+   float storm=cloud(w*vec2(2.34,4.09)+belt*.31);
+   float trace=cloud(w*vec2(6.8,11.7)+storm*.16);
+   float vapour=cloud(w*vec2(13.,17.)+.253*trace);
+   float a=smoothstep(.512,.637,.35*belt+.33*storm+.2*trace+.12*vapour);
+   vec3 sea=mix(vec3(.003,.017,.056),vec3(.04,.161,.421),exp(-max(r,0.)*13.));
+   vec3 cirrus=vec3(.67,.84,1.)*(.36+1.15*trace+.33*vapour);
+   vec3 face=mix(sea,cirrus,a)*(.21+.76*exp(-abs(r)*11.));
+   face+=vec3(.03,.226,.618)*exp(-abs(r)*36.);
+   return mix(space,face,smoothstep(-.0013,.0015,r))+vec3(.131,.529,1.19)*exp(-abs(r)*119.)+
+          vec3(.58,.919,1.26)*exp(-abs(r)*620.);
+ }
  vec2 q=uv*vec2(.86,1.06);q.y-=.4*q.x;
  float m=cloud(q*1.3+cloud(q*2.)*.063)*.78+cloud(q*5.)*.22;
  float u=cloud(q*vec2(2.,4.)+m*.16)*.56+cloud(q*vec2(8.,18.)+m*.11)*.28+cloud(q*46.)*.16;
@@ -155,6 +185,15 @@ void main(){
     if(rig>.5){
       if(base.b<.23)radiant*=vec3(1.15,.958,.833)*(.09+.68*taskPower);
       else if(pos.y>17.8)radiant*=vec3(.62,.56,.51);
+    }
+    if(finalPass>.5&&rig>.5){
+      if(base.b>.23&&P.y>17.8)radiant*=.068+.41*gauss((P.x+.61)*.24)*gauss((P.z+6.8)*.26);
+      else if(P.y>12.&&base.g>.061)radiant*=.31+.76*gauss((P.x-bridgeLamp.x)*.96);
+      else if(P.y>.2)radiant*=.71;
+      // Standby dims the centre line of the overhead bridge. All banks
+      // remain illuminated during the dedicated start-up sequence.
+      if(startClock<0.&&abs(P.x)<.4&&abs(P.y-15.156)<.07&&abs(P.z+4.948)<.15)
+        radiant*=.032;
     }
     if(startClock>=0.){
       float lit=P.y<.21?bank(P):base.b>.23?workLights(P):.17+.83*bank(P);
@@ -272,7 +311,7 @@ void main(){
     float ambient=gauss((abs(P.x)-10.11)*.45)*gauss((P.z+.81)*.184);
     spill+=vec3(.184,.217,.241)*ambient*(.51+.49*max(0.,N.z));
    }
-   float beam=gauss((P.y-14.49)*1.3)*gauss((P.z+7.2)*.62);
+   float beam=gauss((P.y-14.49-1.5*finalPass)*1.3)*gauss((P.z+7.2-1.62*finalPass)*.62);
    vec3 cold=vec3(.32,.586,.906)*(slant*.86+.064)*hatch;
    vec3 skylight=vec3(3.34,3.72,4.17)*nl*s*(.12+.88*arch);
    vec3 front=vec3(.51,.419,.317)*(nf+.18)*(.096+.93*stage+1.34*lift+.37*beam);
@@ -326,10 +365,26 @@ void main(){
     float peripheral=gauss(P.x*.058)*gauss((P.z+2.)*.038);
     c*=k==13.?1.:.49+.51*peripheral;
     if(look>.5&&k!=13.)c*=.63+.37*fall;
-    if(k!=13.)c*=1.-.31*gauss((P.y-14.53)*1.057)*gauss((P.z+7.)*.74);
+    if(k!=13.)c*=1.-.31*gauss((P.y-14.53-1.5*finalPass)*1.057)*gauss((P.z+7.-1.62*finalPass)*.74);
  }else c*=.212+.788*fall;
  float bounce=gauss((abs(P.x)-11.92)*.64)*gauss((mod(P.y+1.72,4.)-2.)*2.2);
  c+=bounce*(rig>.5?.29*taskPower:1.)*vec3(.21,.093,.033)*(.19+.81*abs(N.x));
+ if(finalPass>.5&&rig>.5&&k!=13.){
+   float deep=smoothstep(4.,18.,-P.z)*smoothstep(8.,22.,dist);
+   float wing=smoothstep(5.9,10.9,abs(P.x))*smoothstep(6.,20.,dist);
+   float bridge=gauss((P.z+5.78)*.58)*gauss((P.y-15.98)*.66);
+   c*=1.-.57*deep;
+   c*=1.-.34*wing;
+   c*=1.-.38*bridge;
+   float aperture=gauss((P.x-16.86)*.725)*gauss((P.z+15.64)*1.28);
+   float strut=gauss((abs(P.x)-11.55)*1.22)*gauss((P.z+14.63)*.282);
+   c+=vec3(.142,.249,.37)*aperture*(.18+.82*abs(N.z))*reflectionPower;
+   c+=albedo*vec3(.147,.223,.276)*strut*abs(N.x+.24*N.z);
+   // Key the cast aluminium of both booms and the suspended hook.
+   float arms=gauss((abs(P.x)-8.1)*.449)*gauss((P.z+3.61)*.42)*gauss((P.y-5.1)*.344);
+   float hoist=gauss((P.x-bridgeLamp.x)*1.24)*gauss((P.y-12.03)*.87)*gauss((P.z+6.04)*1.75);
+   c+=albedo*vec3(.55,.68,.81)*(arms*.79+hoist*1.26)*(.22+.78*sat(dot(N,normalize(vec3(-.55,.67,.51)))));
+ }
  if(workPulse+scanPulse>0.)c+=serviceLight(P,N);
  c=haze(P,c,dist);
  if(startClock>=0.){

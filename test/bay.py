@@ -43,7 +43,7 @@ src=subprocess.check_output([cmd,'--bundle','--minify'],input=script.encode())
 with TemporaryDirectory() as td,sync_playwright() as p:
  file=Path(td)/'compose.html'
  with file.open('wb') as f:
-  for k,path in [('bay','Bay01-v050'),('mech','AT12-v030')]:
+  for k,path in [('bay','Bay01-v100'),('mech','AT12-v030')]:
    f.write(f'<script type="application/octet-stream" id="{k}">'.encode()+base64.b64encode(Path('model/Meridian-'+path+'.glb').read_bytes())+b'</script>')
   f.write(b'<script>'+src+b'</script>')
  b=p.chromium.launch(executable_path=os.getenv('CHROME','/tmp/chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])

@@ -61,7 +61,7 @@ def check():
   parts=a.evaluate('parts()');print(parts,flush=True)
   assert parts['AT-12.2']>parts['AT-12']
   assert not any(obj['normalErrors'] for obj in parts.values() if isinstance(obj,dict))
-  assert a.evaluate('meridian.version')=='0.12.1'
+  assert a.evaluate('meridian.version')=='1.0.0'
   a.keyboard.press('Space')
   for key,i in [('4',11),('5',12),('6',13),('7',14),('8',15),('9',16)]:
    a.keyboard.press(key);assert stats()['view']==i
@@ -123,8 +123,10 @@ def check():
   assert stats()['position'][2]<18.2
   assert a.evaluate('collisionTest(0,38,1.62)')[1]<22
   assert a.evaluate('collisionTest(2,1,1.62)')!=[2,1]
+  walk_y=stats()['position'][1]
+  assert 1.21<walk_y<=1.62
   a.keyboard.press('f');a.keyboard.down('e');a.evaluate('step(.09)');a.keyboard.up('e')
-  assert stats()['position'][1]>1.9
+  assert stats()['position'][1]>walk_y+.32
   a.mouse.move(360,162);a.mouse.down();a.mouse.move(394,180);a.mouse.up()
   assert abs(stats()['yaw'])>.02
   old=stats()

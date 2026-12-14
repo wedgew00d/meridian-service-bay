@@ -1,6 +1,6 @@
 // Stops retain time & lighting across all 3 material treatments.
 const stops=[
- ['正面デッキ',[.24,1.42,18.43],[0,5.31,0],43.5],
+ ['正面デッキ',[0.66,1.21,18.46],[-.08,5.14,0],44.3],
  ['センサー',[4.24,10.85,6.02],[.27,10.4,.41],33],
  ['整備ブーム',[-9.63,5.91,5.92],[-4.83,6.19,-2.06],57],
  ['主脚の装甲',[5.09,1.43,4.81],[2.25,2.42,.05],54],
@@ -63,7 +63,7 @@ function resize(w,h,aux=1){
 }
 function cruise(t){
  let a=t*.197;
- pose([Math.sin(a)*8.37,1.42+3.21*(1-Math.cos(a)),16.68+1.75*Math.cos(a)],[0,5.31+.61*(1-Math.cos(a)),0],43.5);
+ pose([0.66*Math.cos(a)+Math.sin(a)*8.37,1.21+3.21*(1-Math.cos(a)),16.71+1.75*Math.cos(a)],[-.08,5.14+.61*(1-Math.cos(a)),0],44.3);
 }
 function shot(n,t,l){
  let [name,p,q,f]=stops[n];

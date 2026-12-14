@@ -260,6 +260,17 @@ void main(){
     reflected+=workStrip*alloyPower*axis*(.185+.83*steel)*(.93+.67*hairline)*(.42+.58*turned);
     spec*=1.+alloyPower*axis*(.19+.46*hairline);
    }
+   if(finalPass>.5){
+    // Two reflected softboxes travel across each rod as the head turns.
+    // Filter the transverse direction on sub-pixel and edge-on cylinders.
+    float spread=.092+.256*rough+.115*smoothstep(.02,.083,footprint);
+    float narrow=gauss((ray.x+.04)/spread);
+    float wide=gauss((ray.x+.86)/(spread*1.44));
+    float alloy=steel*(.17+.83*turned)*smoothstep(.019,.31,base.g);
+    vec3 panels=vec3(.87,.935,1.)*(narrow*1.47+wide*.41);
+    panels+=vec3(1.,.427,.102)*gauss((ray.x-.683)/(spread*1.26))*.57*taskPower;
+    probe+=panels*alloy*alloyPower*(.38+.62*sat(.64+ray.y));
+   }
    vec2 work=taskLight(P,N,ray,rough,metal);
    vec3 warm=vec3(1.,.479,.201);
    float portal=sat(dot(N,normalize(vec3(.91,.215,-.35))));
@@ -269,11 +280,27 @@ void main(){
    float rimBeam=pow(sat(dot(N,normalize(vec3(.293,.743,-.642)))),1.65);
    diffuse=dome+gi*vec3(1.74,1.49,1.23)+edgeKey+arc+vec3(.531,.453,.384)*nf+side*nb*.49;
    diffuse+=warm*(work.x+.075*taskPower*gauss((P.y-4.)*.31));
+   if(finalPass>.5){
+    // Bounce from the inspection deck, then a long cool rim from the roof.
+    float wrap=sat(dot(clearN,normalize(vec3(.24,.46,1.)))+.12);
+    float card=sat(dot(clearN,normalize(vec3(-.66,-.12,.76))));
+    float top=gauss((P.y-9.8)*.31);
+    vec3 fill=vec3(.142,.174,.225)*wrap+vec3(.128,.106,.085)*card;
+    diffuse+=fill*(.51+.52*top)*(.44+.56*contact)*bouncePower;
+    diffuse+=vec3(.112,.056,.003)*orange*wrap;
+   }
    vec3 schlick=f0+(1.-f0)*hi*.684;
    indirect=reflectionPower*(.71*reflected+probe*(1.31+.79*wet))*schlick*(1.-.8*rough);
    spec=spec*1.26+warm*work.y*(.034+f0)+vec3(.42,.63,.92)*f0*lobe(N,V,normalize(vec3(.91,.215,-.35)),rough)*gate(P);
    coat=reflectionPower*clear*(.016+.102*hi)*(.61*env(reflect(-V,clearN),P,.256)+.73*probe);
    rim=vec3(.77,.898,1.)*fres*(.043+4.11*nl*s+.64*rimBeam+.41*portal);
+   if(finalPass>.5){
+    float contour=pow(1.-sat(dot(clearN,V)),3.5);
+    float cool=sat(-clearN.x+.48*clearN.y+.16);
+    rim+=vec3(.57,.742,.87)*contour*cool*(.32+1.2*nl*s)*(.23+.77*painted);
+    diffuse*=vec3(.98,.987,1.)*(1.-.13*orange);
+    coat*=1.16;
+   }
    float service=gauss((P.y-5.13)*.41)*pow(sat(dot(N,normalize(vec3(-.82,.12,-.38)))),3.);
    rim+=warm*service*taskPower*(.044+.221*fres);
  }

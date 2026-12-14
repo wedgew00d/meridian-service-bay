@@ -65,6 +65,16 @@ with sync_playwright() as pw:
             f.wait_for_function('meridian.reel.info().active && meridian.reel.info().t>0')
             f.evaluate('meridian.reel.exit()')
             assert f.evaluate('!meridian.reel.info().active')
-            print('PASS WebGL 2, isolated sandbox and film playback',flush=True)
+            assert f.evaluate('meridian.version')=='1.0.0'
+            f.evaluate('''()=>{
+              window.dispatchEvent(new KeyboardEvent("keydown",{code:"Space"}));
+              window.dispatchEvent(new PointerEvent("pointermove"));
+            }''')
+            f.wait_for_function("document.querySelector('#hud').classList.contains('resting')")
+            assert f.evaluate('''()=>{
+              window.dispatchEvent(new PointerEvent("pointermove"));
+              return !document.querySelector('#hud').classList.contains('resting')
+            }''')
+            print('PASS WebGL 2, isolated sandbox, film playback and idle controls',flush=True)
         browser.close()
         assert not errors,errors

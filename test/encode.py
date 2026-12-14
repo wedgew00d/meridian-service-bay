@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys,subprocess
 base=Path('../reel')
-out=sys.argv[1] if len(sys.argv)>1 else '../Meridian-v0121.mp4'
+out=sys.argv[1] if len(sys.argv)>1 else '../Meridian-v100.mp4'
 assert all((base/f'{i:03d}.jpg').is_file() for i in range(180))
 subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_threads','2','-framerate','10','-i',str(base/'%03d.jpg'),
  '-i',str(base/'service.wav'),'-vf','scale=in_range=full:out_range=tv,fps=30,format=yuv420p',

@@ -5,11 +5,13 @@ P=Path
 script='import * as T from "three";\n'+'\n'.join(P('src/'+name+'.js').read_text() for name in ('geometry','bay','works'))+"""
 const scene=new T.Scene(), surface=new T.MeshBasicMaterial();
 for(let i=0;i<512*512;i++)rand();
+// Bake the shared, parked-bridge basis to keep both lighting comparisons
+// reproducible. Live shadow and reflection passes follow the moved assembly.
 const bay=construct();staticWorks(scene);
 scene.updateMatrixWorld(true);
 const out=[];
 scene.traverse(m=>{
- if(!m.isMesh||!['bay','roof','skyPanels','deck','markers','pedestal','works:pipe','works:access','works:bridge'].includes(m.name))return;
+ if(!m.isMesh||!['bay walls','gantry','bay','works:trusses','roof','skyPanels','deck','markers','pedestal','works:pipe','works:access','works:bridge'].includes(m.name))return;
  const {attributes:a,index}=m.geometry;
  const p=V();
  for(let j=0;j<index.count;j+=3){

@@ -3,11 +3,14 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 import base64,os,subprocess,tempfile
 P=Path
-names='geometry panels atlas-v010 atlas arms legs bay works rigging stock coating illumination deck light plume air finish optics service render motion'.split()
-source='import * as T from "three";\n'+'\n'.join(P('src/'+k+'.js').read_text() for k in names)+'\n'+P('tools/export-bay.js').read_text()
-for key,name in [('BOUNCE_DATA','bounce'),('GLOSS_DATA','probes')]:
- source=source.replace(key,base64.b64encode(P('lighting/'+name+'.rgba').read_bytes()).decode())
-source=source.replace('PLUME_RLE',base64.b64encode(P('lighting/plume.rle').read_bytes()).decode())
+import zlib
+names='packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating illumination deck light plume air finish optics service render motion'.split()
+source=('import * as T from "three";\n'
+        'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
+source+='\n'.join(P('src/'+k+'.js').read_text() for k in names)+'\n'+P('tools/export-bay.js').read_text()
+for key,name in [('BOUNCE_DATA','bounce.rgba'),('GLOSS_DATA','probes.rgba'),
+                 ('GI_PREV','bounce040.rgba'),('ENV_PREV','probes040.rgba'),('PLUME_RLE','plume.rle')]:
+ source=source.replace(key,base64.b64encode(zlib.compress(P('lighting',name).read_bytes())).decode())
 cmd='bin/esbuild' if P('bin/esbuild').exists() else ('node_modules/.bin/esbuild.cmd' if os.name=='nt' else 'node_modules/.bin/esbuild')
 js=subprocess.check_output([cmd,'--bundle','--minify','--target=es2020'],input=source.encode())
 with sync_playwright() as p,tempfile.TemporaryDirectory() as d:
@@ -25,6 +28,6 @@ with sync_playwright() as p,tempfile.TemporaryDirectory() as d:
  data=b''.join(base64.b64decode(page.evaluate('([a,b])=>getBlock(a,b)',[i,min(k,stats['bytes']-i)])) for i in range(0,stats['bytes'],k))
  assert data[:4]==b'glTF' and len(data)==stats['bytes']==int.from_bytes(data[8:12],'little')
  P('model').mkdir(exist_ok=True)
- P('model/Meridian-Bay01-v050.glb').write_bytes(data)
+ P('model/Meridian-Bay01-v100.glb').write_bytes(data)
  print('PASS binary and roundtrip')
  b.close()

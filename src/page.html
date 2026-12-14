@@ -1,5 +1,5 @@
 <!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MERIDIAN / ORBITAL SERVICE BAY · v0.12.1</title>
+<title>MERIDIAN / ORBITAL SERVICE BAY · v1.0.0</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:#080e15;color:#f9fbff;font:13px system-ui,"Yu Gothic UI",sans-serif;-webkit-user-select:none;user-select:none}body{--safeX:max(22px,env(safe-area-inset-left),env(safe-area-inset-right));--safeY:max(20px,env(safe-area-inset-bottom));--a:#ffb65c;--glass:rgba(8,15,22,.78);--line:1px solid #c3dfff40}
 #view,#ref,#hud{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none}#view{cursor:grab}#view:active{cursor:grabbing}#hud{pointer-events:none;background:linear-gradient(180deg,#0006,transparent 13%,transparent 84%,#020913a8)}
@@ -226,6 +226,51 @@ body.projecting #view{cursor:default}
  #theatre .reelTag{font-size:11px}
  #theatre .reelLook button{padding:0 1px}
 }
+/* Frame the view with controls instead of covering the silhouette. */
+#hud{transition:opacity .55s;background:linear-gradient(180deg,#01041040,transparent 15%,transparent 84%,#01060e8a)}
+#hud.resting{opacity:0}
+#hud.resting>*{pointer-events:none}
+#hud:not(.resting){transition-duration:.16s}
+@media(prefers-reduced-motion:reduce){#hud,#hud:not(.resting){transition:none}}
+@media(min-width:720px){
+ #finish{top:calc(var(--safeY) + 50px);left:var(--safeX);transform:none}
+ #model{left:var(--safeX);right:auto;bottom:calc(var(--safeY) + 50px);transform:none}
+ #compareTools{position:absolute;right:0;top:50px}
+ #compareTools span{display:none}
+ #tools #compareTools button{min-width:39px;padding:0 11px}
+ #model button,#finish button{height:29px;padding:0 12px;font-size:11px}
+ #model button.on,#finish button.on{background:#fff2db1a;color:#ffcb82;box-shadow:inset 0 -2px #ffc16e}
+ #model,#finish,#compareTools{background:#081019b8;border-color:#cff3ff30}
+ #hud #brand{filter:drop-shadow(0 2px 3px #000c)}
+ #brand small{color:#d2e2f0;letter-spacing:1.3px}
+}
+@media(min-width:720px) and (max-width:1000px){
+ #tools #looks button,#tools #extra button{padding:0 8px;min-width:34px}
+ #tools{gap:6px}
+}
+@media(min-width:480px) and (max-width:719px) and (orientation:landscape){
+ #tools{left:auto;right:var(--safeX);gap:4px}
+ #tools #looks button,#tools #extra button{padding:0 5px;min-width:31px}
+ #tools #looks button{font-size:10px;letter-spacing:.4px}
+ #tools #compareTools{position:absolute;right:0;top:47px}
+ #tools #compareTools button{min-width:34px;padding:0 7px}
+ #brand{top:var(--safeY)}
+ #finish{left:var(--safeX);right:auto;top:calc(var(--safeY) + 47px)}
+ #finish button{padding:0 7px}
+}
+@media(min-width:480px) and (max-width:559px) and (orientation:landscape){
+ #tools #looks button,#tools #extra button{min-width:29px;padding:0 4px}
+ #brand svg{height:30px}
+}
+#finalSection{padding:0 0 13px;border-bottom:var(--line);margin-bottom:15px}
+#finalSection header{display:flex;align-items:center;justify-content:space-between;font:600 13px system-ui;letter-spacing:.06em}
+#finalSection header span{font:10px ui-monospace,monospace;color:#93e9ff;letter-spacing:.16em}
+#finalSection button{width:100%;height:36px;border:1px solid #8bd5ec57;border-radius:4px;background:#578aa122;color:#b6f2ff}
+#finalSection button:hover{background:#94e3ff33}
+#finalSection p{margin:6px 0 9px;line-height:1.55;color:#cedde8}
+#finalSection label{margin:9px 0 2px}
+#finalSection kbd{font:11px ui-monospace,monospace;margin-left:auto;color:#99cadb}
+#finalSection #targetCompare{color:#ffcc85;border-color:#f1ba6a55;background:#b5782017;margin-top:6px}
 /*PREVIEW_CSS*/
 </style></head>
 <body>
@@ -269,6 +314,14 @@ body.projecting #view{cursor:default}
 <div class="group"><button id="compare" title="正面で目標画と比較 C" aria-label="目標画と比較"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 2v20M8 9l-2 3 2 3m8-6 2 3-2 3"/></svg><span>目標画と比較</span></button></div>
 </div>
 <aside hidden id="help">
+<section id="finalSection">
+<header><b>仕上げ比較</b><span>AT–12　 /　 1.0.0</span></header>
+<p>現在の構図と時刻で、装甲の光沢、格納庫の光と蒸気、床の反射を見比べます。</p>
+<button id="finalCompare">v0.12.1　／　v1.0.0 <kbd>Shift + C</kbd></button>
+<button id="targetCompare">正面で目標画と比較 <kbd>C</kbd></button>
+<label>v1.0.0 の仕上げ<input id="finalPass" type="checkbox" checked></label>
+<label>静止時に操作表示を隠す<input id="autoHud" type="checkbox" checked></label>
+</section>
 <section id="studySection">
 <div class="studyHeader"><small>LOOK　/　0.10</small><b>セル画と流体煙</b></div>
 <div class="studyPair" id="studyViews"><button>37　機体の輪郭</button><button>38　白い装甲</button><button>39　床の渦</button><button>40　排気口の逆光</button></div>
@@ -390,7 +443,7 @@ body.projecting #view{cursor:default}
 <div id="stick" hidden><div id="knob"></div></div><div id="toast"></div>
 <button hidden id="restore" aria-label="操作表示を戻す">◉</button>
 <div id="ref"><div id="split"><canvas id="baseline" hidden></canvas><img id="goal" alt="格納庫の目標画" src="REFIMAGE"></div><div id="divider"></div>
-<div id="captions"><b id="refTitle">目標画</b><button hidden id="pairToggle" title="N　左の比較対象を変更"></button><b id="styleName"></b></div>
+<div id="captions"><b id="refTitle">AAA 目標画</b><button hidden id="pairToggle" title="N　左の比較対象を変更"></button><b id="styleName"></b></div>
 <button id="refEnd">比較を終了　×</button></div>
 <script>if(window.bayGL){/*BUNDLE*/}</script>
 </body></html>

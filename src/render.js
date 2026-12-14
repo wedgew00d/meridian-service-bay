@@ -32,7 +32,7 @@ function textureNoise(){
 const capture=target(8,8,true,true),reflection=target(8,8,false,true),shadows=target(2048,2048,true,false);
 const airTarget=new T.WebGLRenderTarget(2,2,{depthBuffer:false,type:hdr?T.HalfFloatType:T.UnsignedByteType,minFilter:T.NearestFilter,magFilter:T.NearestFilter});
 const uniforms={ventAge:{value:-5},startClock:{value:-1},powerSpin:{value:0},eyeLight:{value:new T.Vector2()},busPoint:{value:V()},eyePoint:{value:V()}};
-for(const [key,value] of Object.entries({...lightField(),plateMarks:plateWear(),deckFX:1,wetPower:1,grainPower:1,alloyPower:1,runwayPower:1,useMS:1,shotFocus:18,manualFocus:0,airSize:new T.Vector2(),airRT:airTarget.texture,airModel:1,steamPower:1,dustPower:1,hazePower:1,turbulence:airField(),tm:0,look:0,hasMirror:1,mirrorPass:0,atmo:1,ao:1,quality:1,lightFX:1,ev:.785,nearZ:cam.near,farZ:cam.far,
+for(const [key,value] of Object.entries({...lightField(),finalPass:1,plateMarks:plateWear(),deckFX:1,wetPower:1,grainPower:1,alloyPower:1,runwayPower:1,useMS:1,shotFocus:18,manualFocus:0,airSize:new T.Vector2(),airRT:airTarget.texture,airModel:1,steamPower:1,dustPower:1,hazePower:1,turbulence:airField(),tm:0,look:0,hasMirror:1,mirrorPass:0,atmo:1,ao:1,quality:1,lightFX:1,ev:.785,nearZ:cam.near,farZ:cam.far,
  fullBay:1,legend:serviceInk(),transfers:labelMap(),smap:shadows.depthTexture,noiseMap:textureNoise(),sunVP:new T.Matrix4().multiplyMatrices(lampCam.projectionMatrix,lampCam.matrixWorldInverse),
  mirrorVP:new T.Matrix4(),worldFromClip:new T.Matrix4(),reflectMap:null,pixels:new T.Vector2(),image:capture.texture,dep:capture.depthTexture,eye:cam.position}))uniforms[key]={value};
 const vapour=plumeCache(),wind=crossDraft();
@@ -72,6 +72,8 @@ legacyRoot.visible=false;
 begin();box(0,0,0,195,195,195,black,12);
 const orbit=finish('world');
 let lastShadow=-1;
+const lamps=bayHalos();
+const bridgeDetails=scene.getObjectByName('works:bridge');
 const {crane,arms,cart,deck,ceiling,sun}=bay;
 const service=makeService(),outlets=ventHardware();
 function animate(t){
@@ -80,6 +82,13 @@ function animate(t){
  head.rotation.z=0;head.rotation.y=Math.sin(t*.414)*.3-.1;
  head.rotation.x=.023+.04*Math.cos(t*.392);
  }
+ // Move the entire bridge as one assembly including the work lamp and tackle.
+ const lift=1.5*uniforms.finalPass.value;
+ const travelZ=1.62*uniforms.finalPass.value;
+ bay.bridge.position.z=bridgeDetails.position.z=travelZ;
+ crane.position.z=-7.66+travelZ;
+ if(lift!==crane.position.y)lastShadow=-1000;
+ bay.bridge.position.y=bridgeDetails.position.y=crane.position.y=lift;
  crane.position.x=7.875+2.26*Math.sin(.174*t);
  for(let {s,boom,jib,gondola} of arms){
   boom.rotation.z=.124*Math.sin(.456*t+s*.931);
@@ -100,12 +109,14 @@ function sync(){
 }
 function render(t,force=false){
  animate(t);sync();renderer.info.reset();
+ lamps.visible=false;
  if(force||Math.abs(t-lastShadow)>.158){
    lastShadow=t;
    orbit.visible=deck.visible=ceiling.visible=sun.visible=false;
    service.fx.visible=false;scene.overrideMaterial=shadowMat;renderer.setRenderTarget(shadows);renderer.render(scene,lampCam);scene.overrideMaterial=null;service.fx.visible=true;
    orbit.visible=deck.visible=ceiling.visible=sun.visible=true;
  }
+ lamps.visible=!!(uniforms.rig.value&&uniforms.finalPass.value&&uniforms.lightFX.value&&uniforms.cinema.value);
  if(uniforms.hasMirror.value&&!uniforms.diagnostic.value){
   mirrorCam.position.copy(cam.position);mirrorCam.position.y*=-1;
   const v=cam.getWorldDirection(V());v.y*=-1;
@@ -133,4 +144,55 @@ function render(t,force=false){
  }
  if(develop)optics.develop();
  else{renderer.setRenderTarget(null);renderer.render(screen,outCam)}
+}
+// Aperture scatter at actual lamp sockets. The depth test hides each fragment
+// behind solid objects, including the AT-12. No screen-space light locations.
+function bayHalos(){
+ const pos=[],tint=[],scale=[];
+ function source(x,y,z,r,c){pos.push(x,y,z);scale.push(r);tint.push(...c)}
+ const gold=[1,.293,.038],red=[1,.018,.006],cold=[.43,.68,1.];
+ for(const s of [-1,1]){
+  for(let z=-20;z<25;z+=2.21)source(s*5.94,.096,z,1.05,gold);
+  for(let y of [3,9.6,16.2]){
+   for(let x of [6,12])source(s*x,y,-22.33,2.09,red);
+   for(let z of [-11,-5,1,7])source(-17.19,y,z,1.42,red);
+  }
+  for(let i=0;i<6;i++)source(16.09,1.65+i*3.11,-8+8.71*s,1.61,gold);
+  for(let z of s<0?[-14,-7,0,7.04,15.72,22]:[-18,10.4,16.7,22])
+   source(s*11.64,4,z-.635,1.22,red);
+ }
+ for(let y of [3.98,9.27,14.54]){
+  for(let x=-16,i=0;x<17;x+=1.51,i++)source(x,y,-20.586,1.72,i%3?gold:cold);
+ }
+ const geometry=new T.BufferGeometry();
+ geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ geometry.setAttribute('tint',new T.Float32BufferAttribute(tint,3));
+ geometry.setAttribute('spread',new T.Float32BufferAttribute(scale,1));
+ const material=new T.ShaderMaterial({uniforms,depthWrite:false,transparent:true,blending:T.AdditiveBlending,
+ vertexShader:circuitLight+`
+ attribute vec3 tint;
+ attribute float spread;
+ uniform vec2 pixels;
+ uniform float lightFX,taskPower,look,lensPower;
+ varying vec3 energy;
+ void main(){
+   vec4 eye=modelViewMatrix*vec4(position,1.);
+   gl_Position=projectionMatrix*eye;
+   float diameter=spread*projectionMatrix[1][1]*pixels.y*.5/max(.1,-eye.z);
+   gl_PointSize=clamp(diameter,1.,144.);
+   float fade=smoothstep(.4,2.6,-eye.z)*(1.-smoothstep(116.,206.,diameter));
+   float light=startClock<0.?1.:bank(position);
+   energy=tint*fade*light*lightFX*taskPower*lensPower*(look>1.5?.28:1.);
+ }`,
+ fragmentShader:`
+ varying vec3 energy;
+ void main(){
+   vec2 t=gl_PointCoord*2.-1.;
+   float rr=dot(t,t);
+   float v=exp(-rr*6.)*.092+exp(-rr*68.)*.47+exp(-rr*490.)*1.91;
+   gl_FragColor=vec4(energy*v,1.);
+ }`});
+ const lamps=new T.Points(geometry,material);
+ lamps.name='practical bloom';
+ scene.add(lamps);return lamps;
 }

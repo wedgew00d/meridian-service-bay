@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys,base64,json
 from record import marks
-out=Path(sys.argv[1] if len(sys.argv)>1 else '../Meridian-v0121-Compare.html')
+out=Path(sys.argv[1] if len(sys.argv)>1 else '../Meridian-v100-Power.html')
 def still(folder,n):
     return 'data:image/jpeg;base64,'+base64.b64encode((Path('..')/folder/f'{n:03}.jpg').read_bytes()).decode()
 cuts=[
@@ -15,7 +15,7 @@ cuts=[
  ('全景','整備灯が戻った機体と胸の同期リング。')]
 data=[[str(i+1).zfill(2),name,f'{k/10:.1f} s　'+note,still('locked',i),still('reel',k)] for i,(k,(name,note)) in enumerate(zip(marks,cuts))]
 out.write_text('''<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MERIDIAN　起動時の照明比較　v0.12.1</title>
+<title>MERIDIAN　起動時の照明比較　v1.0.0</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0a1016;color:#e7eef4;font:14px/1.5 system-ui,sans-serif;min-height:100svh;display:grid;align-content:center}
 main{width:min(1230px,96vw,calc((100svh - 228px)*20/9));min-width:min(96vw,680px);margin:14px auto}
@@ -37,7 +37,7 @@ footer{border-top:1px solid #344352;padding-top:10px}p{font-size:13px;color:#c2d
 @media(max-width:490px) and (orientation:portrait){nav{grid-template-columns:repeat(4,1fr)}nav button{font-size:12px}}
 @media(max-height:510px) and (orientation:landscape){nav{display:flex;flex-direction:column;justify-content:center}nav button{padding:0;font-size:10px;min-height:20px;height:calc((100svh - 98px)/7)}footer{padding:0}main{grid-template-columns:minmax(0,1fr) 78px;max-height:100svh}figure{align-self:center}}
 </style>
-<main><header><div><h1>MERIDIAN</h1><small>ORBITAL SERVICE BAY　 /　 COLD START　 /　 18 s</small></div><em>POWER STUDY　 /　 v0.12.1</em></header>
+<main><header><div><h1>MERIDIAN</h1><small>ORBITAL SERVICE BAY　 /　 COLD START　 /　 18 s</small></div><em>POWER STUDY　 /　 v1.0.0</em></header>
 <figure aria-label="左右をドラッグして比較" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
 <img id="now" alt="起動光"><img id="prev" alt="通常光"><b id="oldTag">通常光</b><b id="newTag">起動光</b><div id="bar"></div></figure>
 <nav aria-label="視点"></nav><footer><p aria-live="polite"></p><div class="switch"><button data-x="100">通常光</button><button data-x="50">左右比較</button><button data-x="0">起動光</button></div></footer></main>

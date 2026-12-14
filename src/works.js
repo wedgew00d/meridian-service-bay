@@ -375,6 +375,8 @@ function overheadWorks(){
   box(0,y,-6.391,20.47,.051,.054,bayGraphite,1);
   for(let j=-9;j<=9;j+=2)box(j,y,-6.341,.081,.14,.081,steel,2)
  }
+}
+function trussWorks(){
  for(let x of [-5,0,5]){
   for(let s of [-1,1]){
    box(x,18.06,-7+s*1.11,4.128,.149,.134,zinc,2);
@@ -395,6 +397,6 @@ function staticWorks(scene){
  function batch(n,name,fn){
   begin();fn();lists[n].push(finish('works:'+name,scene))
  }
- batch(0,'pipe',pipeWorks);batch(1,'access',accessWorks);batch(2,'bridge',overheadWorks);
+ batch(0,'pipe',pipeWorks);batch(1,'access',accessWorks);batch(2,'bridge',overheadWorks);batch(2,'trusses',trussWorks);
  return lists;
 }

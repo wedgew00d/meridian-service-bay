@@ -170,7 +170,7 @@ vec3 serviceFloor(vec3 p,vec3 V,float s,vec3 gi,vec3 spill,out vec3 paint){
  vec2 toEye=normalize(V.xz+vec2(.00001));
  vec2 delta=vec2((a-5.94)*sign(q.x),dz);
  float alongV=dot(delta,toEye),across=dot(delta,vec2(toEye.y,-toEye.x));
- float breadth=.059+.119*rough+.027*drag;
+ float breadth=(.059+.119*rough+.027*drag)*(1.-.24*finalPass);
  float lengthV=(.29+.68*fres)*(.72+.34*rough+.39*wet);
  float hot=gauss(across/breadth)*gauss((alongV-.12)/lengthV);
  float halo=gauss(lane*2.86)*(.062+.169*gauss(dz*2.63));
@@ -178,6 +178,28 @@ vec3 serviceFloor(vec3 p,vec3 V,float s,vec3 gi,vec3 spill,out vec3 paint){
  float gold=hot*(.19+1.66*wet+.31*fres)*(.15+1.49*ripple)*rubbing+
             halo+sidebulb+.022*gauss((a-7.77)*.68)*gauss((q.y-1.54)*.28);
  color+=vec3(1.,.331,.048)*taskPower*runwayPower*gold*(.87+.56*grain);
+ if(finalPass>.5){
+  // Stretched skylight footprint reflected about the ground-plane view.
+  // Keep its origin at the rear threshold when the spectator moves.
+  vec2 lightRay=q-vec2(-.25,-1.52);
+  float crossRay=dot(lightRay,vec2(toEye.y,-toEye.x));
+  float path=dot(lightRay,toEye);
+  float streakWidth=.36+.68*rough+.017*max(path,0.);
+  float key=gauss((crossRay+.16*grain)/streakWidth);
+  float spread=gauss(crossRay*.453);
+  float broken=clamp(.63+longGrain*1.24+rake*.43+grain*.84-.32*scraped,.13,1.47);
+  float lobe=gauss((path-5.34)*.136)*smoothstep(-3.7,.78,path);
+  float polish=ns(q*vec2(.019,.339))-.5;
+  float sheen=lobe*(.16+.84*fres)*(.41+.59*wet)*broken*(.93+.49*polish);
+  color*=.875+.23*polish;
+  color+=vec3(.028,.033,.042)*fres*(.43+polish)*wear;
+  float tail=gauss(across/(.093+.131*rough))*gauss((alongV-.37)*1.33);
+  float trail=(.19+.81*fres)*(.41+.63*wet)*tail*(.68+.32*polish);
+  color+=vec3(1.,.29,.03)*taskPower*runwayPower*trail*2.26;
+  color+=reflectionPower*vec3(.847,.91,1.)*(1.41*key+.39*spread)*sheen;
+  color+=vec3(1.,.347,.061)*gold*taskPower*runwayPower*(.39+.61*fres);
+  color+=vec3(.37,.164,.013)*stripe*(.21+.79*fres);
+ }
  float glint=(lip*.068+ring*.156+meniscus*.118+lines*.152*wear)*(.44+fres);
  glint+=.063*recess+.31*nut+.084*near*drain*shape(mod(cover.y+.03125,.0625)-.01,.003,cut);
  glint*=.51+.78*ripple;
