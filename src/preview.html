@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MERIDIAN · INSPECTION 01　7カットのプレビュー</title>
+<style>
+body{margin:0;background:#080e15}
+ /* PREVIEW_STYLE */
+#start{position:fixed;inset:0;z-index:30;display:flex;overflow:auto;background:#080e15;color:#f3f8ff;font:13px/1.5 system-ui,"Yu Gothic UI",sans-serif;box-sizing:border-box;padding:clamp(10px,3vmin,26px)}
+#start[hidden]{display:none}
+#start *{box-sizing:border-box}
+#start .sheet{width:min(100%,1000px);margin:auto}
+#start header,#start footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#start header{margin-bottom:12px;font:11px monospace;letter-spacing:.14em;color:#a0b6ca}
+#start strong{color:#fff;font:700 clamp(14px,2vw,21px) Arial,sans-serif;letter-spacing:.24em}
+#start em{font:inherit;color:#ffb65c}
+#start .shots{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+#start label{position:relative;display:flex;gap:8px;align-items:center;justify-content:center;min-height:42px;background:#14202b;color:#c7d7e4;border-top:2px solid #45586a;cursor:pointer;touch-action:manipulation}
+#start label:hover{background:#233446}
+#start input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+#start input:focus-visible+label{outline:2px solid white;outline-offset:-3px}
+#start input:checked+label{background:#322b25;color:#ffbb64;border-color:#ffb65c}
+#start label b{font:12px monospace;letter-spacing:.09em}
+#start figure{display:none;position:relative;margin:0;grid-area:1/1/2/-1;background:#020407}
+#start input:checked+label+figure{display:block}
+#start img{display:block;width:100%;height:100%;aspect-ratio:20/9;max-height:max(126px,calc(100dvh - 195px));object-fit:contain}
+#start figcaption{position:absolute;bottom:0;width:100%;background:linear-gradient(transparent,#020407d9);padding:30px 16px 9px;letter-spacing:.08em;font-weight:600}
+#start time{font:12px monospace;color:#ffbd72;margin-right:10px}
+#start footer{margin-top:14px}
+#start p{margin:0;color:#b4c6d7;flex:1 1 200px;font-size:12px}
+#start nav{display:flex;gap:8px}
+#start a{display:flex;white-space:nowrap;align-items:center;justify-content:center;padding:0 15px;min-height:42px;border-radius:4px;text-decoration:none;color:white;font-weight:600;background:#1a2c3b}
+#start a:first-child{background:#ffb65c;color:#141c24}
+#start a:hover{filter:brightness(1.12)}
+@media(max-width:640px){
+ #start label span{display:none}
+ #start nav{width:100%}
+ #start a{flex:1;font-size:12px;padding:0 3px}
+ #start figcaption{font-size:12px;padding:20px 10px 6px}
+}
+@media(max-height:435px){
+ #start{padding:6px 12px}
+ #start header{margin-bottom:5px}
+ #start label{min-height:33px}
+ #start img{max-height:max(110px,calc(100dvh - 143px))}
+ #start footer{margin-top:6px;gap:5px}
+ #start p{font-size:11px}
+ #start a{min-height:34px}
+ #start nav{width:auto}
+ #start a{flex:auto;padding:0 9px}
+}
+ /* END_STYLE */
+</style>
+</head>
+<body>
+<section id="start" aria-label="整備映像の静止画プレビュー">
+ <div class="sheet">
+  <header><strong>MERIDIAN</strong><span>INSPECTION <em>01</em>　/　v0.11.0</span></header>
+  <div class="shots" role="group" aria-label="カットを選択">
+   <!-- SHOTS -->
+  </div>
+  <footer>
+   <p id="bootStatus" role="status">番号で静止画を切り替えられます。</p>
+   <nav>
+    <a href="https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1" target="_blank" rel="noopener">3D版を開く ↗</a>
+    <a href="https://wedgew00d.github.io/meridian-service-bay/media/Meridian-v0110.mp4" target="_blank" rel="noopener">▶ 映像を見る　18秒</a>
+   </nav>
+  </footer>
+ </div>
+</section>
+</body>
+</html>

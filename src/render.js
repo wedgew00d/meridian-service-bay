@@ -1,5 +1,10 @@
 const canvas=document.querySelector('#view');
 const renderer=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance',alpha:false});
+// Keep the preview visible on a WebGL 2 device that cannot link a required shader.
+renderer.debug.onShaderError=(gl,program,vs,fs)=>{
+ console.error(gl.getProgramInfoLog(program),gl.getShaderInfoLog(vs),gl.getShaderInfoLog(fs));
+ throw Error('Unable to link the hangar shader');
+};
 renderer.setPixelRatio(1);renderer.info.autoReset=false;
 const hdr=renderer.extensions.has('EXT_color_buffer_float');
 const scene=new T.Scene(),cam=new T.PerspectiveCamera(43.5,1,.089,225),mirrorCam=cam.clone();
@@ -123,7 +128,7 @@ function render(t,force=false){
    renderer.autoClear=false;
    try{renderer.render(specks,cam)}finally{renderer.autoClear=true}
   }
-  if(uniforms.volumeOn.value&&uniforms.steamPower.value>0){vapour.sample(t);uniforms.draft.value=wind.update(t)}
+  if(uniforms.volumeOn.value&&uniforms.steamPower.value>0){vapour.sample(t);uniforms.draft.value=projection.active?0:wind.update(t)}
   renderer.setRenderTarget(airTarget);renderer.render(atmosphere,outCam);
  }
  if(develop)optics.develop();

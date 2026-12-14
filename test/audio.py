@@ -1,22 +1,22 @@
-"""Bounce the exact demo Web Audio graph for the edited 7.2-second capture."""
+"""Bounce the exact demo Web Audio graph for the 18-second film."""
 import base64, os, wave, json
 from pathlib import Path as P
 from playwright.sync_api import sync_playwright
 
-schedule=P('test/record.py').read_text().split('shots=')[1].splitlines()[0]
+schedule='[(0,13,180)]'
 fx=P('src/input.js').read_text().split('ctx=new AudioContext();')[1].split("document.addEventListener('visibilitychange',serviceSound)")[0]
 fx=fx.replace('now=ctx.currentTime','now=at')
-env=P('src/service.js').read_text().split('function makeService')[0]
+env=P('src/service.js').read_text().split('function makeService')[0]+P('src/score.js').read_text()
 rng=P('src/geometry.js').read_text().split('let seed=')[1].split('const tau')[0]
 src='''async ()=>{
  const rate=44100,shots='''+schedule.replace('(','[').replace(')',']')+''';
- let at=0,master,swirl,serviceSound,paused=false,service={};
- const ctx=new OfflineAudioContext(2,rate*7.2,rate);
+ let at=0,master,swirl,serviceSound,paused=false,service={},projection={active:true,t:0};
+ const ctx=new OfflineAudioContext(2,rate*18,rate);
  let seed='''+rng+env+fx+'''
  master.gain.setTargetAtTime(.64,0,.09);
  for(const [view,t,n] of shots)for(let s=0;s<n*4;s++){
     const clock=t+s/40;
-    service.info=sampleService(clock);
+    projection.t=at;service.info=sampleService(clock);
     serviceSound();
     swirl.frequency.setTargetAtTime(370+Math.cos(clock*.38)*166+Math.sin(clock*1.8)*41,at,.18);
     at+=.025;
@@ -36,7 +36,8 @@ with sync_playwright() as p:
  page=b.new_page(viewport={'width':400,'height':225})
  page.goto(P('index.html').resolve().as_uri()+'?test=1')
  pcm=base64.b64decode(page.evaluate(src))
- with wave.open('../capture0100/service.wav','wb') as w:
+ P('../reel').mkdir(exist_ok=True)
+ with wave.open('../reel/service.wav','wb') as w:
   w.setparams((2,2,44100,0,'NONE','NONE'))
   w.writeframes(pcm)
  b.close()

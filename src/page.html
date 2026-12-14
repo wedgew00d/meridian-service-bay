@@ -1,5 +1,5 @@
 <!doctype html><html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>MERIDIAN / ORBITAL SERVICE BAY · v0.10.0</title>
+<title>MERIDIAN / ORBITAL SERVICE BAY · v0.11.0</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:#080e15;color:#f9fbff;font:13px system-ui,"Yu Gothic UI",sans-serif;-webkit-user-select:none;user-select:none}body{--safeX:max(22px,env(safe-area-inset-left),env(safe-area-inset-right));--safeY:max(20px,env(safe-area-inset-bottom));--a:#ffb65c;--glass:rgba(8,15,22,.78);--line:1px solid #c3dfff40}
 #view,#ref,#hud{position:fixed;inset:0;display:block;width:100%;height:100%;touch-action:none}#view{cursor:grab}#view:active{cursor:grabbing}#hud{pointer-events:none;background:linear-gradient(180deg,#0006,transparent 13%,transparent 84%,#020913a8)}
@@ -20,8 +20,8 @@ button:hover{background:#9cc2fc21}button:focus-visible{outline:2px solid var(--a
 #divider:after{content:'‹   ›';font:bold 21px Arial;position:absolute;left:0;top:50%;transform:translate(-50%,-50%);color:#182029;background:white;display:grid;place-items:center;border-radius:50%;width:43px;height:43px;white-space:pre}
 #captions{display:flex;position:absolute;inset:20px 18px auto;justify-content:space-between;pointer-events:none}#captions b{font-size:12px;padding:9px 13px;background:#061019dc;border:var(--line);border-radius:4px}#refEnd{position:absolute;bottom:var(--safeY);left:50%;transform:translateX(-50%);background:#0a1723eb;border:var(--line);border-radius:6px}
 #restore{position:absolute;right:6px;bottom:6px;opacity:.36;background:#060d1588;border-radius:5px}#stick{position:fixed;pointer-events:none;width:92px;height:92px;background:#101f324d;border-radius:50%;border:1px solid #ffffff69;transform:translate(-50%,-50%)}#knob{position:absolute;left:29px;top:29px;width:32px;height:32px;background:#ffffffbb;border-radius:50%}
-[hidden]{display:none!important}#toast,#start{position:absolute;top:70%;left:50%;transform:translate(-50%,-50%);background:#0c1620da;padding:10px 14px;border-radius:5px;color:#eaf3f9;pointer-events:none;font-size:12px;letter-spacing:.08em;text-align:center}
-#start{top:50%;font:13px/1.8 monospace;letter-spacing:.11em}#toast{transition:opacity .29s;opacity:0}
+[hidden]{display:none!important}#toast{position:absolute;top:70%;left:50%;transform:translate(-50%,-50%);background:#0c1620da;padding:10px 14px;border-radius:5px;color:#eaf3f9;pointer-events:none;font-size:12px;letter-spacing:.08em;text-align:center}
+#toast{transition:opacity .29s;opacity:0}
 @media(max-width:910px){body{--safeX:max(12px,env(safe-area-inset-left));--safeY:max(12px,env(safe-area-inset-bottom))}button{padding:0 10px;height:38px}#looks button{font-size:10px;letter-spacing:.8px}#brand small{font-size:8px}h1{font-size:15px}#brand svg{width:29px}#brand{gap:8px}#shot{min-width:119px}#bottom,#tools,#camTools{gap:5px}}
 @media(max-width:710px){#brand small{display:none}#brand h1{font-size:14px;letter-spacing:3px;margin:0}#tools button,#bottom button,#camTools button{padding:0 8px;min-width:36px}#bottom span,#camTools button span.optional{display:none}#looks button{font-size:10px}#shot{min-width:108px!important}}
 @media(max-width:559px){#tools{left:var(--safeX);justify-content:space-between}#extra{position:static}#brand{top:65px;left:16px}#brand h1{font-size:12px}#brand svg{width:23px;height:23px}#camTools{bottom:calc(var(--safeY) + 51px)}#bottom{left:var(--safeX);justify-content:space-between}#bottom span{display:inline}#camTools button{height:38px}#help{max-height:calc(100dvh - 180px)}}
@@ -132,9 +132,85 @@ button:hover{background:#9cc2fc21}button:focus-visible{outline:2px solid var(--a
 #studySection label[for]{display:grid;grid-template-columns:1fr 43px auto}
 #studySection input[type=range]{width:clamp(95px,32vw,121px);margin:0}
 #studySection p{line-height:1.5;color:#b4c8d4}
+/* Inspection playback. Controls sit on the matte and fade while the camera runs. */
+#playReel{color:#ffd697;background:linear-gradient(110deg,#49301c,#231e1b);border:1px solid #b4834b99;border-radius:6px;gap:7px}
+#playReel:hover{background:#614126}
+#playReel svg{width:14px;height:14px;fill:currentColor;stroke-width:1.2}
+#playReel small{font:11px monospace}
+body.projecting{background:#020407}
+body.projecting #view{cursor:default}
+#theatre{position:fixed;inset:0;z-index:12;color:#e9f3fc;display:flex;flex-direction:column;justify-content:space-between;touch-action:none;transition:opacity .36s;cursor:default}
+#theatre.sleeping{opacity:0;cursor:none}
+#theatre.sleeping>*{pointer-events:none}
+#theatre button{height:34px;min-width:34px;color:inherit;border-radius:4px;padding:0 10px;font-size:12px}
+#theatre button:focus-visible{outline:2px solid var(--a)}
+#theatre button:hover{background:#e8f7ff20}
+#theatre button[aria-pressed=true]{color:var(--a);background:#e7982621}
+#reelTop,#reelFoot{padding:var(--safeY) var(--safeX)}
+#reelTop{display:flex;justify-content:space-between;align-items:center;gap:10px;background:linear-gradient(180deg,#020407ed,#03050988 60%,transparent);padding-bottom:24px}
+#theatre .reelTitle,.reelTag,#leaveReel{display:flex;align-items:center;gap:10px}
+#theatre .reelTitle i{background:#ffa847;width:3px;height:31px}
+#theatre .reelTitle b{font:700 15px Arial;letter-spacing:.31em}
+#theatre small{font:10px monospace;display:block;letter-spacing:.12em;color:#9aaec0}
+#theatre .reelTitle small{margin-top:3px}
+.reelTag{position:absolute;left:50%;transform:translateX(-50%);letter-spacing:.1em;white-space:nowrap}
+#cutNo,#theatre #timeRead{font:13px monospace;color:var(--a);font-variant-numeric:tabular-nums}
+#cutNo{border-right:1px solid #ffa84770;padding-right:10px}
+#theatre #leaveReel{border:1px solid #aaa6;background:#0b151e95}
+#reelFoot{background:linear-gradient(0deg,#020407f5,#030609c7 58%,transparent);padding-top:38px}
+#reelMarks{display:flex;gap:4px}
+#theatre #reelMarks button{padding:0 2px;min-width:0;font:11px monospace;letter-spacing:.09em;text-align:left;height:24px;justify-content:start;flex:1;line-height:20px;border-radius:0;border-top:2px solid #9ab4c678;color:#abbdcc;background:#06101c55}
+#theatre #reelMarks button[aria-current=true]{color:#ffc176;border-top-color:#ffaf57;background:linear-gradient(180deg,#ffa74638,transparent)}
+.reelScrub,#reelControls,#reelControls>div{display:flex;align-items:center;gap:8px}
+.reelScrub{gap:18px;height:33px}
+#theatre #timeRead{font-size:12px;color:#dce7ed}
+#reelTime{appearance:none;cursor:ew-resize;touch-action:none;width:100%;min-width:0;flex:1;height:28px;margin:0;background:linear-gradient(90deg,#ffac52 var(--seek),#87a5bd55 var(--seek)) center/100% 3px no-repeat}
+#reelTime::-webkit-slider-thumb{appearance:none;width:8px;height:17px;border-radius:2px;background:#ffcf91}
+#reelTime::-moz-range-thumb{width:8px;height:17px;border:0;border-radius:2px;background:#ffcf91}
+#reelControls{justify-content:space-between;flex-wrap:wrap}
+#reelControls>div{gap:3px}
+#theatre #reelPlay{color:#141d26;background:#ffba67}
+#theatre #reelSpeed,#theatre #reelLook{font:600 11px monospace;min-width:59px}
+#theatre .reelLook{border:1px solid #a7c3da40;background:#070f19a6;border-radius:6px}
+#theatre .reelLook button{min-width:76px}
+@media(max-width:870px){
+ #playReel small{display:none}
+ #theatre button{padding:0 7px}
+ #theatre .reelTag small{display:none}
+ #theatre .reelLook button{min-width:65px;font-size:11px}
+ #theatre #reelMarks button{font-size:10px}
+}
+@media(max-width:710px){
+ #theatre .reelTitle small,#leaveReel span{display:none}
+ #theatre .reelTitle b{font-size:11px;letter-spacing:.16em}
+ #theatre #reelMarks button{justify-content:center}
+ #theatre #reelMarks span{display:none}
+ #theatre button{padding:0 5px}
+ #theatre #reelSpeed{min-width:41px}
+ #theatre #reelLook{min-width:51px}
+}
+@media(max-width:555px){
+ #reelControls .reelLook{order:3;width:100%;justify-content:space-between}
+ #reelControls .reelLook button{flex:1}
+ #theatre .reelTitle i{height:19px}
+ #theatre .reelTag{left:auto;transform:none;right:calc(var(--safeX) + 48px);font-size:12px;gap:6px}
+ #theatre .reelTitle{gap:6px}
+ #theatre #reelMarks button{height:35px}
+ #reelFoot{padding-bottom:max(16px,env(safe-area-inset-bottom))}
+}
+@media(max-height:500px){
+ #reelFoot{padding-top:10px;padding-bottom:6px}
+ #reelTop{padding-top:5px;padding-bottom:14px}
+ #theatre #reelMarks button{height:19px}
+ .reelScrub,#reelTime{height:24px}
+}
+@media(max-width:440px){#playReel small{display:none}#bottom #playReel{gap:3px}}
+/*PREVIEW_CSS*/
 </style></head>
 <body>
+<!-- PREVIEW -->
 <canvas id="view" aria-label="軌道ステーションの第1整備格納庫"></canvas>
+<script>/*BOOT*/</script>
 <div id="hud">
 <div id="brand"><svg viewBox="0 0 42 42" fill="none"><circle cx="21" cy="21" r="18.5" stroke="#fff" stroke-width="1.6"/><path d="M4 31 18 7l4 7-10 17H4zm12 0 11-19 3 6-7 13z" fill="white"/><path d="M27 31l5-9 5 9z" fill="#ffad45"/></svg><div><h1>MERIDIAN</h1><small>ORBITAL SERVICE BAY &nbsp; / &nbsp; 01</small></div></div>
 <div class="group" id="finish" role="group" aria-label="機体の材質">
@@ -165,6 +241,7 @@ button:hover{background:#9cc2fc21}button:focus-visible{outline:2px solid var(--a
 <button data-revision="frame" title="外装を外す X"><svg viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>内部</button>
 </div>
 <div id="bottom">
+<button id="playReel" title="シネマティック再生　Shift + T" aria-label="シネマティック再生 18秒"><svg viewBox="0 0 24 24"><path d="M5 3l15 9-15 9Z"/></svg><b>映像</b><small>18s</small></button>
 <div class="group"><button id="tour" title="自動周回 T" aria-label="自動周回"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="10" ry="5.7" transform="rotate(-24 12 13)"/><circle cx="12" cy="13" r="2"/><path d="m5 9 1-4 3 2"/></svg><span>自動周回</span></button>
 <button id="pause" title="時間停止・再生 Space" aria-label="時間停止・再生"><svg viewBox="0 0 24 24"><path id="pauseIcon" d="M8 5v14m8-14v14" stroke-width="3"/></svg></button></div>
 <div class="group"><button id="compare" title="正面で目標画と比較 C" aria-label="目標画と比較"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 2v20M8 9l-2 3 2 3m8-6 2 3-2 3"/></svg><span>目標画と比較</span></button></div>
@@ -257,11 +334,39 @@ button:hover{background:#9cc2fc21}button:focus-visible{outline:2px solid var(--a
 <small id="status"></small></div>
 </aside>
 </div>
+<section id="theatre" hidden aria-label="シネマティック再生">
+ <div id="reelTop">
+  <div class="reelTitle"><i></i><div><b>MERIDIAN</b><small>ORBITAL SERVICE BAY　 /　 01</small></div></div>
+  <div class="reelTag"><span id="cutNo">01</span><strong id="cutName"></strong><small id="cutCode"></small></div>
+  <button id="leaveReel" title="整備庫に戻る　Esc" aria-label="映像を終了"><svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5 5 19"/></svg><span>終了</span></button>
+ </div>
+ <div id="reelFoot">
+  <div id="reelMarks" role="group" aria-label="カットを選択"></div>
+  <div class="reelScrub"><input id="reelTime" type="range" aria-label="映像の再生位置" min="0" max="18" step="0.001" value="0"><output id="timeRead" for="reelTime">00.00 / 18</output></div>
+  <div id="reelControls">
+   <div class="transport">
+    <button id="prevCut" aria-label="前のカット" title="前のカット ["><svg viewBox="0 0 24 24"><path d="M6 5v14M19 5 8 12l11 7Z"/></svg></button>
+    <button id="reelPlay" aria-label="一時停止" title="一時停止・再生　Space"><svg viewBox="0 0 24 24"><path id="reelGlyph" d="M8 5v14m8-14v14" stroke-width="3"/></svg></button>
+    <button id="nextCut" aria-label="次のカット" title="次のカット ]"><svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l11 7-11 7Z"/></svg></button>
+    <button id="reelSpeed" title="等倍・半速・4分の1速">1×</button>
+    <button id="reelLoop" aria-label="リピート" title="リピート　L"><svg viewBox="0 0 24 24"><path d="M17 3l3 3-3 3m3-3H8q-5 0-5 6m4 9-3-3 3-3m-3 3h12q5 0 5-6"/></svg></button>
+   </div>
+   <div class="reelLook">
+    <button id="reelCamera" title="カメラ移動の切替　A">移動撮影</button>
+    <button id="reelFocus" title="ピント送りと全焦点の切替　F">ピント送り</button>
+    <button id="reelLook" title="PBR・HYBRID・CEL　1 / 2 / 3">PBR</button>
+   </div>
+   <div class="reelSound">
+    <button id="reelAudio" aria-label="音声" title="音声　M"><svg viewBox="0 0 24 24"><path d="M3 14v-4h4l5-5v14l-5-5Z"/><path id="waveGlyph" d="M16 9l6 6m0-6-6 6"/></svg></button>
+    <button id="reelHide" title="操作を隠す　H" aria-label="操作を隠す"><svg viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.5"/></svg></button>
+   </div>
+  </div>
+ </div>
+</section>
 <div id="stick" hidden><div id="knob"></div></div><div id="toast"></div>
 <button hidden id="restore" aria-label="操作表示を戻す">◉</button>
 <div id="ref"><div id="split"><canvas id="baseline" hidden></canvas><img id="goal" alt="格納庫の目標画" src="REFIMAGE"></div><div id="divider"></div>
 <div id="captions"><b id="refTitle">目標画</b><button hidden id="pairToggle" title="N　左の比較対象を変更"></button><b id="styleName"></b></div>
 <button id="refEnd">比較を終了　×</button></div>
-<div id="start">MERIDIAN &nbsp; / &nbsp; 01<br>格納庫を描画中</div>
-<script>window.addEventListener('error',()=>document.getElementById('start').textContent='描画を開始できません。WebGL 2 対応のブラウザで開いてください。');</script>
-<script>/*BUNDLE*/</script></body></html>
+<script>if(window.bayGL){/*BUNDLE*/}</script>
+</body></html>

@@ -1,10 +1,10 @@
 // Exercise the actual volume decoder, GPU atlas packing and fixed-step gust without a GL driver.
 // Run with node test/transport.js from the project directory.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const program=fs.readFileSync('src/plume.js','utf8')
-  .replace('PLUME_RLE',fs.readFileSync('lighting/plume.rle').toString('base64'));
+const program=fs.readFileSync('src/packed.js','utf8')+fs.readFileSync('src/plume.js','utf8')
+  .replace('PLUME_RLE',require('node:zlib').deflateSync(fs.readFileSync('lighting/plume.rle')).toString('base64'));
 const {cache,wind}=vm.runInNewContext(program+'\n;({cache:plumeCache(),wind:crossDraft()})',
- {T:require('three'),atob});
+ {T:require('three'),atob,unzlibSync:require('node:zlib').inflateSync});
 const {width:W,height:H,depth:D,data}=cache.tex.image;
 const frame=W*H*D/6;
 assert.equal(frame,56*84*48);

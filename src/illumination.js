@@ -1,16 +1,9 @@
 // The two bakes are embedded at build time. Values are square-root packed in
 // linear working space. Probe layers are independent, so mip levels never bleed.
 function lightField(prev=false){
- function bytes(data,n){
-   const payload=atob(data);
-   if(payload.length!==n)throw Error('Bad probe volume');
-   const result=new Uint8Array(n);
-   for(let i=0;i<n;i++)result[i]=payload.charCodeAt(i);
-   return result;
- }
- const bounceTex=new T.Data3DTexture(bytes(prev?'GI_PREV':'BOUNCE_DATA',33*19*37*6*4),33,19,37*6);
+ const bounceTex=new T.Data3DTexture(unpackBake(prev?'GI_PREV':'BOUNCE_DATA',33*19*37*6*4),33,19,37*6);
  bounceTex.magFilter=bounceTex.minFilter=T.LinearFilter;bounceTex.needsUpdate=true;
- const shineTex=new T.DataArrayTexture(bytes(prev?'ENV_PREV':'GLOSS_DATA',512*256*3*4),512,256,3);
+ const shineTex=new T.DataArrayTexture(unpackBake(prev?'ENV_PREV':'GLOSS_DATA',512*256*3*4),512,256,3);
  shineTex.generateMipmaps=true;shineTex.wrapS=T.RepeatWrapping;
  shineTex.minFilter=T.LinearMipmapLinearFilter;shineTex.magFilter=T.LinearFilter;shineTex.needsUpdate=true;
  return {bounceTex,shineTex,rig:1,bouncePower:1,reflectionPower:1,taskPower:1,shaftPower:1,

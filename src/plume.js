@@ -2,13 +2,13 @@
 // density fields for each outlet lives on the GPU. No network or video decoder.
 function plumeCache(){
  const W=56,H=84,D=48,frame=W*H*D,period=72;
- const data=new Uint8Array(frame*period),raw=atob('PLUME_RLE');
+ const data=new Uint8Array(frame*period),raw=unpackBake('PLUME_RLE');
  let used=0;
  for(let i=0;i<raw.length;){
-  const v=raw.charCodeAt(i++);
+  const v=raw[i++];
   if(v<64){data[used++]=Math.round(255*v/63);continue}
   let count=0,shift=0,b=v;
-  while(b>=128){count+=(b&127)<<shift;shift+=7;b=raw.charCodeAt(i++)}
+  while(b>=128){count+=(b&127)<<shift;shift+=7;b=raw[i++]}
   used+=count+((b-64)<<shift);
  }
  if(used!==data.length)throw Error('Bad density cache');

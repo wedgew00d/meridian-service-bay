@@ -92,7 +92,7 @@ void main(){
 }`;
 const lensFS=lensHeader+focusMath+`
 uniform sampler2D defocus,airRT;
-uniform float lateAir,inkOn,celTint;
+uniform float lateAir,inkOn,celTint,reelFade;
 uniform vec2 airSize;
 // Once both depths are behind the in-focus volume, a thin cable and a distant
 // hull share the same foreground air. Do not punch holes along the cable.
@@ -181,7 +181,7 @@ void main(){
  c=mix(c,timed(c),grading);
  vec3 color=mix(oldTone(c),film(c),response*(look>1.5?.56:1.));
  float dither=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;
- gl_FragColor=vec4(pow(clamp(color,0.,1.),vec3(.475))+dither*.0039,1.);
+ gl_FragColor=vec4(pow(clamp(color,0.,1.),vec3(.475))*reelFade+dither*.0039,1.);
 }`;
 // Directional luminance resolve in display space. Sample along the local
 // tangent, with an independent small subpixel term for isolated glints.
@@ -213,7 +213,7 @@ function makeOptics(){
  const gl=renderer.getContext();
  const formats=[hdr?gl.RGBA16F:gl.RGBA8,gl.DEPTH_COMPONENT24];
  const support4=formats.every(f=>Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,f,gl.SAMPLES)||[]).includes(4));
- const values={lateAir:0,cinema:1,grading:1,response:1,glowPower:1,lensPower:1,focusGain:1,
+ const values={reelIris:1,reelFade:1,lateAir:0,cinema:1,grading:1,response:1,glowPower:1,lensPower:1,focusGain:1,
     contactGain:1,edgeAA:1,src:null,defocus:null,fine:null,plateVP:new T.Matrix4(),halo:null,streak:null,
     focusDist:18,aperture:0,multi:0,px:new T.Vector2(),headroom:hdr?1:.54,detail:0,distanceStep:1};
  for(const [k,value] of Object.entries(values))uniforms[k]={value};
@@ -275,7 +275,7 @@ function makeOptics(){
    }else U.streak.value=null;
   }else U.halo.value=U.streak.value=null;
   }
-  U.aperture.value=U.focusGain.value*cam.projectionMatrix.elements[5]/2.5;
+  U.aperture.value=U.reelIris.value*U.focusGain.value*cam.projectionMatrix.elements[5]/2.5;
   U.focusDist.value=U.manualFocus.value||U.shotFocus.value;
   U.defocus.value=null;
   if(U.aperture.value>0.&&U.focusDist.value<14.){
