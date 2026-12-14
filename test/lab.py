@@ -31,12 +31,28 @@ with sync_playwright() as pw:
     }
     return ''
   }""",sel)
- assert run("meridian.version")=='1.2.0'
+ assert run("meridian.version")=='1.3.0'
  run("meridian.select(9);meridian.style(2);meridian.assembly('frame');meridian.channel(2)")
  press("Space");base=phase()
  tap('openLab');assert state()['active'] and phase()['revision']=='full'
  assert state()['paused'];tap('labPlay');assert not state()['paused']
- assert state()['index']==4 and state()['response']==2
+ assert state()['index']==7 and state()['response']==2
+ run("meridian.motion.seek(1.1)")
+ assert state()['stages']==['swing','flat'] and state()['low'][0]>.65
+ tap('labTrack button:last-child');tap('labGuide')
+ assert not state()['follow'] and state()['guides']
+ run("document.querySelector('#labStride').value=115;document.querySelector('#labStride').dispatchEvent(new Event('input'))")
+ assert state()['stride']==1.15 and state()['t']==1.1
+ press('Shift+ArrowRight')
+ assert state()['paused'] and abs(state()['t']-44/30)<1e-6
+ press('Shift+ArrowRight');assert state()['stages']==['flat','heel']
+ press('Shift+ArrowLeft');assert abs(state()['t']-44/30)<1e-6
+ assert state()['stages']==['heel','flat']
+ press('f');press('g')
+ assert state()['follow'] and not state()['guides']
+ tap('labClips button:nth-child(9)');assert not state()['repeat']
+ tap('labGroup button:nth-child(2)')
+ assert state()['index']==4 and state()['repeat']
  run('meridian.motion.seek(4.07)')
  orig=state();tap('labGhost')
  tap('labResponse button:first-child');sync=state()
@@ -57,8 +73,9 @@ with sync_playwright() as pw:
  tap('labReset');assert state()['lock']
  tap('labLoop');assert not state()['repeat']
  p.select_option('#labRate','.25');assert state()['rate']==.25
- for i,d in enumerate([12,6,5,8,10,8,6]):
-  if i==4:tap("labGroup button:first-child")
+ for i,d in enumerate([12,6,5,8,10,8,6,14.4,7.2,3.6]):
+  if i==4:tap("labGroup button:nth-child(2)")
+  if i==7:tap("labGroup button:first-child")
   tap('labClips button:nth-child('+str(i+1)+')')
   assert state()['index']==i and state()['t']==0
   for ratio in [1,1.16]:
@@ -80,15 +97,18 @@ with sync_playwright() as pw:
  for name in ['view','mode','revision','finishMode','channel','clock','tour','paused','yaw','pitch','position']:
   assert now[name]==base[name],(name,now,base)
  assert not state()['active'] and run("sampleService(0).live && rigTest().fixed")
- for w,h in [(1440,900),(1024,640),(1024,768),(960,540),(844,390),(667,375),(412,915),(390,844),(360,740),(320,568)]:
+ for w,h in [(1440,900),(1112,684),(1024,640),(1024,768),(960,540),(844,390),(667,375),(412,915),(390,844),(360,740),(320,568)]:
   p.set_viewport_size({'width':w,'height':h})
   check=fit('#brand,#finish,#openLab,#tools,#model')
   print(w,h,'bay',check or 'OK',flush=True)
   press('Shift+m');assert state()['active']
-  check=fit('#labHead,#labNav,#labPanel,#labInspector,#labBottom') or fit('#labPlay,#labPrev,#labNext,#labCounter,#labRate,#labLoop,#labViews,#labCamSelect,#labShowClips,#labShowJoint,#labHide')
+  check=fit('#labHead,#labNav,#labRoot>#labWalk,#labPanel,#labInspector,#labBottom') or fit('#labPlay,#labPrev,#labNext,#labCounter,#labRate,#labLoop,#labViews,#labCamSelect,#labShowClips,#labShowJoint,#labHide')
   assert not check,(w,h,check)
   if p.is_visible('#labShowClips'):
-   tap('labShowClips');tap('labClips button:last-child');assert state()['index']==6
+   tap('labShowClips')
+   assert p.is_visible('#labStride')
+   tap('labGuide');assert state()['guides']
+   tap('labClips button:last-child');assert state()['index']==9
    tap('labShowJoint');assert p.is_visible('#labJoint');press('Escape')
   tap('labExit');assert not state()['active']
  p.close()

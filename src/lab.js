@@ -1,21 +1,30 @@
 // The lab owns a separate clock and restores the viewer on exit.
-const labCameraAngles=[0,.414,.414-Math.PI/2,.414+Math.PI];
+const labCameraAngles=[-.17,.414,.414-Math.PI/2,.414+Math.PI];
 const labClamp=(x,a,b)=>T.MathUtils.clamp(x,a,b);
 function labCamera(){
  const {az,el,zoom,ratio}=lab;
  const side=Math.abs(Math.sin(az));
- const d=Math.min(18.9,10.0/Math.max(.01,side),15/Math.max(.01,-Math.cos(az)));
+ let d=Math.min(18.9,10.0/Math.max(.01,side),15/Math.max(.01,-Math.cos(az)));
  // A fixed gate keeps the supporting foot stationary on screen. Include
  // outstretched hands on phones, and keep toes above the transport bar.
  const compact=innerHeight<580,film=!!lab.recording;
  const oblique=labClamp((side-.72)/.2,0,1);
  const short=labClamp((490-innerHeight)/150,0,1);
  const destination=V(0,5.37+(ratio-1)*2.8-(film?0:innerWidth<=559?.72:compact?.65+short*.43:.4),0);
+ const walking=lab.index>=7,follow=walking&&lab.follow;
+ if(follow){
+  destination.add(model.root.position);
+  const edge=(p,dir,lo,hi)=>Math.abs(dir)<.0001?100:(dir>0?hi-p:lo-p)/dir;
+  d=Math.max(7.65,Math.min(d,edge(destination.x,Math.sin(az),-10.2,10.2),edge(destination.z,Math.cos(az),-17.4,22.2)));
+ }
  const depth=compact?18.9+2.15*short:16.9;
  const sidebars=innerWidth>960&&innerHeight>575&&cam.aspect>1.59;
  const clear=sidebars?1-2*(labClamp(innerWidth*.166,193,243)+labClamp(innerWidth*.022,16,44)+5)/innerWidth:1;
  const across=(sidebars?19.2:20.8)+oblique*2.1+(ratio-1)*3;
- const size=film?16.2:Math.max(depth+(ratio-1)*6+2.3*oblique,across/(cam.aspect*clear))/zoom;
+ const extension=walking&&!follow?lab.rig?.profile.scale*.493*lab.stride*(labClips[lab.index].count-1)/2||0:0;
+ const along=Math.abs(Math.cos(az-.414)),lateral=Math.abs(Math.sin(az-.414));
+ const adjust=1/(1-Math.min(.51,extension*along/d));
+ const size=film?16.65+(ratio-1)*6:Math.max(depth+(ratio-1)*6+2.3*oblique,(across+1.65*lateral*extension)/(cam.aspect*clear))*adjust/zoom;
  cam.position.set(Math.sin(az)*d*Math.cos(el),Math.max(.72-destination.y,d*Math.sin(el)),Math.cos(az)*d*Math.cos(el)).add(destination);
  cam.lookAt(destination);cam.fov=2*Math.atan(size/(2*d))*180/Math.PI;
  uniforms.shotFocus.value=d;cam.updateProjectionMatrix();dirty=true;
@@ -33,8 +42,8 @@ function enterLab(){
  const prior={pos:cam.position.clone(),yaw,pitch,fov,view,fly,clock,paused,tour,travel,mode,revision,
   autoTier,picking,restore:$('restore').hidden,help:$('help').hidden,manual:uniforms.manualFocus.value,
   focus:uniforms.shotFocus.value,diagnostic:uniforms.diagnostic.value};
- Object.assign(lab,{active:true,recording:false,prior,az:0,el:-.122,zoom:1,camId:0,lock:true,override:{},t:0,
-  index:4,response:2,ghost:false,rate:1,repeat:true,chosen:'knee',side:-1,bones:false,balance:false,clean:false});
+ Object.assign(lab,{active:true,recording:false,prior,az:labCameraAngles[0],el:-.122,zoom:1,camId:0,lock:true,override:{},t:0,
+  index:7,stride:1,follow:true,guides:false,response:2,ghost:false,rate:1,repeat:true,chosen:'knee',side:-1,bones:false,balance:false,clean:false});
  setPick(false);tour=fly=false;paused=matchMedia('(prefers-reduced-motion: reduce)').matches;
  $('hud').hidden=$('help').hidden=$('restore').hidden=true;$('labRoot').hidden=false;
  clearTimeout(logTimer);$('toast').style.opacity=0;
@@ -42,12 +51,12 @@ function enterLab(){
  uniforms.labActive.value=1;uniforms.manualFocus.value=uniforms.diagnostic.value=0;
  $('labRoot').classList.remove('clean');$('labRoot').dataset.drawer='';$('labRate').value='1';
  document.activeElement?.blur();lastShadow=-1000;
- labProfile(1);layout();chooseClip(4);prev=performance.now();
+ labProfile(1);layout();chooseClip(7);prev=performance.now();
 }
 function leaveLab(){
  if(!lab.active)return;
  const s=lab.prior;
- lab.active=false;uniforms.labActive.value=0;
+ lab.active=false;uniforms.labActive.value=0;placeUnit(0);
  $('labRoot').hidden=true;$('hud').hidden=false;$('restore').hidden=s.restore;$('help').hidden=s.help;
  resetInput();setVariant(s.revision);assignFinish(finishMode==='legacy');
  uniforms.manualFocus.value=s.manual;uniforms.shotFocus.value=s.focus;uniforms.diagnostic.value=s.diagnostic;
@@ -56,12 +65,18 @@ function leaveLab(){
  canvas.style.cursor=picking?'crosshair':'';
  lastShadow=-1000;layout();focusUI();ui();wakeControls();prev=performance.now();
 }
+function placeUnit(z){
+ model.root.position.set(0,0,z).applyQuaternion(model.root.quaternion);
+ model.root.updateWorldMatrix(true,false);
+ uniforms.inRestPose.value.copy(model.root.matrixWorld).invert();
+}
 function seekLab(t){
  if(!lab.active||!Number.isFinite(t))return;
  lab.t=labClamp(t,0,labClips[lab.index].duration);
- lab.frame=lab.rig.sample(time=>driveClip(lab.index,time,lab.response),lab.t,lab.override,lab.lock);
+ lab.frame=lab.rig.sample(time=>driveClip(lab.index,time,lab.response,lab.stride),lab.t,lab.override,lab.lock);
  clock=lab.t+1.2;
- model.root.updateWorldMatrix(true,false);
+ placeUnit(lab.frame.travel);
+ labCamera();
  const mat=model.root.matrixWorld;
  for(const s of [-1,1]){
   const sole=lab.frame.contacts[s],pos=sole.centre.clone().applyMatrix4(mat);
@@ -78,12 +93,21 @@ function tickLab(dt){
  seekLab(lab.repeat?t%end:t);
 }
 function stepLab(n){if(!lab.active)return;paused=true;seekLab((Math.round(lab.t*30)+n)/30)}
+function labStrike(dir){
+ const c=labClips[lab.index];
+ if(!c.strikes)return stepLab(dir);
+ const stops=[0,...c.strikes,c.duration];
+ if(dir<0)stops.reverse();
+ paused=true;
+ seekLab(stops.find(t=>(t-lab.t)*dir>.0001)??lab.t);
+}
 function setResponse(i){
  if(!lab.active||!Number.isInteger(i)||i<0||i>2)return;
  lab.response=i;seekLab(lab.t);
 }
 function chooseClip(index){
  if(!lab.active||!labClips[index])return;
+ if(index!==lab.index)lab.repeat=index<8;
  lab.index=index;lab.override={};lab.lock=true;markClip();seekLab(0);
 }
 function labView(i){
@@ -91,14 +115,26 @@ function labView(i){
  Object.assign(lab,{camId:i,az:labCameraAngles[i],zoom:1,el:i<2?-.122:.014});
  labCamera();labLabels();
 }
+function labStride(x){
+ if(!lab.active||!Number.isFinite(x))return;
+ lab.stride=labClamp(Math.round(x*20)/20,.75,1.15);seekLab(lab.t);
+}
+function labFollow(f){
+ if(!lab.active)return;
+ lab.follow=!!f;labCamera();labLabels();
+}
+function labGuides(f){
+ if(!lab.active)return;
+ lab.guides=!!f;labLabels();dirty=true;
+}
 function labInfo(){
  if(!lab.active)return {active:false};
  const {t,index,ratio,frame,rate,repeat,lock,chosen,side}=lab;
  return {active:true,t,index,ratio,rate,repeat,paused,lock,chosen,side,response:lab.response,support:frame.support,values:frame.values,
-  low:[-1,1].map(s=>frame.contacts[s].low),com:frame.centroid.toArray(),reach:frame.reach};
+  guides:lab.guides,stages:[-1,1].map(s=>frame.contacts[s].stage),travel:frame.travel,gait:frame.gait,stride:lab.stride,follow:lab.follow,low:[-1,1].map(s=>frame.contacts[s].low),com:frame.centroid.toArray(),reach:frame.reach};
 }
 const labAPI={enter:enterLab,exit:leaveLab,seek:seekLab,step:stepLab,clip:chooseClip,response:setResponse,view:labView,
- profile:labProfile,info:labInfo,render:()=>{if(lab.active){render(clock,true);drawLabOverlay()}}};
+ profile:labProfile,stride:labStride,follow:labFollow,guides:labGuides,info:labInfo,render:()=>{if(lab.active){render(clock,true);drawLabOverlay()}}};
 const channels={
  waist:['腰の旋回','waist'],pitch:['前傾','waist'],lean:['側屈','waist'],neck:['首の旋回','neck'],nod:['首の上下','neck'],
  shoulder:['肩の前後','shoulder'],spread:['肩の開き','shoulder'],elbow:['肘の曲げ','elbow'],twist:['前腕のひねり','elbow'],
@@ -131,24 +167,29 @@ function labKey(e){
   return;
  }
  if(/^Digit[123]$/.test(e.code)&&lab.index>=4){setResponse(+e.code.slice(-1)-1);return}
+ if(lab.index>=7&&e.code==='KeyF'){if(!e.repeat)labFollow(!lab.follow);return}
+ if(lab.index>=7&&e.code==='KeyG'){if(!e.repeat)labGuides(!lab.guides);return}
  if(e.code==='KeyM'){if(!e.repeat)sound();return}
  if(e.code==='KeyH'){if(!e.repeat)labClean();return}
  if(e.target.nodeName==='SELECT'&&['Space','ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(e.code))return;
- if(e.target.id==='labValue'&&e.code.startsWith('Arrow'))return;
+ if(['labValue','labStride'].includes(e.target.id)&&e.code.startsWith('Arrow'))return;
  if(['ArrowRight','BracketRight','ArrowLeft','BracketLeft'].includes(e.code)){
-  e.preventDefault();stepLab(e.code.endsWith('Right')?1:-1);return;
+  e.preventDefault();(e.shiftKey?labStrike:stepLab)(e.code.endsWith('Right')?1:-1);return;
  }
  if(e.code==='Space'){e.preventDefault();if(!e.repeat)labPlay()}
 }
+const labGroupFor=i=>i>=7?0:i>=4?1:2;
 function markClip(){
  const c=labClips[lab.index];
  $('labTime').max=c.duration*30;
  $('labNow').textContent=c.code;
- $('labTicks').innerHTML=c.marks.slice(1,-1).map(t=>'<i style="left:'+100*t/c.duration+'%"></i>').join('');
+ $('labTicks').innerHTML=c.marks.slice(1,-1).map(t=>'<i class="'+(c.strikes?.includes(t)?'strike':'')+'" style="left:'+100*t/c.duration+'%"></i>').join('');
  const dynamic=lab.index>=4;
  $('labDynamics').hidden=!dynamic;
- labChoice('labGroup',dynamic?0:1);
- Array.from($('labClips').children).forEach((b,i)=>b.hidden=dynamic!==(i>=4));
+ const group=labGroupFor(lab.index);
+ $('labWalk').hidden=group!==0;
+ labChoice('labGroup',group);
+ Array.from($('labClips').children).forEach((b,i)=>b.hidden=labGroupFor(i)!==group);
  labChoice('labClips',lab.index);
 }
 function labLabels(){
@@ -158,6 +199,14 @@ function labLabels(){
  const show=(id,text)=>{if($(id).textContent!==text)$(id).textContent=text};
  const fill=(id,n)=>$(id).style.setProperty('--pos',(100*n).toFixed(3)+'%');
  const c=labClips[lab.index];
+ if(frame.gait){
+  const {step,speed,distance}=frame.gait;
+  show('labPosition',Math.max(0,frame.travel+distance/2).toFixed(2)+' m');
+  show('labSpeed',(Math.abs(speed)*lab.rate).toFixed(2)+' m/s');
+  show('labLength',step.toFixed(2)+' m · '+Math.round(100*lab.stride)+'%');
+  $('labStride').value=Math.round(100*lab.stride);fill('labStride',(lab.stride-.75)/.4);
+  labChoice('labTrack',lab.follow?0:1);press('labGuide',lab.guides);
+ }
  const beat=c.marks.slice(1,-1).filter(m=>m<=t).length;
  show('labPhase',c.phases?c.phases[beat]:'01 — 04');
  labChoice('labResponse',lab.response);
@@ -190,7 +239,9 @@ function labLabels(){
  show('labTip',legControl(chosen)&&lock?'角度を変えると足裏固定が外れます。':edits?'手動で固定中　'+edits+' 項目':'スライダーで角度を固定できます。');
  for(const s of [-1,1]){
   const y=frame.contacts[s].low,id=s<0?'labRight':'labLeft';
-  show(id,Math.abs(y)<.005?'接地　0.00 m':(y>0?'+':'')+y.toFixed(2)+' m');
+  const stage=lock&&frame.gait?frame.contacts[s].stage:null;
+  const contact={toe:'つま先',heel:'かかと',flat:'足裏',swing:'遊脚'};
+  show(id,(contact[stage]||'')+(Math.abs(y)<.005?(stage?'　':'接地　')+'0.00 m':(y>0?' +':' ')+y.toFixed(2)+' m'));
   $(id).className=y<-.005?'below':y>.005?'up':'';
  }
  $('labTime').value=Math.round(t*30);fill('labTime',t/labClips[lab.index].duration);
@@ -203,7 +254,8 @@ function labLabels(){
 function drawLabOverlay(){
  const svg=$('labBones');lab.points=[];
  const ghost=lab.index>=4&&lab.response>0&&lab.ghost;
- if(lab.clean||(!lab.bones&&!lab.balance&&!ghost)){svg.replaceChildren();return}
+ const guides=lab.guides&&lab.frame.gait;
+ if(lab.clean||(!lab.bones&&!lab.balance&&!ghost&&!guides)){svg.replaceChildren();return}
  const {joints,centroid}=lab.frame;
  const point=v=>{
    const p=v.clone().applyMatrix4(model.root.matrixWorld).project(cam);
@@ -212,6 +264,25 @@ function drawLabOverlay(){
  const xy=Object.fromEntries(Object.entries(joints).map(([k,v])=>[k,point(v)]));
  const r=innerWidth<560?3.2:4.2;
  let html='';
+ if(guides){
+  // Draw the support targets in deck space, including the toe-out. The
+  // dashed target is the landing point, not the moving swing-foot pose.
+  const {pad:[w,l,depth],toeOut}=lab.rig.profile;
+  for(const s of [-1,1]){
+   const foot=lab.frame.contacts[s],a=s*toeOut;
+   const stamp=(base,next)=>{
+    const project=(x,z)=>point(V(base.x+x*Math.cos(a)+(z+depth)*Math.sin(a),.016,
+      base.z-lab.frame.travel+(z+depth)*Math.cos(a)-x*Math.sin(a))).join(' ');
+    const path=points=>'M'+points.map(([x,z])=>project(w*x,l*z)).join('L');
+    const d=path([[-1,-.84],[-.75,-1],[.75,-1],[1,-.84],[1,.73],[.65,1],[-.65,1],[-1,.73]])+'Z';
+    const mark=path([[-.45,.47],[0,.74],[.45,.47]])+path([[-.72,-.53],[.72,-.53]]);
+    const ink=next?'#ffc476':'#78ecff';
+    return '<g stroke="'+ink+'" stroke-width="1.6"><path fill="'+ink+'" fill-opacity=".12" d="'+d+'"'+(next?' stroke-dasharray="5 3"':'')+'/><path fill="none" d="'+mark+'"/></g>';
+   };
+   if(foot.stage!=='swing')html+=stamp(foot.anchor,false);
+   if(foot.next.distanceTo(foot.anchor)>.04||foot.stage==='swing')html+=stamp(foot.next,true);
+  }
+ }
  if(lab.bones||ghost){
   const selected=channels[lab.chosen][1]+sideId();
   const paths=[['neck','waist']];
@@ -221,7 +292,7 @@ function drawLabOverlay(){
   }
   if(ghost){
    // Compare both responses in the same rig, manual overrides and world camera.
-   const ref=lab.rig.sample(t=>driveClip(lab.index,t,0),lab.t,lab.override,lab.lock);
+   const ref=lab.rig.sample(t=>driveClip(lab.index,t,0,lab.stride),lab.t,lab.override,lab.lock);
    const trace=paths.map(keys=>'M'+keys.map(k=>point(ref.joints[k]).join(' ')).join('L')).join('');
    html+='<path fill="none" stroke="#160a06" stroke-width="3.7" stroke-opacity=".59" d="'+trace+'"/><path fill="none" stroke="#ffc47d" stroke-width="2.3" stroke-dasharray="5 4" d="'+trace+'"/>';
   }
@@ -239,13 +310,15 @@ function drawLabOverlay(){
   // Project the recent path using the current camera, independently of playback speed.
   // Cache at fixed clock positions so a slow-motion replay reuses samples.
   const fps=15,n=labClips[lab.index].duration*fps,curve=[];
-  const signature=JSON.stringify([lab.index,lab.ratio,lab.response,lab.lock,lab.override]);
+  const signature=JSON.stringify([lab.index,lab.ratio,lab.response,lab.lock,lab.override,lab.stride]);
   if(lab.pathKey!==signature){lab.pathKey=signature;lab.pathPoints=new Array(n)}
   for(let k=12;k>0;k--){
-   const index=(Math.ceil(lab.t*fps)-k+n)%n;
-   const pos=lab.pathPoints[index]??=lab.rig.sample(
-    t=>driveClip(lab.index,t,lab.response),index/fps,lab.override,lab.lock).centroid;
-   curve.push(point(pos));
+   const i=Math.ceil(lab.t*fps)-k,index=lab.index>=7?Math.max(i,0):(i+n)%n;
+   if(!lab.pathPoints[index]){
+    const f=lab.rig.sample(t=>driveClip(lab.index,t,lab.response,lab.stride),index/fps,lab.override,lab.lock);
+    const p=f.centroid.clone();p.z+=f.travel;lab.pathPoints[index]=p;
+   }
+   const v=lab.pathPoints[index].clone();v.z-=lab.frame.travel;curve.push(point(v));
   }
   curve.push(point(centroid));
   html+='<path fill="none" stroke="#ffc47d" stroke-opacity=".82" stroke-width="2" d="M'+curve.map(p=>p.join(' ')).join('L')+'"/>';
@@ -276,8 +349,14 @@ function setupLab(){
  const bind=(id,f)=>Array.from($(id).children).forEach((el,i)=>el.onclick=()=>f(i));
  const drawer=k=>{root.dataset.drawer=root.dataset.drawer===k?'':k};
  $('labShowClips').onclick=()=>drawer('clips');$('labShowJoint').onclick=()=>drawer('joint');
- $('labClips').innerHTML=labClips.map((c,i)=>'<button><b>0'+(i>=4?i-3:i+1)+'</b>'+c.name+'<small>'+c.duration+'s</small></button>').join('');
- bind('labGroup',i=>{if((lab.index<4)!==!!i)chooseClip(i?0:4)});
+ $('labClips').innerHTML=labClips.map((c,i)=>'<button><b>0'+(i>=7?i-6:i>=4?i-3:i+1)+'</b>'+c.name+'<small>'+c.duration+'s</small></button>').join('');
+ bind('labGroup',i=>{if(labGroupFor(lab.index)!==i)chooseClip([7,4,0][i])});
+ const compact=matchMedia('(max-width: 1110px), (max-height: 575px), (max-aspect-ratio: 159/100)');
+ const dock=()=>compact.matches?$('labClips').after($('labWalk')):$('labPanel').before($('labWalk'));
+ dock();compact.addEventListener('change',dock);
+ bind('labTrack',i=>labFollow(!i));
+ $('labGuide').onclick=()=>labGuides(!lab.guides);
+ $('labStride').oninput=e=>labStride(+e.target.value/100);
  bind('labResponse',setResponse);
  $('labGhost').onchange=e=>{lab.ghost=e.target.checked;dirty=true};
  bind('labClips',i=>{chooseClip(i);root.dataset.drawer=''});
@@ -303,8 +382,8 @@ function setupLab(){
  $('labX').onchange=e=>setVariant(e.target.checked?'frame':'full');
  $('labTime').oninput=e=>{paused=true;seekLab(+e.target.value/30)};
  $('labPlay').onclick=labPlay;
- $('labPrev').onclick=()=>stepLab(-1);$('labNext').onclick=()=>stepLab(1);
- $('labRate').onchange=e=>{lab.rate=+e.target.value;e.target.blur()};
+ $('labPrev').onclick=e=>(e.shiftKey?labStrike:stepLab)(-1);$('labNext').onclick=e=>(e.shiftKey?labStrike:stepLab)(1);
+ $('labRate').onchange=e=>{lab.rate=+e.target.value;labLabels();e.target.blur()};
  $('labLoop').onclick=()=>{lab.repeat=!lab.repeat;labLabels()};
  const fingers=new Map();
  const dist=()=>{const [a,b]=fingers.values();return Math.hypot(a.x-b.x,a.y-b.y)};

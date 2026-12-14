@@ -58,7 +58,8 @@
 #labBottom{left:var(--left);right:var(--right);bottom:var(--bottom);padding:6px 15px 9px}
 #labTimeline{position:relative;pointer-events:auto}
 #labTicks{position:absolute;inset:0 4px;pointer-events:none}
-#labTicks i{position:absolute;top:9px;width:5px;height:5px;transform:rotate(45deg);background:#d9e2ec;box-shadow:0 0 0 1px #0c1e2c}
+#labTicks i.strike{background:var(--amber);width:8px;height:8px;top:7px}
+#labTicks i{position:absolute;translate:-50% 0;top:9px;width:5px;height:5px;transform:rotate(45deg);background:#d9e2ec;box-shadow:0 0 0 1px #0c1e2c}
 #labControls,#labTransport,#labViews,#labExtras{display:flex;align-items:center;gap:5px}
 #labControls{justify-content:space-between;gap:12px}
 #labControls button{height:32px}
@@ -155,18 +156,40 @@
 @media(max-width:960px),(max-height:575px),(max-aspect-ratio:159/100){#labRoot #labSound{height:38px;width:34px}}
 @media(max-width:389px){#labRoot #labNav button{padding:0 4px;min-width:24px}#labRoot #labNav{gap:3px}#labRoot #labSound{width:29px}}
 @media(max-width:359px){#labRoot #labHead strong{font-size:11px;letter-spacing:.6px}#labRoot #labLooks{gap:0}}
+#labRoot #labGroup button{flex:1 0 auto;padding:0 3px}
+#labRoot #labWalk{display:flex;align-items:center;gap:15px;font-size:10px;color:var(--muted);padding:6px 9px 6px 15px}
+#labRoot>#labWalk{position:absolute;top:var(--top);left:calc(50% - 54px);transform:translateX(-50%)}
+#labReadout{display:flex;gap:10px}
+#labReadout output{display:block;margin-top:2px;color:var(--ice);width:69px}
+#labRoot #labWalk label{display:grid;grid-template-columns:auto 1fr;align-items:center;width:122px;white-space:nowrap}
+#labLength{justify-self:end;color:var(--amber)}
+#labRoot #labStride{height:18px;grid-column:span 2}
+#labRoot #labTrack{display:flex;border:var(--rule);padding:1px;border-radius:4px}
+#labRoot #labTrack button{padding:0 9px}
+#labRoot #labGuide{border:var(--rule);height:33px;margin-left:-9px}
+#labRoot #labPanel #labWalk{margin:9px 0 2px;display:grid;grid-template-columns:1fr auto;gap:8px 13px;padding:8px;border-radius:4px;box-shadow:none;background:#15293896}
+#labPanel #labReadout,#labRoot #labPanel #labWalk label{grid-column:span 2;width:100%;justify-content:space-between}
+#labRoot #labPanel #labTrack button{padding:0 4px}
+#labRoot #labPanel #labGuide{padding:0 9px}
+#labRoot #labWalk[hidden]{display:none}
 </style>
 <section hidden id="labRoot" aria-label="モーションラボ">
  <div id="labStage" aria-label="ドラッグで回転、ホイールかピンチでズーム"></div>
  <svg id="labBones" aria-hidden="true"></svg>
- <div id="labHead"><svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　/　1.2.0</small><strong>MOTION LAB</strong></div></div>
+ <div id="labHead"><svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　/　1.3.0</small><strong>MOTION LAB</strong></div></div>
  <div id="labNav">
   <div class="glass row" id="labLooks"><button>PBR</button><button>HYBRID</button><button>CEL</button></div>
   <button id="labSound" class="glass" title="駆動音と環境音　M" aria-label="駆動音と環境音" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="off" d="M16 9l6 6m0-6-6 6"/><path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg></button>
   <button id="labExit" class="glass" title="Esc"><svg viewBox="0 0 24 24"><path d="M9 5 2 12l7 7M2 12h19"/></svg>格納庫へ</button>
  </div>
+ <div id="labWalk" class="glass" hidden>
+  <div id="labReadout"><div>位置<output id="labPosition"></output></div><div>速度<output id="labSpeed"></output></div></div>
+  <label for="labStride">歩幅 <output id="labLength"></output><input id="labStride" aria-label="歩幅倍率（%）" type="range" min="75" max="115" step="5"></label>
+  <div id="labTrack" class="choice"><button title="機体を追う　F">追従</button><button title="視点を固定　F">定点</button></div>
+  <button id="labGuide" title="接地位置と次の着地点を表示　G">足跡</button>
+ </div>
  <aside class="glass" id="labPanel">
-  <div id="labGroup" class="choice"><button>全身連動</button><button>可動域</button></div>
+  <div id="labGroup" class="choice"><button>歩行</button><button>全身連動</button><button>可動域</button></div>
   <h3>MOTION <span id="labPhase"></span></h3>
   <div id="labClips"></div>
   <div id="labDynamics">
@@ -204,9 +227,9 @@
   <div id="labTimeline"><div id="labTicks"></div><input type="range" aria-label="フレーム" id="labTime" min="0" max="360" step="1"></div>
   <div id="labControls">
    <div id="labTransport">
-    <button id="labPrev" title="1コマ戻る　←" aria-label="1コマ戻る"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7z"/></svg></button>
+    <button id="labPrev" title="1コマ戻る　←　／　前の接地　Shift + ←" aria-label="1コマ戻る"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7z"/></svg></button>
     <button id="labPlay" title="再生・停止　Space" aria-label="再生・停止"><svg viewBox="0 0 24 24"><path id="labIcon"/></svg></button>
-    <button id="labNext" title="1コマ進む　→" aria-label="1コマ進む"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7z"/></svg></button>
+    <button id="labNext" title="1コマ進む　→　／　次の接地　Shift + →" aria-label="1コマ進む"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7z"/></svg></button>
     <output id="labCounter"></output>
     <select id="labRate" aria-label="再生速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1.0×</option></select>
     <button id="labLoop" title="ループ再生" aria-label="ループ"><svg viewBox="0 0 24 24"><path d="M3 11V9a3 3 0 0 1 3-3h14l-4-4m4 4-4 4m5 3v2a3 3 0 0 1-3 3H4l4 4m-4-4 4-4"/></svg></button>

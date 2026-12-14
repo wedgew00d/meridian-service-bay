@@ -30,7 +30,21 @@ function createBiped(T,profile){
  }
  const legs=[side(-1),side(1)];
  const sample=(clip,t,overrides={},lock=true)=>{
-  const {commands,targets,offset,pelvisAngles}=clip(t);
+  const {commands,targets,offset,pelvisAngles,walk}=clip(t);
+  const goals={};
+  for(const {s,A} of legs){
+   const spec=targets[s],p=spec.pitch*toRad;
+   const goal=goals[s]=A.clone().add(vec([0,spec.lift*scale,spec.step*scale]));
+   if(!walk)continue;
+   // Keep the support point on the deck. Rotation is about the shoe edge,
+   // not the ankle. Include the toe-out angle in the projected sole length.
+   const [width,length,depth]=profile.pad;
+   const radius=length*Math.cos(profile.toeOut)+width*Math.abs(Math.sin(profile.toeOut));
+   const z=depth*Math.cos(profile.toeOut)+(p>0?radius:-radius);
+   goal.x=s*profile.track;
+   goal.y+=A.y*(Math.cos(p)-1)+z*Math.sin(p);
+   goal.z+=A.y*Math.sin(p)+z*(1-Math.cos(p));
+  }
   const values={},transforms={},joints={},contacts={},reach={},centroid=vec([0,0,0]);
   let total=0;
   const weigh=(a,b,w)=>{centroid.addScaledVector(a,.5*w);centroid.addScaledVector(b,.5*w);total+=w};
@@ -46,10 +60,10 @@ function createBiped(T,profile){
   // common pelvis height first, then independently place each knee.
   let correction=0;
   if(lock&&pelvisAngles)for(const {H,A,s,maxD} of legs){
-   const diff=H.clone().applyMatrix4(hipRotation).add(delta).sub(A);
-   const z=diff.z-targets[s].step*scale;
+   const diff=H.clone().applyMatrix4(hipRotation).add(delta).sub(goals[s]);
+   const z=diff.z;
    const rise=Math.sqrt(Math.max(0,maxD*maxD-diff.x*diff.x-z*z));
-   correction=Math.min(correction,rise+targets[s].lift*scale-diff.y);
+   correction=Math.min(correction,rise-diff.y);
   }
   delta.y+=correction;
   const pelvis=transforms.pelvis=shift(delta).multiply(hipRotation);
@@ -71,8 +85,7 @@ function createBiped(T,profile){
    joints['grip'+s]=point('grip').applyMatrix4(wrist);command('grip',s);
    weigh(shoulderP,elbowP,mass.arm);weigh(elbowP,handP,mass.fore);
    const h=joints['hip'+s]=H.clone().applyMatrix4(pelvis);
-   const {lift,step,pitch}=targets[s];
-   const target=A.clone().add(vec([0,lift*scale,step*scale]));
+   const {pitch}=targets[s],target=goals[s];
    const line=target.clone().sub(h),length=line.length(),d=clamp(length,minD,maxD);
    const swing=quat().setFromUnitVectors(axis,line.normalize());
    const [alpha,beta]=angles(d);
@@ -102,7 +115,9 @@ function createBiped(T,profile){
    const centre=sole.clone().addScaledVector(forward,profile.pad[2]);
    const low=centre.y-Math.abs(forward.y)*profile.pad[1]-Math.abs(across.y)*profile.pad[0];
    joints['toe'+s]=centre.clone().addScaledVector(forward,profile.pad[1]);
-   contacts[s]={sole,centre,forward,low};
+   contacts[s]={sole,centre,forward,across,low,stage:targets[s].stage,
+     anchor:walk?vec([s*profile.track,0,A.z+targets[s].anchorZ*scale]):null,
+     next:walk?vec([s*profile.track,0,A.z+targets[s].nextZ*scale]):null};
    reach[s]=ankle.distanceTo(target);
    weigh(h,k,mass.thigh);weigh(k,ankle,mass.shin);weigh(ankle,sole,mass.foot);
   }
@@ -111,21 +126,24 @@ function createBiped(T,profile){
   const a=contacts[-1],b=contacts[1];
   const left=clamp((centroid.x-a.centre.x)/(b.centre.x-a.centre.x),0,1);
   const support=!lock?null:a.low>.005?(b.low>.005?null:1):b.low>.005?0:left;
-  return {transforms,joints,contacts,reach,values,centroid,support,correction};
+  const travel=walk?walk.travel*scale:0;
+  return {transforms,joints,contacts,reach,values,centroid,support,correction,travel,
+   gait:walk?{dir:walk.dir,speed:walk.speed*scale,step:walk.stepLength*scale,distance:walk.total*scale}:null};
  };
  return {sample,legs,profile};
 }
 
 // Absolute time in seconds, translations normalised by hip-to-ankle height.
-// Each clip closes on its initial pose. Side +1 is the machine's left.
+// Travel is applied separately from the local pose. Side +1 is the machine's left.
 const labClips=[
  {name:'全身チェック',code:'SYSTEM CHECK',duration:12,marks:[0,1.5,3,5.2,7,9.2,12]},
  {name:'上体の旋回',code:'TORSO',duration:6,marks:[0,1.5,3,4.5,6]},
  {name:'両脚の屈伸',code:'COMPRESSION',duration:5,marks:[0,1.2,2.7,4.3,5]},
  {name:'片脚支持',code:'TRANSFER',duration:8,marks:[0,1.9,4,5.9,8]},
- ...weightScores
+ ...weightScores,...walkClips
 ];
-function driveClip(index,seconds,mode=2){
+function driveClip(index,seconds,mode=2,stride=1){
+ if(index>=7)return walkDrive(index,seconds,mode,stride);
  if(index>=4)return weightDrive(index,seconds,mode);
  const t=Math.min(labClips[index].duration,Math.max(0,seconds));
  const ease=(a,b)=>{const x=Math.max(0,Math.min(1,(t-a)/(b-a)));return x*x*x*(10+x*(6*x-15))};

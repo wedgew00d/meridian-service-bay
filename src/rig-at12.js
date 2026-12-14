@@ -6,7 +6,7 @@ function at12Profile(ratio=1){
  const stretch=([x,y,z])=>[x,ankleL[1]+ratio*(y-ankleL[1]),z];
  return {
   id:ratio===1?'AT-12':'AT-12 L',scale,ratio,dy,forward:[0,0,1],
-  toeOut:.204,pad:[.962,1.63,.398],
+  track:1.49,toeOut:.204,pad:[.962,1.63,.398],
   centres:{hip:lift(hipL),knee:stretch(kneeL),ankle:ankleL.slice(),sole:[ankleL[0],0,ankleL[2]],
    waist:lift([0,6.87,-.1]),neck:lift([0,10.763,.147]),
    shoulder:lift(shoulderA),elbow:lift(elbowA),wrist:lift(wristA),grip:lift([4.08,5.04,.75])},

@@ -26,7 +26,7 @@ with sync_playwright() as pw:
   data=p.evaluate('step(0);document.getElementById("view").toDataURL()')
   return Image.open(io.BytesIO(base64.b64decode(data.split(',')[1]))).convert('RGB')
  def delta(a,b):return sum(ImageStat.Stat(ImageChops.difference(a,b)).mean)/3
- assert p.evaluate('meridian.version')=='1.2.0'
+ assert p.evaluate('meridian.version')=='1.3.0'
  # Check every joint through both vent pulses, ignition and final rest.
  err=p.evaluate("""()=>{
   let maximum=0;

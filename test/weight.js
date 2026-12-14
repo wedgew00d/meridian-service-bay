@@ -1,6 +1,6 @@
 // Check the actual mass-response code at 120 Hz without a browser or a GPU.
 const T=require('three'),fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const source=['arms','legs','weight','kinematics','rig-at12'].map(k=>fs.readFileSync('src/'+k+'.js','utf8')).join('\n');
+const source=['arms','legs','weight','gait','kinematics','rig-at12'].map(k=>fs.readFileSync('src/'+k+'.js','utf8')).join('\n');
 const {labClips,at12Profile,createBiped,driveClip}=vm.runInNewContext(source+'\n;({labClips,at12Profile,createBiped,driveClip})');
 let samples=0,worst=0,hipDrop=0;
 for(const ratio of [1,1.16]){

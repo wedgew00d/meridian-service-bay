@@ -24,7 +24,7 @@ with sync_playwright() as p:
         return [unpack(img) for img in page.evaluate(cmd+';["baseline","view"].map(id=>document.getElementById(id).toDataURL())')]
     def state():return page.evaluate('meridian.stats()')
     load('index.html')
-    assert page.evaluate('meridian.version')=='1.2.0'
+    assert page.evaluate('meridian.version')=='1.3.0'
     result=page.evaluate("""()=>{
       const a={weld:0,scan:0,purge:0,contact:0,joints:0,palm:0,head:0,travel:0,largest:0};
       let prev;

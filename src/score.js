@@ -84,9 +84,9 @@ function ignitionSound(ctx,master,reverb,noise){
 
 // Servo envelopes are sampled in animation time. A jump on the timeline
 // never turns the distance from the previous pose into a spurious impact.
-function driveSignature(index,t,mode){
+function driveSignature(index,t,mode,stride=1){
  const sec=labClips[index].duration;
- const sample=u=>driveClip(index,(u+sec)%sec,mode);
+ const sample=u=>driveClip(index,(u+sec)%sec,mode,stride);
  const now=sample(t),a=sample(t-.04),b=sample(t+.04);
  const sat=x=>Math.max(0,Math.min(1,x));
  const speed=k=>Math.abs(b.commands[k]-a.commands[k])/.08;
@@ -109,6 +109,9 @@ function motionSound(ctx,master,reverb,noise){
   source.connect(tone);tone.connect(gain);gain.connect(stereo);stereo.connect(master);stereo.connect(wet);wet.connect(reverb);
   return {volume:gain.gain,freq:source===noise?tone.frequency:source.frequency};
  }
+ // Separate the first edge contact from the delayed weight on the whole pad.
+ const deck=voice('sine',61,.85,0,.47);
+ const pads=[-.38,.38].map(pan=>[voice('air',356,1.36,pan,.86),voice('air',1830,2.4,pan,.64)]);
  const servo=[voice('triangle',177,.56,-.42,.77),voice('triangle',182,.56,.42,.77)];
  const lower=voice('triangle',97,.68,0,.4),hydraulics=voice('air',610,.79,0,.82);
  const stop=voice('sine',59,1,0,.54),clamp=voice('air',338,2.2,0,.9),scanner=voice('air',1680,4.1,0,.44);
@@ -117,7 +120,7 @@ function motionSound(ctx,master,reverb,noise){
   const live=lab.active&&run;
   if(!live&&!active)return;
   active=live;
-  const s=live?driveSignature(lab.index,lab.t,lab.response):{pressure:0,weight:0,neck:0,arm:[0,0],stop:0};
+  const s=live?driveSignature(lab.index,lab.t,lab.response,lab.stride):{pressure:0,weight:0,neck:0,arm:[0,0],stop:0};
   const rpm=live?Math.sqrt(lab.rate):1;
   const apply=(v,hz,amt,tau=.047)=>{
    v.freq.setTargetAtTime(hz,now,tau);
@@ -129,5 +132,24 @@ function motionSound(ctx,master,reverb,noise){
   apply(scanner,1140+740*s.neck,.051*s.neck,.023);
   apply(stop,47+16*s.stop,.146*s.stop,.036);
   apply(clamp,235+79*s.stop,.19*s.stop,.025);
+  let impact=0;
+  const feet=[0,0];
+  if(live&&lab.index>=7&&lab.lock!==false){
+   const clip=labClips[lab.index],back=clip.reverse&&lab.t>=7.2;
+   const t=lab.t-(back?7.2:0);
+   for(let k=0;k<clip.count;k++){
+    const dt=t-(firstSwing+k*gaitPeriod+halfSwing*.77);
+    if(dt<0||dt>.87)continue;
+    const weight=(k===clip.count-1?.74:1)*(.78+.11*lab.response)*(lab.stride||1);
+    const tail=(delay,lambda)=>dt>=delay?Math.exp(-lambda*(dt-delay)):0;
+    feet[(k+Number(back))%2]=weight*(tail(0,19)+.51*tail(.105,36));
+    impact+=weight*(tail(0,10)*.61+tail(.084,6.6)*.85);
+   }
+  }
+  apply(deck,39+32*impact,.31*impact,.016);
+  for(let i=0;i<2;i++){
+   apply(pads[i][0],245+182*feet[i],.96*feet[i],.011);
+   apply(pads[i][1],1580+i*270,.42*feet[i],.008);
+  }
  };
 }

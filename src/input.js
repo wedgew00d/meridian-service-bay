@@ -676,7 +676,7 @@ function loop(now){
    if(next!==autoTier){autoTier=next;layout()}
    const aa=!uniforms.cinema.value||!uniforms.edgeAA.value||uniforms.diagnostic.value?'AA OFF':
     (capture.samples?'MSAA 4×':'AA')+(uniforms.stableEdge.value?' ＋ 安定化':'');
-   $('status').textContent='v1.2.0   /   '+canvas.width+' × '+canvas.height+'   /   '+(paused?'HOLD':fps.toFixed(0)+' FPS')+'   /   '+(hdr?'HDR':'LDR')+'   /   '+aa;
+   $('status').textContent='v1.3.0   /   '+canvas.width+' × '+canvas.height+'   /   '+(paused?'HOLD':fps.toFixed(0)+' FPS')+'   /   '+(hdr?'HDR':'LDR')+'   /   '+aa;
    start=now;frames=0
  }
  requestAnimationFrame(loop)
@@ -705,7 +705,7 @@ if(!test){
  else if(location.hash==='#start-up'||film==='2')enterReel(true);
  else if(location.hash==='#film'||film==='1')enterReel();
 }
-window.meridian={motion:labAPI,service:setService,setChannel,opView,inspection:()=>service.info,floorFinish,floorGain,version:'1.2.0',get finalPass(){return !!uniforms.finalPass.value},reel:{play:enterReel,ignite:()=>enterReel(true),exit:leaveReel,seek:jumpReel,info:reelState},setStudy,studyView,gust,quiet,windState:wind.status,cinema,lensGain,focusAt,air,airGain,equipment,lighting,lightGain,select:seek,style,assembly,treatment,channel,stats:()=>({ink:!!uniforms.inkOn.value,volume:!!uniforms.volumeOn.value,studyGains:studyKeys.map(k=>uniforms[k].value),floor:!!uniforms.deckFX.value,floorGains:deckKeys.map(k=>uniforms[k].value),cinema:!!uniforms.cinema.value,focus:uniforms.manualFocus.value||uniforms.shotFocus.value,samples:capture.samples,air:!!(uniforms.airModel.value&&uniforms.rig.value&&uniforms.atmo.value),airGains:airKeys.map(k=>uniforms[k].value),equipment:works.mask,lighting:!!uniforms.rig.value,gains:gainKeys.map(k=>uniforms[k].value),view,mode,revision,finishMode,wear:uniforms.useLevel.value,channel:uniforms.diagnostic.value,fly,comp,pair,paused,tour,clock,position:cam.position.toArray(),yaw,pitch,frames,triangles:renderer.info.render.triangles,hdr})};
+window.meridian={motion:labAPI,service:setService,setChannel,opView,inspection:()=>service.info,floorFinish,floorGain,version:'1.3.0',get finalPass(){return !!uniforms.finalPass.value},reel:{play:enterReel,ignite:()=>enterReel(true),exit:leaveReel,seek:jumpReel,info:reelState},setStudy,studyView,gust,quiet,windState:wind.status,cinema,lensGain,focusAt,air,airGain,equipment,lighting,lightGain,select:seek,style,assembly,treatment,channel,stats:()=>({ink:!!uniforms.inkOn.value,volume:!!uniforms.volumeOn.value,studyGains:studyKeys.map(k=>uniforms[k].value),floor:!!uniforms.deckFX.value,floorGains:deckKeys.map(k=>uniforms[k].value),cinema:!!uniforms.cinema.value,focus:uniforms.manualFocus.value||uniforms.shotFocus.value,samples:capture.samples,air:!!(uniforms.airModel.value&&uniforms.rig.value&&uniforms.atmo.value),airGains:airKeys.map(k=>uniforms[k].value),equipment:works.mask,lighting:!!uniforms.rig.value,gains:gainKeys.map(k=>uniforms[k].value),view,mode,revision,finishMode,wear:uniforms.useLevel.value,channel:uniforms.diagnostic.value,fly,comp,pair,paused,tour,clock,position:cam.position.toArray(),yaw,pitch,frames,triangles:renderer.info.render.triangles,hdr})};
 if(test){
  $('start').hidden=true;
  window.reelStep=dt=>{if(projection.active&&!paused)stepReel(dt);return reelState()};
@@ -714,7 +714,7 @@ if(test){
   const s=placeReel(t,lock,rack,power,lit);render(clock,false);return s
  };
  window.rigTest=service.rigTest;
- window.labTake=t=>{lab.recording=true;labCamera();seekLab(t);render(clock,true)};
+ window.labTake=t=>{lab.recording=true;lab.az=-.17;lab.el=-.129;seekLab(t);render(clock,true)};
  window.sampleService=(t,powerTime=-1)=>{syncPower(powerTime);animate(t);return service.info};
  window.powerSample=()=>({state:powerRig.phase,eye:uniforms.eyePoint.value.toArray(),bus:uniforms.busPoint.value.toArray(),lit:powerRig.lit,active:powerRig.active});
  window.recordFrame=(i,t,l=0)=>{seek(i);style(l);uniforms.useMS.value=0;clock=t;render(t,false)};
