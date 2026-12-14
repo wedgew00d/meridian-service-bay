@@ -274,6 +274,56 @@ void main(){
    art=art*mix(contact,1.,.43)+glow*(1.-anime*.61);
    c=mix(c*vec3(1.04,.926,1.037),art,anime>.5?.97:.64);
  }
+ // Separate painted shells, transferred graphics and cylindrical steel. Work in
+ // linear light with block shadows, enamel glints and a cooler reflected floor.
+ if(inkOn>.5&&look>.5){
+  float strength=look>1.5?1.:.54;
+  vec3 faceN=normalize(clearN);
+  float facing=sat(dot(faceN,V)),up=faceN.y*.5+.5;
+  float rimBand=1.-smoothstep(.08,.176,facing);
+  float key=sat(dot(faceN,normalize(vec3(-.54,.76,.367))));
+  float over=sat(dot(faceN,L))*s;
+  float bright=sat(.59*key+.25*over+.16*up+.126*nb+.355*sat(dot(faceN,normalize(vec3(.336,.27,1.))))-.107*occlusion*ao-.033*(1.-s));
+  float aaBand=clamp(fwidth(bright)*.68,.009,.047);
+  float l=smoothstep(.203-aaBand,.203+aaBand,bright);
+  float h=smoothstep(.446-aaBand,.446+aaBand,bright);
+  float top=smoothstep(.716-aaBand,.716+aaBand,bright);
+  // The broad body shapes carry colour, small fasteners carry ink.
+  vec3 wash=mix(vec3(.117,.189,.322),vec3(.579,.707,.943),l);
+  wash=mix(wash,vec3(1.513,1.675,1.869),h);
+  wash=mix(wash,vec3(2.84,2.63,2.31),top);
+  vec3 enamel=mix(base,albedo,.16+.15*useLevel);
+  enamel=mix(enamel,vec3(1.28,.132,.023),orange*painted*.86*celTint);
+  vec3 shell=enamel*wash;
+  float tone=dot(wash,vec3(.26,.54,.2));
+  shell=mix(enamel*tone,shell,celTint);
+  shell+=vec3(.086,.215,.45)*smoothstep(.39,.46,-faceN.y)*(1.-l)*celTint;
+  shell*=mix(1.,.78,smoothstep(.51,.63,occlusion)*ao);
+  
+  float w=clamp(footprint*.263,.002,.023);
+  float seam=(1.-smoothstep(.003,.003+w*1.6,edge))*step(.5,painted);
+  float glint=smoothstep(.021,.07,edge)*(1.-smoothstep(.073,.116,edge));
+  vec3 ray=reflect(-V,faceN);
+  // Corridors of reflected skylight on the piston barrels.
+  float ribbon=abs(dot(ray,normalize(vec3(.53,.85,.118)))+.042);
+  float broadSpec=1.-smoothstep(.18,.224,ribbon);
+  float core=1.-smoothstep(.037,.055,ribbon);
+  float warmStrip=smoothstep(.839,.9,ray.x)*smoothstep(-.17,.21,ray.y);
+  float mat=sat(.22+dot(enamel,vec3(.36,.76,.24)));
+  vec3 alloy=vec3(.014,.023,.053)+vec3(.043,.074,.137)*l+vec3(.138,.207,.292)*h;
+  alloy+=vec3(.46,.651,.921)*(broadSpec*.67+core*1.72)*(.41+.59*up)*celLight;
+  alloy+=vec3(.795,.327,.109)*warmStrip*celLight;
+  vec3 graphic=mix(shell,alloy*mat,wet*(.58+.42*steel));
+  graphic=mix(graphic,albedo*(.54+1.14*h),decal);
+  float shine=smoothstep(.27,.34,dot(spec+indirect*.63,vec3(.23,.6,.17)));
+  vec3 cut=vec3(.405,.71,1.)*rimBand*(.18+.91*sat(nl+.52*nb));
+  cut+=vec3(.76,.808,.914)*(h*glint*.34+shine*.7)*painted;
+  cut+=vec3(.94,.53,.237)*rimBand*.384*sat(-faceN.x)*taskPower;
+  graphic+=cut*celLight;
+  graphic=mix(graphic,vec3(.005,.011,.029),min(.97,inkWidth*(seam*.72+bolt*.59)));
+  vec3 art=mix(c,graphic,clamp(celBands,0.,1.));
+  c=mix(c,art,strength);
+ }
  if(workPulse+scanPulse>0.)c+=serviceLight(P,N);
- gl_FragColor=vec4(haze(P,c*(.212+.788*fall),dist),1.);
+ gl_FragColor=vec4(haze(P,c*(.212+.788*fall),dist),inkOn>.5&&look>.5?.2:1.);
 }`;

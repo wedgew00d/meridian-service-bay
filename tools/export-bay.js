@@ -54,7 +54,7 @@ function asStandard(mesh){
  mesh.material=mats;
 }
 window.exportStation=async()=>{
- uniforms.ops.value=0;animate(0);scene.updateMatrixWorld(true);
+ uniforms.volumeOn.value=0;uniforms.ops.value=0;animate(0);scene.updateMatrixWorld(true);
  const station=new T.Group();station.name='Meridian_Bay_01';
  station.userData={version:'0.5.0',units:'m',pose:'service at 0s',unitYawRadians:.414};
  for(const a of arms){

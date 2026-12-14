@@ -30,6 +30,11 @@ const uniforms={};
 for(const [key,value] of Object.entries({...lightField(),plateMarks:plateWear(),deckFX:1,wetPower:1,grainPower:1,alloyPower:1,runwayPower:1,useMS:1,shotFocus:18,manualFocus:0,airSize:new T.Vector2(),airRT:airTarget.texture,airModel:1,steamPower:1,dustPower:1,hazePower:1,turbulence:airField(),tm:0,look:0,hasMirror:1,mirrorPass:0,atmo:1,ao:1,quality:1,lightFX:1,ev:.785,nearZ:cam.near,farZ:cam.far,
  fullBay:1,legend:serviceInk(),transfers:labelMap(),smap:shadows.depthTexture,noiseMap:textureNoise(),sunVP:new T.Matrix4().multiplyMatrices(lampCam.projectionMatrix,lampCam.matrixWorldInverse),
  mirrorVP:new T.Matrix4(),worldFromClip:new T.Matrix4(),reflectMap:null,pixels:new T.Vector2(),image:capture.texture,dep:capture.depthTexture,eye:cam.position}))uniforms[key]={value};
+const vapour=plumeCache(),wind=crossDraft();
+uniforms.windField={value:wind.texture};uniforms.draft={value:0};
+uniforms.phaseMix=vapour.mixTime;
+for(const [k,value] of Object.entries({field:vapour.tex,volumeOn:1,jetPower:1,rollPower:1,flowShade:1,
+ inkOn:1,inkWidth:1,celBands:1,celLight:1,celTint:1}))uniforms[k]={value};
 const surface=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:frag,side:T.DoubleSide});
 const shadowMat=new T.MeshBasicMaterial({colorWrite:false,side:T.DoubleSide});
 const screen=new T.Scene(),outCam=new T.OrthographicCamera(-1,1,1,-1,0,1);
@@ -63,9 +68,9 @@ begin();box(0,0,0,195,195,195,black,12);
 const orbit=finish('world');
 let lastShadow=-1;
 const {crane,arms,cart,deck,ceiling,sun}=bay;
-const service=makeService();
+const service=makeService(),outlets=ventHardware();
 function animate(t){
- uniforms.tm.value=t;
+ uniforms.tm.value=t;outlets.visible=!!uniforms.volumeOn.value;
  for(const head of [model.head,legacyHead]){
  head.rotation.z=0;head.rotation.y=Math.sin(t*.414)*.3-.1;
  head.rotation.x=.023+.04*Math.cos(t*.392);
@@ -118,6 +123,7 @@ function render(t,force=false){
    renderer.autoClear=false;
    try{renderer.render(specks,cam)}finally{renderer.autoClear=true}
   }
+  if(uniforms.volumeOn.value&&uniforms.steamPower.value>0){vapour.sample(t);uniforms.draft.value=wind.update(t)}
   renderer.setRenderTarget(airTarget);renderer.render(atmosphere,outCam);
  }
  if(develop)optics.develop();

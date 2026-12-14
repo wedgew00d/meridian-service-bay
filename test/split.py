@@ -23,7 +23,7 @@ with sync_playwright() as p:
   load(os.environ['BASELINE'])
   original=read('snap(0,0)')
  load('index.html')
- legacyAir=read('meridian.service(false);meridian.floorFinish(false);meridian.cinema(false);meridian.air(false);snap(0,0)')
+ legacyAir=read('meridian.setStudy("volumeOn",0);meridian.setStudy("inkOn",0);meridian.service(false);meridian.floorFinish(false);meridian.cinema(false);meridian.air(false);snap(0,0)')
  if original is not None:
   print('v0.5.0 compatibility, MAE',delta(original,legacyAir),flush=True)
   assert delta(original,legacyAir)<.01

@@ -36,7 +36,7 @@ with sync_playwright() as p:
  page=b.new_page(viewport={'width':400,'height':225})
  page.goto(P('index.html').resolve().as_uri()+'?test=1')
  pcm=base64.b64decode(page.evaluate(src))
- with wave.open('../capture090/service.wav','wb') as w:
+ with wave.open('../capture0100/service.wav','wb') as w:
   w.setparams((2,2,44100,0,'NONE','NONE'))
   w.writeframes(pcm)
  b.close()

@@ -3,10 +3,11 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 import base64,os,subprocess,tempfile
 P=Path
-names='geometry panels atlas-v010 atlas arms legs bay works rigging stock coating illumination deck light air finish optics service render motion'.split()
+names='geometry panels atlas-v010 atlas arms legs bay works rigging stock coating illumination deck light plume air finish optics service render motion'.split()
 source='import * as T from "three";\n'+'\n'.join(P('src/'+k+'.js').read_text() for k in names)+'\n'+P('tools/export-bay.js').read_text()
 for key,name in [('BOUNCE_DATA','bounce'),('GLOSS_DATA','probes')]:
  source=source.replace(key,base64.b64encode(P('lighting/'+name+'.rgba').read_bytes()).decode())
+source=source.replace('PLUME_RLE',base64.b64encode(P('lighting/plume.rle').read_bytes()).decode())
 cmd='bin/esbuild' if P('bin/esbuild').exists() else ('node_modules/.bin/esbuild.cmd' if os.name=='nt' else 'node_modules/.bin/esbuild')
 js=subprocess.check_output([cmd,'--bundle','--minify','--target=es2020'],input=source.encode())
 with sync_playwright() as p,tempfile.TemporaryDirectory() as d:

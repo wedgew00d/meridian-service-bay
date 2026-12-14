@@ -91,7 +91,13 @@ void main(){
  gl_FragColor=(back(v+d)+back(v-d)+back(v+vec2(d.x,-d.y))+back(v+vec2(-d.x,d.y)))*.25;
 }`;
 const lensFS=lensHeader+focusMath+`
-uniform sampler2D defocus;
+uniform sampler2D defocus,airRT;
+uniform float lateAir,inkOn,celTint;
+uniform vec2 airSize;
+// Once both depths are behind the in-focus volume, a thin cable and a distant
+// hull share the same foreground air. Do not punch holes along the cable.
+float airDepth(float z){return min(z,max(6.2,focusDist+2.5));}
+`+resolveAir.replace('Z(uv)','airDepth(zAt(uv))')+`
 vec3 focus(vec3 c,float z){
  float disk=coc(z);
  if(disk>0.&&focusDist>=14.)return c;
@@ -145,6 +151,11 @@ void main(){
  vec4 plate=texture2D(src,v);
  vec3 c=finiteRGB(plate.rgb);
  if(aperture>0.)c=focus(c,zAt(v));
+ // Keep the in-focus plume separate from the blurred bulkhead behind it.
+ if(lateAir>.5){
+  vec4 layer=sampleAir(airDepth(zAt(v)));
+  c=mix(c,c*layer.a+layer.rgb,look>1.5?(inkOn>.5?.84:.48):1.);
+ }
  float edge=plate.a;
  float style=look>1.5?.32:(look>.5?.81:1.);
  if(lightFX>.5){
@@ -160,6 +171,7 @@ void main(){
  if(look>1.5){
   c=pow(max(c,vec3(0.)),vec3(1.071))*vec3(.89,1.02,1.097);
   c=mix(c,vec3(.002,.006,.018),edge*.92);
+  if(inkOn>.5)c=mix(c,c*vec3(1.12,.969,1.004),celTint);
  }else if(look>.5){
   c*=vec3(1.02,.997,1.066);
   c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,1.235);
@@ -201,7 +213,7 @@ function makeOptics(){
  const gl=renderer.getContext();
  const formats=[hdr?gl.RGBA16F:gl.RGBA8,gl.DEPTH_COMPONENT24];
  const support4=formats.every(f=>Array.from(gl.getInternalformatParameter(gl.RENDERBUFFER,f,gl.SAMPLES)||[]).includes(4));
- const values={cinema:1,grading:1,response:1,glowPower:1,lensPower:1,focusGain:1,
+ const values={lateAir:0,cinema:1,grading:1,response:1,glowPower:1,lensPower:1,focusGain:1,
     contactGain:1,edgeAA:1,src:null,defocus:null,fine:null,plateVP:new T.Matrix4(),halo:null,streak:null,
     focusDist:18,aperture:0,multi:0,px:new T.Vector2(),headroom:hdr?1:.54,detail:0,distanceStep:1};
  for(const [k,value] of Object.entries(values))uniforms[k]={value};
@@ -237,6 +249,7 @@ function makeOptics(){
    capture.texture.generateMipmaps=!enabled;
    capture.texture.minFilter=enabled?T.LinearFilter:T.LinearMipmapLinearFilter;
   }
+  uniforms.lateAir.value=Number(enabled&&uniforms.volumeOn.value&&uniforms.atmo.value&&uniforms.rig.value&&uniforms.airModel.value&&cam.position.y<4.35&&uniforms.shotFocus.value<13.);
   uniforms.multi.value=ms?1:0;
   uniforms.plateVP.value.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
   return enabled;

@@ -32,9 +32,9 @@ def check():
   restored(h[0],h[3])
   assert all(diff(h[i],h[j])[1]>1 for i,j in [(0,1),(1,2),(0,2)])
   print('PASS reproducible reference frame and three distinct shading modes',flush=True)
-  views=[snap(i,0) for i in range(36)]
-  assert all(diff(views[i],views[j])[1]>1 for i in range(36) for j in range(i))
-  print('PASS 36 independent cameras',flush=True)
+  views=[snap(i,0) for i in range(40)]
+  assert all(diff(views[i],views[j])[1]>1 for i in range(40) for j in range(i))
+  print('PASS 40 independent cameras',flush=True)
   wires=a.evaluate("hoseTest()")
   print('Hose sweep over 60.2 seconds',wires)
   assert wires['minY']>2.4 and wires['maxZ']< -3.66
@@ -61,7 +61,7 @@ def check():
   parts=a.evaluate('parts()');print(parts,flush=True)
   assert parts['AT-12.2']>parts['AT-12']
   assert not any(obj['normalErrors'] for obj in parts.values() if isinstance(obj,dict))
-  assert a.evaluate('meridian.version')=='0.9.0'
+  assert a.evaluate('meridian.version')=='0.10.0'
   a.keyboard.press('Space')
   for key,i in [('4',11),('5',12),('6',13),('7',14),('8',15),('9',16)]:
    a.keyboard.press(key);assert stats()['view']==i

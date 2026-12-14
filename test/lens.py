@@ -27,7 +27,7 @@ with sync_playwright() as p:
         load(os.environ['PREVIOUS'])
         base=frame('snap(0,0)')
     load('index.html')
-    page.evaluate('meridian.service(false)')
+    page.evaluate('meridian.setStudy("volumeOn",0);meridian.setStudy("inkOn",0);meridian.service(false)')
     page.evaluate('meridian.floorFinish(false)')
     panel='document.getElementById'
     hero=frame('snap(0,0)')

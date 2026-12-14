@@ -59,6 +59,7 @@ vec2 bounds(vec3 o,vec3 d,vec3 halfSize,float hit){
 vec2 outlet(float id){
  return mix(vec2(-.39,-2.14),vec2(4.45*id,-1.16-.63*id),abs(id));
 }
+`+vapourFS+`
 float vapour(vec3 p,float id){
  float side=abs(id),h=p.y,t=tm;
  float phase=2.38*id+.7*side;
@@ -132,6 +133,7 @@ void main(){
   // March only the individual purge boxes, nearest first.
   for(int j=0;j<3;j++){
    float id=(float(j)-1.)*(d.x<0.?-1.:1.);
+   if(volumeOn>.5){fieldMarch(L,through,d,id,hit,jitter);continue;}
    vec2 c=outlet(id);
    span=bounds(eye-vec3(c.x,1.7,c.y),d,vec3(1.66,1.7,1.66),hit);
    if(span.y<=span.x)continue;

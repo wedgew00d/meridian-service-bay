@@ -24,7 +24,7 @@ with sync_playwright() as p:
         return [unpack(img) for img in page.evaluate(cmd+';["baseline","view"].map(id=>document.getElementById(id).toDataURL())')]
     def state():return page.evaluate('meridian.stats()')
     load('index.html')
-    assert page.evaluate('meridian.version')=='0.9.0'
+    assert page.evaluate('meridian.version')=='0.10.0'
     result=page.evaluate("""()=>{
       const a={weld:0,scan:0,purge:0,contact:0,joints:0,palm:0,head:0,travel:0,largest:0};
       let prev;
@@ -92,7 +92,7 @@ with sync_playwright() as p:
         load(os.environ['PREVIOUS'])
         prev=frame('snap(0,0)')
     load('index.html')
-    legacy=frame('meridian.service(false);snap(0,0)')
+    legacy=frame('meridian.setStudy("volumeOn",0);meridian.setStudy("inkOn",0);meridian.service(false);snap(0,0)')
     if os.getenv('PREVIOUS'):
         print('v080 baseline MAE',difference(legacy,prev),flush=True)
         assert difference(legacy,prev)<.01

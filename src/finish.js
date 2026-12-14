@@ -1,17 +1,4 @@
-const screenV=`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`;
-const post=common+`
-uniform sampler2D image,dep,airRT;
-uniform vec2 airSize;
-uniform mat4 plateVP;
-uniform float cinema,contactGain;
-uniform vec3 eye;
-uniform float ev,nearZ,farZ,diagnostic;
-varying vec2 v;
-float Z(vec2 p){
- float z=texture2D(dep,p).x;
- return nearZ*farZ/(farZ-z*(farZ-nearZ));
-}
-// Bilinear interpolation, rejecting fog from another surface near silhouettes.
+const resolveAir=`// Bilinear interpolation, rejecting fog from another surface near silhouettes.
 vec4 sampleAir(float z){
  vec2 q=v*airSize-.5,cell=floor(q),f=fract(q);
  vec4 sum=vec4(0.);
@@ -28,6 +15,21 @@ vec4 sampleAir(float z){
  }
  return mix(vec4(0.,0.,0.,1.),sum/max(weight,.000001),smoothstep(.0008,.005,weight));
 }
+`;
+const screenV=`varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+const post=common+`
+uniform sampler2D image,dep,airRT;
+uniform vec2 airSize;
+uniform mat4 plateVP;
+uniform float cinema,contactGain,lateAir;
+uniform vec3 eye;
+uniform float ev,nearZ,farZ,diagnostic;
+varying vec2 v;
+float Z(vec2 p){
+ float z=texture2D(dep,p).x;
+ return nearZ*farZ/(farZ-z*(farZ-nearZ));
+}
+`+resolveAir+`
 // A short walk toward the skylight detects small separations lost in the
 // main shadow map. The depth thickness limits silhouettes crossing the ray.
 float contactRay(vec3 P,float z){
@@ -134,6 +136,24 @@ void main(){
     vec2 o=vec2(cos(a),sin(a))*texel*feather;
     edge=max(edge,smoothstep(.038,.071,(Z(v+o)-z)/z));
    }
+   // Depth creases follow the subject. Cabin lighting and girders are deliberately finer.
+   if(inkOn>.5&&look>.5){
+    float hero=1.-smoothstep(.33,.84,texture2D(image,v).a);
+    float weight=mix(.37,1.,hero);
+    float radius=clamp((.67+.00068*pixels.y)*inkWidth,.01,3.41);
+    float border=0.,fold=0.;
+    for(int i=0;i<8;i++){
+     float phase=float(i)*.7853982;
+     vec2 dir=vec2(cos(phase),sin(phase));
+     vec2 o=dir*texel*radius;
+     float shift=(Z(v+o)-z)/max(z,.16);
+     float inside=smoothstep(.009,.024,shift);
+     border=max(border,smoothstep(.045,.137,shift));
+     fold+=inside*.168;
+    }
+    edge=weight*max(smoothstep(.0,.69,border),min(.77,fold))*
+       smoothstep(.01,.54,inkWidth)*(1.-.38*smoothstep(17.,38.,z));
+   }
    if(cinema>.5){
     float bright=max(c.r,max(c.g,c.b));
     float guard=1.-smoothstep(.29,.87,bright);
@@ -144,8 +164,8 @@ void main(){
  }
  if(atmo>.5&&rig>.5&&airModel>.5){
   vec4 layer=sampleAir(z);
-  float blend=look>1.5?.48:1.;
-  c=mix(c,c*layer.a+layer.rgb,blend);
+  float blend=look>1.5?(inkOn>.5?.84:.48):1.;
+  if(lateAir<.5)c=mix(c,c*layer.a+layer.rgb,blend);
  }else if(atmo>.5){
   if(rig>.5){
    scatter=columnLight(D,dist);

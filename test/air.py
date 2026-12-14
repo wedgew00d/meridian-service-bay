@@ -30,7 +30,7 @@ with sync_playwright() as p:
     page.keyboard.press('y')
     assert not state()['air']
     if os.getenv('BASELINE'):
-        assert difference(frame('meridian.service(false);meridian.floorFinish(false);meridian.cinema(false);snap(0,0)'),base)<.01
+        assert difference(frame('meridian.setStudy("volumeOn",0);meridian.setStudy("inkOn",0);meridian.service(false);meridian.floorFinish(false);meridian.cinema(false);snap(0,0)'),base)<.01
         page.evaluate('meridian.service(true);meridian.floorFinish(true);meridian.cinema(true)')
     previous=frame('snap(0,0)')
     page.keyboard.press('y')

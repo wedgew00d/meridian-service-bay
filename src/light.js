@@ -23,6 +23,7 @@ vec3 serviceLight(vec3 p,vec3 n){
  float mask=exp(-2250.*stripe*stripe);
  return arc+vec3(.045,.75,1.22)*scanPulse*(.048/(.06+rr)+2.35*mask*exp(-5.*rr));
 }
+uniform float inkOn,inkWidth,celBands,celLight,celTint;
 uniform sampler2D legend;
 uniform float fullBay,airModel,hazePower;
 uniform float rig,reflectionPower,bouncePower,taskPower,shaftPower;
@@ -299,6 +300,23 @@ void main(){
   c=mix(c*vec3(1.04,.926,1.037),art,anime>.5?.97:.66);
  }
  if(rig>.5){
+
+ if(inkOn>.5&&look>.5){
+   // Keep the hangar behind the subject. Tint unlit steel; leave warning lamps and labels legible.
+   float amt=look>1.5?1.:.46;
+   float zone=smoothstep(6.,23.,dist);
+   float g=dot(c,vec3(.235,.647,.118));
+   vec3 celFlat=mix(vec3(.005,.012,.032),vec3(.02,.035,.058),smoothstep(.022,.034,g));
+   celFlat=mix(celFlat,vec3(.066,.102,.152),smoothstep(.09,.116,g));
+   celFlat=mix(celFlat,vec3(.21,.284,.39),smoothstep(.28,.346,g));
+   vec3 paintedWall=mix(c*vec3(.65,.744,.82),celFlat,.5*celTint);
+   float safety=smoothstep(1.42,2.13,(albedo.r+.013)/(albedo.b+.013))*smoothstep(.028,.26,albedo.r);
+   paintedWall=mix(paintedWall,c*vec3(1.014,.72,.56),safety);
+   paintedWall=mix(paintedWall,c,smoothstep(.43,1.,g));
+   paintedWall*=1.-.26*zone;
+   if(k==13.)paintedWall=mix(c,c*vec3(.37,.51,.838)+vec3(.0,.003,.017),.83*celTint);
+   c=mix(c,paintedWall,amt*celBands);
+ }
     float peripheral=gauss(P.x*.058)*gauss((P.z+2.)*.038);
     c*=k==13.?1.:.49+.51*peripheral;
     if(look>.5&&k!=13.)c*=.63+.37*fall;

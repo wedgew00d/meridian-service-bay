@@ -1,19 +1,19 @@
 """Standalone, WebGL-free wipe viewer, assembled from the reel's unmodified frames."""
 from pathlib import Path
 import sys,base64,json
-base=Path('../capture090')
-out=Path(sys.argv[1] if len(sys.argv)>1 else '../Meridian-v090-Compare.html')
+base=Path('../capture0100')
+out=Path(sys.argv[1] if len(sys.argv)>1 else '../Meridian-v0100-Compare.html')
 def still(n,tag):
     return 'data:image/jpeg;base64,'+base64.b64encode((base/f'{n}-{tag}.jpg').read_bytes()).decode()
 cuts=[
- (0,'全景','赤い肩と前腕の間に注目。足元の位置を保ったまま胴が傾く。'),
- (32,'前腕の接合','接合部から広がる火花と、装甲に返る青白い光。'),
- (33,'肩の排気','右側のグリルからスリットを抜けて上昇する蒸気。'),
- (34,'指の試験','手首を持ち上げ、指先を時間差で開く。'),
- (35,'外装検査','整備台から伸びる検査ヘッドと、前腕に沿う青い走査線。')]
+ (0,'格納庫','CEL　白い装甲と関節の明暗、床の3つの噴出口を見比べる。'),
+ (36,'輪郭','CEL　肩から頭部にかけての輪郭と、重なった装甲の境界。'),
+ (7,'反射帯','HYBRID　白い胸板の影と、金属部を横切る細いハイライト。'),
+ (38,'送風試験','PBR　右は風を当てて1.4秒後。脚の間の蒸気が横に巻き込まれる。'),
+ (39,'逆光','PBR　床の暖色が青白い蒸気に溶け、渦の内側に影が落ちる。')]
 data=[[str(n+1).zfill(2),name,note,still(n,'prev'),still(n,'now')] for n,name,note in cuts]
 out.write_text('''<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>MERIDIAN　整備工程の比較　v0.9.0</title>
+<title>MERIDIAN　セル画と流体煙の比較　v0.10.0</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#0a1016;color:#e7eef4;font:14px/1.5 system-ui,sans-serif;min-height:100svh;display:grid;align-content:center}
 main{width:min(1100px,96vw,calc((100svh - 228px)*16/9));min-width:min(96vw,680px);margin:14px auto}
@@ -33,10 +33,10 @@ footer{border-top:1px solid #344352;padding-top:10px}p{font-size:13px;color:#c2d
 @media(max-width:675px){header,footer{display:block}header>em{display:none}.switch{margin-top:12px}.switch button{flex:1}button{font-size:11px;padding:5px 0}button small{display:block;margin:0 auto 3px}nav{gap:3px}p{font-size:12px}header small{font-size:10px}b{font-size:10px;top:6px;left:6px}#newTag{right:6px}}
 @media(max-height:510px) and (orientation:landscape){main{display:grid;grid-template-columns:1fr 88px;min-width:0;width:min(98vw,calc((100svh - 50px)*16/9 + 100px));gap:7px;margin:auto}header,footer p{display:none}nav{grid-template-columns:1fr;margin:0;gap:4px}button{min-height:18px;font-size:11px;padding:0}button small{display:none}footer{padding:0;grid-column:1/-1;border:0;justify-content:center}.switch{margin:0}.switch button{min-height:30px}}
 </style>
-<main><header><div><h1>MERIDIAN</h1><small>ORBITAL SERVICE BAY　 /　 PBR　 /　 672 × 378</small></div><em>FRAME COMPARISON　 08 → 09</em></header>
+<main><header><div><h1>MERIDIAN</h1><small>ORBITAL SERVICE BAY　 /　 CEL + FLOW　 /　 672 × 378</small></div><em>FRAME COMPARISON　 09 → 10</em></header>
 <figure aria-label="左右をドラッグして比較" tabindex="0" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
-<img id="now" alt="v0.9.0"><img id="prev" alt="v0.8.0"><b id="oldTag">v0.8.0</b><b id="newTag">v0.9.0</b><div id="bar"></div></figure>
-<nav aria-label="視点"></nav><footer><p aria-live="polite"></p><div class="switch"><button data-x="100">v0.8.0</button><button data-x="50">左右比較</button><button data-x="0">v0.9.0</button></div></footer></main>
+<img id="now" alt="v0.10.0"><img id="prev" alt="v0.9.0"><b id="oldTag">v0.9.0</b><b id="newTag">v0.10.0</b><div id="bar"></div></figure>
+<nav aria-label="視点"></nav><footer><p aria-live="polite"></p><div class="switch"><button data-x="100">v0.9.0</button><button data-x="50">左右比較</button><button data-x="0">v0.10.0</button></div></footer></main>
 <script>
 const cuts='''+json.dumps(data,ensure_ascii=False)+''';
 const $=s=>document.querySelector(s),fig=$('figure'),menu=$('nav'),modes=[...document.querySelectorAll('[data-x]')];
