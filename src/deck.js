@@ -42,13 +42,22 @@ function plateWear(){
 }
 const deckFinish=`
 uniform sampler2D plateMarks;
+uniform float labActive;
+uniform vec4 padA,padB;
+uniform vec2 padHeights;
 uniform float deckFX,wetPower,grainPower,alloyPower,runwayPower;
 float boxGap(vec2 d,vec2 radius){
  vec2 q=abs(d)-radius;
  return length(max(q,vec2(0.)))+min(0.,max(q.x,q.y));
 }
 // The sole mounts are unequal in world space because AT-12 is yawed 0.414 rad.
+float movingSole(vec2 p,vec4 sole,float h){
+ vec2 d=p-sole.xy;
+ vec2 q=vec2(dot(d,vec2(sole.w,-sole.z)),dot(d,sole.zw));
+ return max(boxGap(q,vec2(.867,1.47))-.076,dot(abs(q),vec2(.71,.71))-1.55)+max(h,0.)*3.;
+}
 float soleGap(vec2 p){
+ if(labActive>.5)return min(movingSole(p,padA,padHeights.x),movingSole(p,padB,padHeights.y));
  vec2 q=mat2(.91552,.40227,-.40227,.91552)*p;
  vec2 f=vec2(abs(q.x)-2.432,q.y-.071);
  f=mat2(.97926,.20259,-.20259,.97926)*f;

@@ -1,5 +1,6 @@
 const hipL=[1.027,6.537,-.082],kneeL=[1.907,3.965,.33],ankleL=[2.432,.913,.071];
 function lowerFrame(s){
+ hinge('thigh'+s);
  // The hip stays open on the inside. Chrome reaches from the hip into the two femur spars.
  along(kneeL,hipL,l=>{
   tube(0,l*.495,0,.386,l*.957,ink,1,12);
@@ -13,6 +14,7 @@ function lowerFrame(s){
   tube(0,2.253,0,.564,.183,steel,2);
   tube(0,2.38,0,.563,.091,black);
  });
+ hinge('shin'+s);
  hub(...kneeL,.518,1.198);
  // Knee track and polished rod pair behind the upper edge of the shin fairing.
  along(ankleL,kneeL,l=>{
@@ -31,6 +33,7 @@ function lowerFrame(s){
   shell(0,1.367,.64,.441,1.952,.292,graphite,1,.081);
   rack(0,1.394,.796,.313,1.507,15);
  });
+ hinge('shoe'+s);
  hub(...ankleL,.412,1.342);
  local(ankleL[0],0,ankleL[2],0,.204,0,()=>{
   loft(ink,[[.002,1.863,3.063,.357],[.143,1.932,3.29,.398],[.313,1.768,3.227,.393]],1,false);
@@ -43,6 +46,7 @@ function lowerFrame(s){
  });
 }
 function lowerPlates(s){
+ hinge('thigh'+s);
  along(kneeL,hipL,l=>{
   loft(ash,[[.383,.788,1.212,0,.143],[1.113,1.115,1.241,.009,.104],[1.982,1.233,1.299,-.057,.12],[2.412,.887,1.123,-.028,.164]],0,false);
   local(.101,0,.71,-.021,-.087,0,()=>{
@@ -70,6 +74,7 @@ function lowerPlates(s){
    studs(.094,[[-.197,-.233],[.202,-.199]],.025)
   })
  });
+ hinge('shin'+s);
  along(ankleL,kneeL,l=>{
   // A long, narrow intake runs down the center. Taper the armour away from it.
   for(let sign of [-1,1])side(sign,()=>{
@@ -111,6 +116,7 @@ function lowerPlates(s){
    shell(0,1.126,.016,.955,.334,.403,ceramic)
   });
  });
+ hinge('shoe'+s);
  local(ankleL[0],0,ankleL[2],0,.204,0,()=>{
   // Two side rails, a raised instep and a bevelled toe shoe.
   for(let i of [-1,1])side(i,()=>{

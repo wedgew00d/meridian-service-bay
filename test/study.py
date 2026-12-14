@@ -28,7 +28,7 @@ with sync_playwright() as p:
         load(os.environ['PREVIOUS'])
         for i,j in [(0,0),(7,2)]:before[i,j]=frame(f'snap({i},{j})')
     load('index.html')
-    assert page.evaluate('meridian.version')=='1.0.0'
+    assert page.evaluate('meridian.version')=='1.1.0'
     for (i,j),old in before.items():
         baseline=frame(f'meridian.setStudy("inkOn",0);meridian.setStudy("volumeOn",0);snap({i},{j})')
         print('v090 MAE',i,j,difference(old,baseline),flush=True)

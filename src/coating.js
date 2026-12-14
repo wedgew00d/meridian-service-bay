@@ -108,7 +108,7 @@ void main(){
  }
  vec3 rest=(inRestPose*vec4(P,1.)).xyz;
  vec3 restN=normalize(mat3(inRestPose)*N);
- if(servoActive>.5 && link.y>3.){rest=link;restN=normalize(axis);}
+ if(servoActive>.5 && (link.y>3.||(labActive>.5&&abs(link.x)>1.))){rest=link;restN=normalize(axis);}
  vec3 major=abs(toolNormal);
  vec2 st=major.y>max(major.x,major.z)?link.xz:major.x>major.z?link.zy:link.xy;
  float third=major.y>max(major.x,major.z)?link.y:major.x>major.z?link.x:link.z;

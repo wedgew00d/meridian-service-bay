@@ -6,6 +6,7 @@ function arcAt(u){
  const burst=windowAt(u,2,2.15,5.49,5.71);
  return burst*(.22+.78*duty(Math.sin(7.3*u)+.43*Math.cos(17.2*u),-.98,-.22))*(.92+.08*Math.sin(38*u));
 }
+const lab={active:false};
 function makeService(){
  const M=()=>new T.Matrix4(),I=M(),up=V(0,1,0);
  const fx=new T.Group(),tools=new T.Group();
@@ -18,6 +19,7 @@ function makeService(){
  // Draw ranges share the original vertex buffers and their part-space texel coordinates.
  for(const m of originals){
    const g=m.geometry,rs=g.userData.ranges;
+   m.userData.legBatch=/^(thigh|shin|shoe)/.test(rs[0].key);
    for(let i=0;i<rs.length;i++){
     const {key,start,basis}=rs[i],piece=new T.BufferGeometry();
     axes[key]=basis;inverse[key]=basis.clone().invert();
@@ -25,7 +27,7 @@ function makeService(){
     piece.setIndex(g.index);piece.setDrawRange(start,(rs[i+1]?.start??g.index.count)-start);
     piece.boundingSphere=g.boundingSphere;
     const link=new T.Mesh(piece,m.material);
-    link.name=key;link.userData.poseLink=true;link.frustumCulled=false;link.layers.enable(1);
+    link.name=key;link.userData.poseLink=true;link.userData.legBatch=m.userData.legBatch;link.frustumCulled=false;link.layers.enable(1);
     link.matrixAutoUpdate=false;link.visible=false;m.parent.add(link);links.push(link);
    }
  }
@@ -69,10 +71,12 @@ function makeService(){
      }
     }
    }
-   for(const m of originals)m.visible=!live;
+   if(lab.active)lab.apply(lab.frame,pose,axes,model);
+   else pose.pelvis=body;
+   for(const m of originals)m.visible=!live||(!lab.active&&m.userData.legBatch);
    for(const m of links){
-    m.visible=live;
-    if(live){m.matrix.copy(pose[m.name]);m.matrixWorldNeedsUpdate=true}
+    m.visible=live&&(lab.active||!m.userData.legBatch);
+    if(m.visible){m.matrix.copy(pose[m.name]);m.matrixWorldNeedsUpdate=true}
    }
    U.servoActive.value=Number(live);
    return cycle;
@@ -82,7 +86,7 @@ function makeService(){
  const shower=serviceParticles(fx);
  const info={};
  function update(t){
-  const u=cycleAt(t),active=!!U.ops.value&&revision!=='old',live=active&&!!U.servo.value;
+  const u=cycleAt(t),active=!lab.active&&!!U.ops.value&&revision!=='old',live=lab.active||(active&&!!U.servo.value);
   const move=animateUnit(t,u,live);
   tools.visible=active&&!!U.toolsOn.value&&!!(works.mask&4)&&revision==='full';
   ignition(pose.trunk);
@@ -132,6 +136,11 @@ function makeService(){
   for(const s of [-1,1]){
    for(const [p,a,b] of [[shoulderA,'arm'+s,'trunk'],[elbowA,'fore'+s,'arm'+s],[wristA,'hand'+s,'fore'+s]]){
     error=Math.max(error,hingeError([p[0]*s,p[1],p[2]],pose[a],pose[b]));
+   }
+   if(lab.active){
+    for(const [p,a,b] of [[hipL,'pelvis','thigh'+s],[kneeL,'thigh'+s,'shin'+s],[ankleL,'shin'+s,'shoe'+s]]){
+     error=Math.max(error,hingeError([p[0]*s,p[1],p[2]],pose[a],pose[b]));
+    }
    }
    for(let j=0;j<4;j++)for(let k=0;k<3;k++){
     const name='digit'+s+'_'+j+'_',p=V().setFromMatrixPosition(axes[name+k]);

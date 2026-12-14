@@ -1,0 +1,167 @@
+<style>
+#openLab{position:absolute;top:calc(var(--safeY) + 98px);left:var(--safeX);height:33px;font:700 11px Arial;letter-spacing:1.6px;border:1px solid #97eaff55;color:#aff1ff;background:#07141cd9;border-radius:4px}
+#openLab:hover{background:#1b3445}
+#labRoot{--ice:#90e9ff;--amber:#ffc47d;--muted:#a8bfce;--rule:1px solid #bfdfff30;--margin:clamp(16px,2.2vw,44px);--left:max(var(--margin),env(safe-area-inset-left));--right:max(var(--margin),env(safe-area-inset-right));--top:max(19px,env(safe-area-inset-top));--bottom:max(17px,env(safe-area-inset-bottom));position:fixed;inset:0;z-index:20;pointer-events:none;background:linear-gradient(180deg,#010711a6,transparent 17%,transparent 79%,#010813ba);font:12px system-ui,sans-serif}
+#labRoot .glass{background:linear-gradient(125deg,#0d1a25e8,#060e16e0);border:var(--rule);border-radius:6px;box-shadow:0 6px 25px #020a1338;backdrop-filter:blur(13px);pointer-events:auto}
+#labRoot button,#labRoot select{height:34px;font-size:11px;min-width:32px;padding:0 11px;border-radius:3px;pointer-events:auto}
+#labRoot button[aria-pressed=true]{background:#72dfff19;color:var(--ice)}
+#labRoot select{border:var(--rule);background:#08121c;color:#e8f4ff}
+#labRoot button:disabled,#labRoot select:disabled{opacity:.4;cursor:default}
+#labRoot input{margin:0;cursor:pointer}
+#labRoot .mono,#labRoot output{font:11px ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums;letter-spacing:.06em}
+#labStage,#labBones{position:absolute;inset:0;width:100%;height:100%}
+#labStage{pointer-events:auto;touch-action:none;cursor:grab}
+#labStage:active{cursor:grabbing}
+#labBones{filter:drop-shadow(0 1px 1.4px #00101e);overflow:hidden}
+#labHead,#labNav,#labBottom,#labPanel,#labInspector,#labReveal{position:absolute}
+#labHead{left:var(--left);top:var(--top);display:flex;align-items:center;gap:14px;text-shadow:0 2px 8px #000}
+#labHead>svg{width:36px;height:40px;fill:var(--ice)}
+#labHead strong{display:block;letter-spacing:3.6px;font:800 21px/1.22 Arial,sans-serif;letter-spacing:3.6px}
+#labHead small{color:#c1d4df;font:10px monospace;letter-spacing:2px}
+#labNav{top:var(--top);right:var(--right);display:flex;gap:10px}
+#labRoot .row{display:flex;align-items:center;gap:3px;padding:3px}
+#labRoot #labExit{height:42px;padding:0 16px}
+#labPanel,#labInspector{top:47.4%;transform:translateY(-50%);width:clamp(193px,16.6vw,243px);padding:16px;max-height:calc(100% - 202px);overflow:auto;scrollbar-width:thin;scrollbar-color:#536474 transparent}
+#labPanel{left:var(--left)}#labInspector{right:var(--right)}
+#labRoot h3{font:600 10px/1.45 ui-monospace,monospace;letter-spacing:1.7px;color:var(--muted);margin:0 0 12px;display:flex;align-items:center;justify-content:space-between}
+#labRoot h3 span{color:var(--ice);letter-spacing:.7px}
+#labRoot hr{margin:15px 0;border:0;border-bottom:var(--rule)}
+#labRoot #labClips{display:grid;gap:3px}
+#labClips button{position:relative;justify-content:flex-start;gap:10px;height:44px;text-align:left;padding:0 8px;font-size:12px}
+#labClips button b{font:11px monospace;color:#98b6ca}
+#labClips button[aria-pressed=true]{box-shadow:inset 2px 0 var(--ice)}
+#labClips button[aria-pressed=true] b{color:var(--ice)}
+#labClips small{margin-left:auto;color:#b4c6d1;font:10px monospace}
+#labPanel .choice,#labInspector .choice{display:flex;gap:3px;border:var(--rule);padding:2px;border-radius:5px}
+#labRoot .choice button{flex:1;padding:0 5px;height:29px}
+#labRoot label.check{display:flex;align-items:center;gap:9px;height:31px;color:#e7edf2;font-size:12px;cursor:pointer}
+#labRoot .check input{appearance:none;width:26px;height:14px;background:#71869555;border:1px solid #93dcff28;border-radius:99px;padding:2px}
+#labRoot .check input:before{content:"";display:block;width:8px;height:8px;border-radius:50%;background:#afc0c9}
+#labRoot .check input:checked{background:#5bdbff40;border-color:#6bdbfc80}
+#labRoot .check input:checked:before{transform:translateX(12px);background:var(--ice)}
+#labRoot .check small{margin-left:auto;color:var(--ice);font:11px monospace}
+#labJoint{width:100%;margin-bottom:9px}
+#labRoot #labDeg{display:block;font:500 32px/1.2 ui-monospace,monospace;color:var(--amber);letter-spacing:-1px;margin:13px 0 5px}
+#labRoot input[type=range]{appearance:none;width:100%;height:22px;background:transparent;display:block;position:relative;z-index:1}
+#labRoot input[type=range]::-webkit-slider-runnable-track{height:3px;background:linear-gradient(to right,var(--amber) var(--pos),#c4d2e451 var(--pos))}
+#labRoot input[type=range]::-moz-range-track{height:3px;background:linear-gradient(to right,var(--amber) var(--pos),#c4d2e451 var(--pos))}
+#labRoot input[type=range]::-webkit-slider-thumb{appearance:none;width:6px;height:16px;background:#ffce95;border-radius:1px;margin-top:-6.5px}
+#labRoot input[type=range]::-moz-range-thumb{width:6px;height:16px;border:0;background:#ffce95;border-radius:1px}
+#labLimits,.labContact{display:flex;justify-content:space-between;align-items:center;color:var(--muted)}
+#labLimits{padding:1px 0 7px}
+#labInspector p{color:var(--muted);font-size:10px;line-height:1.5;margin:6px 0}
+#labRoot #labReset{width:100%;border:var(--rule);height:30px;margin-top:4px}
+.labContact{height:24px;font-size:11px}
+#labRoot .labContact output{color:var(--ice)}
+#labRoot .labContact .up{color:var(--amber)}
+#labRoot .labContact .below{color:#ff8b78}
+#labBottom{left:var(--left);right:var(--right);bottom:var(--bottom);padding:6px 15px 9px}
+#labTimeline{position:relative;pointer-events:auto}
+#labTicks{position:absolute;inset:0 4px;pointer-events:none}
+#labTicks i{position:absolute;top:9px;width:5px;height:5px;transform:rotate(45deg);background:#d9e2ec;box-shadow:0 0 0 1px #0c1e2c}
+#labControls,#labTransport,#labViews,#labExtras{display:flex;align-items:center;gap:5px}
+#labControls{justify-content:space-between;gap:12px}
+#labControls button{height:32px}
+#labRoot #labPlay{color:#08151d;background:var(--ice);min-width:39px}
+#labRoot #labPlay svg{fill:currentColor;stroke:none}
+#labRoot #labCounter{color:#f5fbff;margin:0 7px;font-size:12px;min-width:90px}
+#labRoot #labCounter span{color:#a1b6c6}
+#labNow{display:flex;align-items:center;gap:9px;color:var(--ice)}
+#labNow:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--ice);box-shadow:0 0 9px #6ae5ff}
+#labRoot #labHide{color:#b4c7d4}
+#labRoot #labReveal{bottom:var(--bottom);right:var(--right);opacity:.5}
+#labRoot.clean{background:none}#labRoot.clean>:not(#labStage):not(#labReveal){display:none}
+#labRoot:not(.clean) #labReveal,#labRoot .labMobile{display:none}
+@media(max-width:1140px){#labNow{display:none}}
+@media(max-height:675px){#labRoot #labPanel,#labRoot #labInspector{padding:11px;max-height:calc(100% - 172px)}#labRoot hr{margin:10px 0}#labRoot h3{margin:0 0 5px}#labRoot #labClips button{height:34px}}
+@media(max-width:960px),(max-height:575px),(max-aspect-ratio:159/100){
+ #labRoot{--top:max(11px,env(safe-area-inset-top));--bottom:max(10px,env(safe-area-inset-bottom));--margin:11px}
+ #labRoot .labMobile{display:inline-flex}#labRoot #labPanel,#labRoot #labInspector{display:none;top:calc(var(--top) + 51px);max-height:calc(100% - var(--top) - var(--bottom) - 137px);transform:none;width:212px;background:#08141af7}
+ #labRoot[data-drawer=clips] #labPanel,#labRoot[data-drawer=joint] #labInspector{display:block}
+ #labHead{gap:7px}#labHead strong{letter-spacing:2px;font-size:16px}#labHead>svg{width:26px;height:35px}
+ #labHead small{letter-spacing:1px;font-size:9px}#labNav{gap:5px}
+ #labRoot #labExit{height:38px;padding:0 10px}
+ #labRoot button,#labRoot select{padding:0 7px;height:30px}
+ #labBottom{padding:4px 9px 7px}
+ #labControls,#labTransport,#labViews,#labExtras{gap:1px}
+ #labRoot #labCounter{font-size:11px;min-width:81px;margin:0 4px}
+ #labRoot #labViews button{font-size:10px}
+ #labRoot #labHide{padding:0 5px}
+ #labRoot #labCamSelect{display:none}
+ #labRoot #labNow{display:none}
+}
+@media(max-width:729px),(max-height:400px){
+ #labRoot #labViews{display:none}#labRoot #labCamSelect{display:block;max-width:97px}
+}
+@media(max-width:559px){
+ #labRoot #labPanel,#labRoot #labInspector{max-height:calc(100% - var(--top) - var(--bottom) - 176px)}
+ #labRoot #labControls{display:grid;grid-template-columns:1fr;gap:6px}
+ #labRoot #labTransport,#labRoot #labExtras{justify-content:space-between}
+ #labRoot #labExtras{border-top:var(--rule);padding-top:6px}
+ #labRoot #labCounter{margin-left:10px;flex:1}
+ #labRoot #labNav button{font-size:10px;min-width:26px;padding:0 7px}
+ #labRoot #labExit svg{display:none}
+ #labHead svg{display:none}#labHead strong{font-size:14px;letter-spacing:1.2px}#labHead small{font-size:8px;letter-spacing:.4px}
+ #labRoot #labCamSelect{max-width:102px}
+ #labRoot #labRate{width:66px;padding:0 2px}
+ #openLab{height:28px;font-size:10px;top:calc(var(--safeY) + 88px)}
+}
+@media(max-width:359px){#labRoot #labNav button{padding:0 4px}#labHead small{display:none}#labRoot #labCounter{font-size:10px;min-width:68px;margin:0 2px}}
+</style>
+<section hidden id="labRoot" aria-label="モーションラボ">
+ <div id="labStage" aria-label="ドラッグで回転、ホイールかピンチでズーム"></div>
+ <svg id="labBones" aria-hidden="true"></svg>
+ <div id="labHead"><svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　/　1.1.0</small><strong>MOTION LAB</strong></div></div>
+ <div id="labNav">
+  <div class="glass row" id="labLooks"><button>PBR</button><button>HYBRID</button><button>CEL</button></div>
+  <button id="labExit" class="glass" title="Esc"><svg viewBox="0 0 24 24"><path d="M9 5 2 12l7 7M2 12h19"/></svg>格納庫へ</button>
+ </div>
+ <aside class="glass" id="labPanel">
+  <h3>MOTION <span>01 — 04</span></h3>
+  <div id="labClips"></div>
+  <hr>
+  <h3>RIG PROFILE</h3>
+  <div id="labProfiles" class="choice"><button>AT-12</button><button title="脚の長さを16％伸ばした同型機">脚長 +16%</button></div>
+  <hr>
+  <label class="check"><input id="labIK" type="checkbox">足裏を固定<small id="labSolve">IK</small></label>
+  <label class="check"><input id="labJ" type="checkbox">関節を表示</label>
+  <label class="check"><input id="labG" type="checkbox">推定重心を表示</label>
+  <label class="check"><input id="labX" type="checkbox">内部フレーム</label>
+ </aside>
+ <aside class="glass" id="labInspector">
+  <h3>JOINT <span id="labJointId"></span></h3>
+  <select id="labJoint" aria-label="調整する関節"></select>
+  <div id="labSide" class="choice"><button>機体右</button><button>機体左</button></div>
+  <output id="labDeg"></output>
+  <input type="range" aria-label="関節の角度または握り込み量" id="labValue" step=".1">
+  <div class="mono" id="labLimits"></div>
+  <p id="labTip"></p>
+  <button id="labReset">手動の調整を解除</button>
+  <hr>
+  <h3>FOOT CONTACT</h3>
+  <div class="labContact">右足<output id="labRight"></output></div>
+  <div class="labContact">左足<output id="labLeft"></output></div>
+ </aside>
+ <div id="labBottom" class="glass">
+  <div id="labTimeline"><div id="labTicks"></div><input type="range" aria-label="フレーム" id="labTime" min="0" max="360" step="1"></div>
+  <div id="labControls">
+   <div id="labTransport">
+    <button id="labPrev" title="1コマ戻る　←" aria-label="1コマ戻る"><svg viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7z"/></svg></button>
+    <button id="labPlay" title="再生・停止　Space" aria-label="再生・停止"><svg viewBox="0 0 24 24"><path id="labIcon"/></svg></button>
+    <button id="labNext" title="1コマ進む　→" aria-label="1コマ進む"><svg viewBox="0 0 24 24"><path d="M19 5v14M5 5l10 7-10 7z"/></svg></button>
+    <output id="labCounter"></output>
+    <select id="labRate" aria-label="再生速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1.0×</option></select>
+    <button id="labLoop" title="ループ再生" aria-label="ループ"><svg viewBox="0 0 24 24"><path d="M3 11V9a3 3 0 0 1 3-3h14l-4-4m4 4-4 4m5 3v2a3 3 0 0 1-3 3H4l4 4m-4-4 4-4"/></svg></button>
+   </div>
+   <div id="labNow" class="mono"></div>
+   <div id="labViews"><button>斜め</button><button>正面</button><button>側面</button><button>背面</button></div>
+   <div id="labExtras">
+    <button id="labShowClips" class="labMobile">動作・機体</button>
+    <select id="labCamSelect" class="labMobile" aria-label="視点"><option>斜め</option><option>正面</option><option>側面</option><option>背面</option><option disabled>自由視点</option></select>
+    <button id="labShowJoint" class="labMobile">関節調整</button>
+    <button id="labHide" title="表示切替　H" aria-label="UIを非表示"><svg viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+   </div>
+  </div>
+ </div>
+ <button class="glass" id="labReveal">UI 表示</button>
+</section>

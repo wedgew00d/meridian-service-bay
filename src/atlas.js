@@ -6,7 +6,7 @@ function buildAtlas(){
  const skins=new T.Group();skins.name='access panels';root.add(skins);
  const head=new T.Group();head.position.set(0,10.763,.147);head.scale.set(.901,1,.933);root.add(head);
  begin();sensorPod();finish('sensor pod',head);
- begin();hinge('trunk');coreFrame();finish('spine and collar',root);
+ begin();hinge('pelvis');coreFrame();finish('spine and collar',root);
  begin();both(s=>upperFrame(s));finish('manipulators',root);
  begin();both(s=>lowerFrame(s));finish('load frame',root);
  begin();hinge('trunk');bridgePlates();finish('split breastplate',skins);
@@ -51,6 +51,7 @@ function sensorPod(){
 function coreFrame(){
  // Central bearing, telescoping spine and the paired waist actuators.
  shell(0,6.703,-.103,1.913,.89,1.137,ink,1,.17);
+ hinge('trunk');
  tube(0,7.606,-.132,.457,2.341,black,1,12);
  for(let j=0;j<8;j++){
   let y=6.96+j*.209;
@@ -80,7 +81,8 @@ function coreFrame(){
    for(let j=0;j<6;j++)shell(0,-1.244-j*.242,-.356,.584-.024*j,.176,.34,iron,2,.045)
  });
  both(s=>{
-  shell(1.14,9.731,0,1.411,1.581,1.621,iron,1,.269);
+  hinge('trunk');
+ shell(1.14,9.731,0,1.411,1.581,1.621,iron,1,.269);
   hub(1.859,9.816,0,.648,1.18);
   bar([1.729,9.847,.0],[2.942,9.923,0],.48,graphite);
   for(let i=0;i<5;i++)bar([1.96+i*.102,9.877,0],[2.011+i*.102,9.877,0],.636,i===3?copper:iron,2,16);
@@ -111,7 +113,8 @@ function coreFrame(){
     box(0,.904,.37,.63,.039,.029,ochre);
     for(let j=0;j<3;j++)box(-.287+j*.216,-.883,.37,.15,.044,.065,nickel,2)
   });
-  // Sliding lap belt supports the upper fairing.
+  hinge('pelvis');
+ // Sliding lap belt supports the upper fairing.
   local(.658,6.965,.622,0,.305,0,()=>{
    plate([[-.42,.16],[.234,.453],[.489,.356],[.289,-.274],[-.264,-.434]],.161,.426,iron,.05,1);
    studs(.163,[[-.25,.016],[.281,.248]],.05);
@@ -126,13 +129,15 @@ function bridgePlates(){
   plate([[-.39,-.33],[.39,-.33],[.642,.126],[.383,.398],[-.383,.398],[-.642,.126]],.071,.137,ceramic,.035);
   stamp(0,-.084,.078,.41,5);studs(.072,[[-.431,.097],[.431,.097]],.023)
  });
+ hinge('pelvis');
  local(0,6.588,.863,-.137,0,0,()=>{
    plate([[-.522,.638],[-.43,.157],[-.238,-.68],[.238,-.68],[.43,.157],[.522,.638],[.314,.496],[-.314,.496]],.153,.439,ceramic,.041);
    slit(0,.297,.156,.275,.084);stamp(0,-.328,.16,.217,6);
    studs(.153,[[-.213,.088],[.213,.088]],.027);
  });
  both(s=>{
-  // Almond-shaped side walls close the edges under the stacked shells.
+  hinge('trunk');
+ // Almond-shaped side walls close the edges under the stacked shells.
   loft(ash,[[8.838,.476,1.393,.107,.654,.19,-.172],[9.358,1.303,1.831,.084,1.037],[10.017,1.483,1.904,.073,1.111],[10.514,1.13,1.747,.031,.974]],0,false);
   local(.285,9.644,1.501,.015,.247,0,()=>{
     plate([[.016,-.812],[.142,.164],[1.382,.396],[1.562,-.016],[1.127,-.263],[.596,-.419],[.391,-.943]],-.113,.529,iron,.042,1);
@@ -169,7 +174,8 @@ function bridgePlates(){
     studs(.228,[[.49,.656],[.49,-.662]],.027);
     shell(0,-1.033,-.064,.91,.287,.518,ash);
   });
-  local(.631,6.926,.928,0,.291,0,()=>{
+  hinge('pelvis');
+ local(.631,6.926,.928,0,.291,0,()=>{
     plate([[-.336,.106],[.282,.564],[.578,.422],[.209,.012],[-.119,-.227]],.031,.309,ceramic,.029);
     studs(.032,[[.241,.302],[-.102,.047]],.032);
   });

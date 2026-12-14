@@ -1,0 +1,29 @@
+"""Render the full-body clip at exact times and encode a silent MP4 preview."""
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+import time, os, subprocess, base64
+out=Path(os.getenv('OUT','../motion-frames'));out.mkdir(exist_ok=True,parents=True)
+fps=int(os.getenv('FPS','12'))
+w,h=map(int,os.getenv('SIZE','640x360').split('x'))
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.getenv('CHROME','/tmp/chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage'])
+ p=b.new_page(viewport={'width':w,'height':h});p.set_default_timeout(240000)
+ errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
+ p.goto(Path('index.html').resolve().as_uri()+'?test=1')
+ p.evaluate("""()=>{let q=document.querySelector('#quality');q.value='mid';q.onchange();meridian.motion.enter()}""")
+ start=time.time()
+ for f in range(fps*12):
+  path=out/('%03d.jpg'%f)
+  if path.exists() and not os.getenv('REDRAW'):continue
+  data=p.evaluate("""t=>{labTake(t);return document.getElementById('view').toDataURL('image/jpeg',.995)}""",f/fps)
+  assert not errors,str(errors)[:800]
+  path.write_bytes(base64.b64decode(data.split(',')[1]))
+  if f%6==0:print(f,round(time.time()-start,1),flush=True)
+ b.close()
+subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-vf','scale=in_range=full:out_range=tv,fps=24,format=yuv420p','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v110.mp4'],check=True)
+
+# Encode offline fallback images from the WebGL frame sequence.
+if fps==12 and (w,h)==(640,360):
+ Path('media/motion').mkdir(exist_ok=True)
+ for f in [0,17,36,55,65,84,110]:
+  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-c:v','libwebp','-quality','90','-threads','1',f'media/motion/{f:03d}.webp'],check=True)

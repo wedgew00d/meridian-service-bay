@@ -1,0 +1,148 @@
+// Joint coordinates use metres in a Y-up, +Z forward bind pose. Drive angles are
+// degrees relative to bind. No vertex IDs, material names or AT-12 dimensions here.
+function createBiped(T,profile){
+ const toRad=Math.PI/180,vec=a=>new T.Vector3(...a),mat=()=>new T.Matrix4(),quat=()=>new T.Quaternion();
+ const clamp=T.MathUtils.clamp;
+ const shift=p=>mat().makeTranslation(p.x,p.y,p.z);
+ const rotate=(origin,q,end=origin)=>shift(end).multiply(mat().makeRotationFromQuaternion(q))
+   .multiply(shift(origin.clone().negate()));
+ const turn=(x,y,z)=>quat().setFromEuler(new T.Euler(x*toRad,y*toRad,z*toRad,'YXZ'));
+ const {centres,limits,scale,mass}=profile;
+ const body=vec(centres.waist),neck=vec(centres.neck);
+ function side(s){
+  const point=k=>{let p=vec(centres[k]);p.x*=s;return p};
+  const H=point('hip'),K=point('knee'),A=point('ankle');
+  const axis=A.clone().sub(H).normalize(),pole=K.clone().sub(H);
+  pole.addScaledVector(axis,-pole.dot(axis));
+  if(pole.length()<1e-5)pole.copy(vec(profile.forward));
+  const normal=axis.clone().cross(pole).normalize();
+  const a=H.distanceTo(K),b=K.distanceTo(A);
+  if(!(a>0&&b>0&&normal.length()>.99))throw Error('Invalid leg chain');
+  function angles(d){
+   const acos=v=>Math.acos(clamp(v,-1,1));
+   const u=acos((d*d+a*a-b*b)/(2*d*a));
+   return [u,u+acos((d*d+b*b-a*a)/(2*d*b))]
+  }
+  const bind=angles(A.distanceTo(H));
+  const span=degrees=>Math.sqrt(Math.max(0,a*a+b*b+2*a*b*Math.cos(bind[1]+degrees*toRad)));
+  const minD=span(limits.knee[1]),maxD=span(limits.knee[0]);
+  return {s,H,K,A,a,b,bind,axis,normal,minD,maxD,angles,point};
+ }
+ const legs=[side(-1),side(1)];
+ const sample=(clip,t,overrides={},lock=true)=>{
+  const {commands,targets,offset}=clip(t);
+  const values={},transforms={},joints={},contacts={},reach={},centroid=vec([0,0,0]);
+  let total=0;
+  const weigh=(a,b,w)=>{centroid.addScaledVector(a,.5*w);centroid.addScaledVector(b,.5*w);total+=w};
+  const command=(key,sign='')=>{
+   const id=key+sign,lim=limits[key],val=overrides[id]??commands[id]??0;
+   if(!Number.isFinite(val))throw Error('Invalid channel '+id);
+   return values[id]=clamp(val,lim[0],lim[1]);
+  };
+  const delta=vec(offset).multiplyScalar(scale);
+  const pelvis=transforms.pelvis=shift(delta);
+  const trunk=transforms.waist=pelvis.clone().multiply(rotate(body,
+    turn(command('pitch'),command('waist'),command('lean'))));
+  transforms.neck=trunk.clone().multiply(rotate(neck,turn(command('nod'),command('neck'),0)));
+  const spine=joints.waist=body.clone().applyMatrix4(trunk);
+  const top=joints.neck=neck.clone().applyMatrix4(trunk);
+  weigh(spine,top,mass.trunk);weigh(spine,spine,mass.pelvis);
+  weigh(top,top,mass.head);
+  for(const {s,H,K,A,a,b,axis,normal,minD,maxD,bind,angles,point} of legs){
+   const shoulder=point('shoulder'),elbow=point('elbow'),hand=point('wrist');
+   const arm=transforms['shoulder'+s]=trunk.clone().multiply(rotate(shoulder,turn(-command('shoulder',s),0,s*command('spread',s))));
+   const fore=transforms['elbow'+s]=arm.clone().multiply(rotate(elbow,turn(-command('elbow',s),s*command('twist',s),0)));
+   const wrist=transforms['wrist'+s]=fore.clone().multiply(rotate(hand,turn(command('wrist',s),0,s*command('roll',s))));
+   const shoulderP=joints['shoulder'+s]=shoulder.applyMatrix4(arm);
+   const elbowP=joints['elbow'+s]=elbow.applyMatrix4(fore);
+   const handP=joints['wrist'+s]=hand.applyMatrix4(wrist);
+   joints['grip'+s]=point('grip').applyMatrix4(wrist);command('grip',s);
+   weigh(shoulderP,elbowP,mass.arm);weigh(elbowP,handP,mass.fore);
+   const h=joints['hip'+s]=H.clone().add(delta);
+   const {lift,step,pitch}=targets[s];
+   const target=A.clone().add(vec([0,lift*scale,step*scale]));
+   const line=target.clone().sub(h),length=line.length(),d=clamp(length,minD,maxD);
+   const swing=quat().setFromUnitVectors(axis,line.normalize());
+   const [alpha,beta]=angles(d);
+   // Analytic IK supplies the reference angles. In FK the lateral swing
+   // and distal levelling are removed, and all three angles can be edited.
+   const hipId='hip'+s,kneeId='knee'+s,ankleId='ankle'+s;
+   commands[hipId]=(alpha-bind[0])/toRad;
+   commands[kneeId]=(beta-bind[1])/toRad;
+   commands[ankleId]=commands[kneeId]-commands[hipId]-pitch;
+   if(lock){
+     values[hipId]=commands[hipId];values[kneeId]=commands[kneeId];values[ankleId]=commands[ankleId];
+   }else{
+     command('hip',s);command('knee',s);command('ankle',s);
+   }
+   const bend=deg=>quat().setFromAxisAngle(normal,deg*toRad);
+   const q1=(lock?swing:quat()).multiply(bend(values[hipId]));
+   const q2=q1.clone().multiply(bend(-values[kneeId]));
+   const q3=lock?turn(pitch,0,0):q2.clone().multiply(bend(values[ankleId]));
+   const thigh=transforms[hipId]=rotate(H,q1,h);
+   const k=joints[kneeId]=K.clone().applyMatrix4(thigh);
+   const shin=transforms[kneeId]=rotate(K,q2,k);
+   const ankle=joints[ankleId]=A.clone().applyMatrix4(shin);
+   const shoe=transforms[ankleId]=rotate(A,q3,ankle);
+   const sole=point('sole').applyMatrix4(shoe);
+   const forward=vec([0,0,1]).applyAxisAngle(vec([0,1,0]),s*profile.toeOut).applyQuaternion(q3);
+   const across=vec([1,0,0]).applyAxisAngle(vec([0,1,0]),s*profile.toeOut).applyQuaternion(q3);
+   const centre=sole.clone().addScaledVector(forward,profile.pad[2]);
+   const low=centre.y-Math.abs(forward.y)*profile.pad[1]-Math.abs(across.y)*profile.pad[0];
+   joints['toe'+s]=centre.clone().addScaledVector(forward,profile.pad[1]);
+   contacts[s]={sole,centre,forward,low};
+   reach[s]=ankle.distanceTo(target);
+   weigh(h,k,mass.thigh);weigh(k,ankle,mass.shin);weigh(ankle,sole,mass.foot);
+  }
+  centroid.multiplyScalar(1/total);
+  return {transforms,joints,contacts,reach,values,centroid};
+ };
+ return {sample,legs,profile};
+}
+
+// Absolute time in seconds, translations normalised by hip-to-ankle height.
+// Each clip starts and ends in the bind pose. Side +1 is the machine's left.
+const labClips=[
+ {name:'全身チェック',code:'SYSTEM CHECK',duration:12,marks:[0,1.5,3,5.2,7,9.2,12]},
+ {name:'上体の旋回',code:'TORSO',duration:6,marks:[0,1.5,3,4.5,6]},
+ {name:'両脚の屈伸',code:'COMPRESSION',duration:5,marks:[0,1.2,2.7,4.3,5]},
+ {name:'片脚支持',code:'TRANSFER',duration:8,marks:[0,1.9,4,5.9,8]}
+];
+function driveClip(index,seconds){
+ const t=Math.min(labClips[index].duration,Math.max(0,seconds));
+ const ease=(a,b)=>{const x=Math.max(0,Math.min(1,(t-a)/(b-a)));return x*x*x*(10+x*(6*x-15))};
+ const pulse=(a,b,c,d)=>ease(a,b)*(1-ease(c,d));
+ let turn=0,sink=0,ready=0,load=0,raise=0;
+ if(index===0){
+  ready=pulse(0,1.14,10.28,12);
+  turn=pulse(0,1.26,1.55,3.19)-pulse(1.8,3.31,3.5,4.9);
+  sink=pulse(1.19,2.93,3.14,4.27);
+ }else if(index===1){
+  ready=pulse(0,.98,5.02,6);
+  turn=pulse(0,1.45,1.67,3)-pulse(3,4.33,4.55,6);
+ }else if(index===2){
+  sink=pulse(0,1.18,1.43,2.47)+.77*pulse(2.64,3.72,3.99,5);
+  ready=pulse(0,1,3.94,5);
+ }else ready=pulse(0,1.04,6.99,8);
+ if(index===0||index===3){
+  const d=index===0?3.5:0;
+  load=pulse(d,d+1.69,d+2.01,d+3.68)-pulse(d+3.68,d+5.49,d+5.86,d+7.98);
+  raise=pulse(d+.98,d+1.84,d+2.06,d+2.96)+pulse(d+4.78,d+5.65,d+5.93,d+6.92);
+ }
+ const w=Math.abs(load),commands={
+  neck:turn*21-14*load,nod:3*ready+5*sink,
+  waist:turn*22+load*11,pitch:2*ready+10*sink+4*w,lean:-12*load
+ };
+ const targets={};
+ for(const s of [-1,1]){
+  const free=s*load<0?raise:0;
+  commands['shoulder'+s]=ready*11+turn*s*21-22*free+15*s*load+14*sink;
+  commands['spread'+s]=ready*8+s*turn*6+8*w+3*free;
+  commands['elbow'+s]=36*ready-22*turn*s+27*free+13*sink;
+  commands['twist'+s]=-8*ready-11*sink;
+  commands['grip'+s]=Math.min(1,.49*ready+.44*sink+.36*free+.21*Math.abs(turn))*100;
+  commands['wrist'+s]=-9*ready-8*free;
+  targets[s]={lift:.217*free,step:.174*free,pitch:9*free};
+ }
+ return {commands,targets,offset:[.37*load,-.173*sink-.184*w-.016*ready,-.109*sink-.048*w]};
+}

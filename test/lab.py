@@ -1,0 +1,93 @@
+"""Exercise both entry modes, actual motion controls, viewport changes and bay restore."""
+import os
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+errors=[]
+with sync_playwright() as pw:
+ b=pw.chromium.launch(executable_path=os.getenv('CHROME','/tmp/chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage'])
+ def openPage(file='index.html',query='?test=1',w=1200,h=720):
+  p=b.new_page(viewport={'width':w,'height':h},has_touch=True,reduced_motion='reduce')
+  p.on('pageerror',lambda e:errors.append(str(e)))
+  p.on('console',lambda m:errors.append(m.text[:500]) if m.type=='error' else None)
+  p.set_default_timeout(90000);p.goto(Path(file).resolve().as_uri()+query)
+  assert not errors,errors
+  return p
+ p=openPage();run=p.evaluate
+ def state():return run('meridian.motion.info()')
+ def press(k):p.keyboard.press(k)
+ def phase():return run('meridian.stats()')
+ def tap(id):p.tap('#'+id,timeout=9000)
+ def fit(sel):
+  return run("""s=>{
+    const a=Array.from(document.querySelectorAll(s)).filter(e=>e.offsetWidth);
+    const box=e=>e.getBoundingClientRect();
+    for (const [i,e] of a.entries()){
+     const r=box(e);
+     if(r.left<-.7||r.right>innerWidth+.7||r.top<-.7||r.bottom>innerHeight+.7)return e.id+' clips viewport';
+     for(const n of a.slice(i+1)){
+      const q=box(n);
+      if(r.left<q.right-.2 &&r.right>q.left+.2&&r.top<q.bottom-.2&&r.bottom>q.top+.2)return e.id+' vs '+n.id;
+     }
+    }
+    return ''
+  }""",sel)
+ assert run("meridian.version")=='1.1.0'
+ run("meridian.select(9);meridian.style(2);meridian.assembly('frame');meridian.channel(2)")
+ press("Space");base=phase()
+ tap('openLab');assert state()['active'] and phase()['revision']=='full'
+ assert state()['paused'];tap('labPlay');assert not state()['paused']
+ run('meridian.motion.seek(5.4)');assert state()['low'][0]>.8 and abs(state()['low'][1])<.001
+ tap('labNext');assert abs(state()['t']-5.4-1/30)<1e-6 and state()['paused']
+ tap('labPrev');tap('labProfiles button:last-child')
+ assert state()['ratio']==1.16 and state()['t']==5.4
+ tap('labJ');tap('labG');tap('labX');assert phase()['revision']=='frame'
+ tap('labLooks button:nth-child(2)');assert phase()['mode']==1
+ run("document.querySelector('#labValue').value=76;document.querySelector('#labValue').dispatchEvent(new Event('input'))")
+ assert not state()['lock'] and state()['values']['knee-1']==76
+ tap('labReset');assert state()['lock']
+ tap('labLoop');assert not state()['repeat']
+ p.select_option('#labRate','.25');assert state()['rate']==.25
+ for i,d in enumerate([12,6,5,8]):
+  tap('labClips button:nth-child('+str(i+1)+')')
+  assert state()['index']==i and state()['t']==0
+  for ratio in [1,1.16]:
+   run('n=>meridian.motion.profile(n)',ratio)
+   result=run("""d=>{
+    let peak=0;
+    for(let i=0;i<=d*6;i++){
+      meridian.motion.seek(i/6);
+      const s=sampleService(i/6),r=rigTest(),l=meridian.motion.info();
+      if(s.task||r.assembled!==r.whole||s.active||!s.live||Math.min(...l.low)<-.0001)throw Error('rig '+i);
+      peak=Math.max(peak,r.error,...Object.values(l.reach))
+    }
+    return peak
+   }""",d)
+   assert result<1e-6,result
+ print('All clips attached, no service tools, IK and FK pass',flush=True)
+ press('h');assert p.is_visible('#labReveal');press('h');press('Escape')
+ now=phase()
+ for name in ['view','mode','revision','finishMode','channel','clock','tour','paused','yaw','pitch','position']:
+  assert now[name]==base[name],(name,now,base)
+ assert not state()['active'] and run("sampleService(0).live && rigTest().fixed")
+ for w,h in [(1440,900),(1024,640),(960,540),(844,390),(667,375),(412,915),(390,844),(360,740),(320,568)]:
+  p.set_viewport_size({'width':w,'height':h})
+  check=fit('#brand,#finish,#openLab,#tools,#model')
+  print(w,h,'bay',check or 'OK',flush=True)
+  press('Shift+m');assert state()['active']
+  check=fit('#labHead,#labNav,#labPanel,#labInspector,#labBottom') or fit('#labPlay,#labPrev,#labNext,#labCounter,#labRate,#labLoop,#labViews,#labCamSelect,#labShowClips,#labShowJoint,#labHide')
+  assert not check,(w,h,check)
+  if p.is_visible('#labShowClips'):
+   tap('labShowClips');tap('labClips button:last-child');assert state()['index']==3
+   tap('labShowJoint');assert p.is_visible('#labJoint');press('Escape')
+  tap('labExit');assert not state()['active']
+ p.close()
+ if os.getenv('LIVE'):
+  p=openPage('motion.html','',480,320)
+  p.wait_for_selector('#start',state='hidden')
+  assert p.evaluate('meridian.motion.info().active')
+  p.click('#labPlay');p.wait_for_function('meridian.motion.info().t>.12')
+  p.keyboard.press('Space');p.wait_for_function('meridian.motion.info().paused')
+  p.click('#labExit');p.wait_for_selector('#openLab');p.close()
+ assert not errors,errors
+ b.close()
+ print('Motion Lab OK')
