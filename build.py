@@ -71,7 +71,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck light plume air finish optics service render motion sequence score player adaptive weight gait kinematics rig-at12 lab input')
+           'illumination deck light plume air finish optics service render motion sequence score player adaptive weight gait run kinematics rig-at12 lab input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -92,12 +92,12 @@ page = page.replace('/*BUNDLE*/', '\n/*\n' + licenses + '\n*/\n' + js.replace('<
 output('index.html', page)
 # The lab opens on actual frames of the same motion in script-free readers.
 # Its seven time codes come from the 15 Hz WebGL take in test/capture-lab.py.
-lab_stills = [(0, '待機', '歩き出す前'), (16, '始動', '右脚を送り出す'), (22, '着地', '右のかかとが接地'),
-              (33, '左脚', '左脚を前へ'), (49, '右脚', '左脚で支えて前進'),
-              (66, '支持', '右脚で支えて前進'), (89, '制動', '両足をそろえて停止へ')]
+lab_stills = [(0, '待機', '走り出す前'), (8, '予備', '腰を落として前傾'), (20, '離床', '最初の踏み切りから滞空へ'),
+              (25, '支持', '右脚で衝撃を受け止める'), (31, '滞空', '両足が床を離れる瞬間'),
+              (55, '制動', '左脚で踏ん張って減速'), (68, '停止', '足をそろえて姿勢を戻す')]
 lab_tiles = []
 for i, (frame, label, caption) in enumerate(lab_stills, 1):
-    src = image(P(f'media/walk/{frame:03d}.webp'))
+    src = image(P(f'media/run/{frame:03d}.webp'))
     checked = ' checked' if i == 5 else ''
     lab_tiles.append(
         f'<input type="radio" id="cut{i}" name="still" aria-label="{caption}"{checked}>'
@@ -111,7 +111,7 @@ lab_body = lab_body.replace('公開版を開く', 'ラボの公開版を開く')
 lab_body = lab_body.replace('/meridian-service-bay/?openExternalBrowser=1', '/meridian-service-bay/motion.html?openExternalBrowser=1')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.3.0', 'AT-12 MOTION LAB · v1.3.0', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.4.0', 'AT-12 MOTION LAB · v1.4.0', 1)
 motion = motion.replace('格納庫を描画中…', '全身リグを描画中…')
-assert '左脚で支えて前進' in motion
+assert '両足が床を離れる瞬間' in motion
 output('motion.html', motion)

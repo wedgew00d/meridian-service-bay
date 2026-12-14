@@ -61,7 +61,7 @@ def check():
   parts=a.evaluate('parts()');print(parts,flush=True)
   assert parts['AT-12.2']>parts['AT-12']
   assert not any(obj['normalErrors'] for obj in parts.values() if isinstance(obj,dict))
-  assert a.evaluate('meridian.version')=='1.3.0'
+  assert a.evaluate('meridian.version')=='1.4.0'
   a.keyboard.press('Space')
   for key,i in [('4',11),('5',12),('6',13),('7',14),('8',15),('9',16)]:
    a.keyboard.press(key);assert stats()['view']==i

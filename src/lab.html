@@ -172,24 +172,34 @@
 #labRoot #labPanel #labTrack button{padding:0 4px}
 #labRoot #labPanel #labGuide{padding:0 9px}
 #labRoot #labWalk[hidden]{display:none}
+#labRoot #labGroup button{min-width:0;padding:0 2px;white-space:nowrap;flex:auto;font-size:10.5px}
+#labRoot #labTicks b{position:absolute;top:1px;height:4px;border-radius:1px;background:#7ee6ff;box-shadow:0 0 6px #40bafb65}
+#labRoot #labBeam.airborne{background:repeating-linear-gradient(135deg,#528e9e70,#528e9e70 3px,transparent 3px,transparent 6px)}
+#labRoot #labBeam.airborne i,#labRoot #labBeam.airborne:before{display:none}
+#labReadout.flying #labVelocityLabel{color:#ffc47d}
+#labRoot #labFlight{width:100%;display:flex;gap:6px;align-items:center;justify-content:start;border:var(--rule);background:#4cd7ff0e;color:#b7f1ff;margin-top:14px;padding:0 7px}
+#labRoot #labFlight[hidden]{display:none}
+#labRoot #labFlight:hover{background:#4cd7ff22}
+#labRoot #labDuration{margin-left:auto;font-size:10px}
+#labRoot #labFlight svg{width:14px;height:14px}
 </style>
 <section hidden id="labRoot" aria-label="モーションラボ">
  <div id="labStage" aria-label="ドラッグで回転、ホイールかピンチでズーム"></div>
  <svg id="labBones" aria-hidden="true"></svg>
- <div id="labHead"><svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　/　1.3.0</small><strong>MOTION LAB</strong></div></div>
+ <div id="labHead"><svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　/　1.4.0</small><strong>MOTION LAB</strong></div></div>
  <div id="labNav">
   <div class="glass row" id="labLooks"><button>PBR</button><button>HYBRID</button><button>CEL</button></div>
   <button id="labSound" class="glass" title="駆動音と環境音　M" aria-label="駆動音と環境音" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/><path class="off" d="M16 9l6 6m0-6-6 6"/><path class="on" d="M16 9q3 3 0 6m3-9q6 6 0 12"/></svg></button>
   <button id="labExit" class="glass" title="Esc"><svg viewBox="0 0 24 24"><path d="M9 5 2 12l7 7M2 12h19"/></svg>格納庫へ</button>
  </div>
  <div id="labWalk" class="glass" hidden>
-  <div id="labReadout"><div>位置<output id="labPosition"></output></div><div>速度<output id="labSpeed"></output></div></div>
+  <div id="labReadout"><div>位置<output id="labPosition"></output></div><div><span id="labVelocityLabel">速度</span><output id="labSpeed"></output></div></div>
   <label for="labStride">歩幅 <output id="labLength"></output><input id="labStride" aria-label="歩幅倍率（%）" type="range" min="75" max="115" step="5"></label>
   <div id="labTrack" class="choice"><button title="機体を追う　F">追従</button><button title="視点を固定　F">定点</button></div>
   <button id="labGuide" title="接地位置と次の着地点を表示　G">足跡</button>
  </div>
  <aside class="glass" id="labPanel">
-  <div id="labGroup" class="choice"><button>歩行</button><button>全身連動</button><button>可動域</button></div>
+  <div id="labGroup" class="choice"><button>走行</button><button>歩行</button><button>全身連動</button><button>可動域</button></div>
   <h3>MOTION <span id="labPhase"></span></h3>
   <div id="labClips"></div>
   <div id="labDynamics">
@@ -219,9 +229,10 @@
   <h3>FOOT CONTACT</h3>
   <div class="labContact">右足<output id="labRight"></output></div>
   <div class="labContact">左足<output id="labLeft"></output></div>
-  <hr><h3>LOAD <span>推定荷重</span></h3>
+  <hr><h3>LOAD <span id="labLoadTitle">推定荷重</span></h3>
   <div id="labShare"><output id="labShareR"></output><output id="labShareL"></output></div>
   <div id="labBeam" title="推定重心から求めた左右の静的な荷重比"><i></i></div>
+  <button id="labFlight" title="次の滞空区間の中央で停止　A" hidden><svg viewBox="0 0 24 24"><path d="M2 18Q12 -4 22 18M16 18h6v-6"/></svg>次の滞空へ<output id="labDuration"></output></button>
  </aside>
  <div id="labBottom" class="glass">
   <div id="labTimeline"><div id="labTicks"></div><input type="range" aria-label="フレーム" id="labTime" min="0" max="360" step="1"></div>

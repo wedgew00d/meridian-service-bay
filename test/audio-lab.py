@@ -1,22 +1,22 @@
-"""Bounce the Web Audio graph for the ADVANCE motion in the lab."""
+"""Bounce the Web Audio graph for the RUN motion in the lab."""
 import base64, os, wave, json
 from pathlib import Path as P
 from playwright.sync_api import sync_playwright
 
-schedule='[(0,0,72)]'
+schedule='[(0,0,60)]'
 fx=P('src/input.js').read_text().split('ctx=new AudioContext();')[1].split("document.addEventListener('visibilitychange',serviceSound)")[0]
 fx=fx.replace('now=ctx.currentTime','now=at')
-env=P('src/ignition.js').read_text().split('const powerRig=')[0]+P('src/service.js').read_text().split('function makeService')[0]+P('src/score.js').read_text()+P('src/weight.js').read_text()+P('src/gait.js').read_text()+P('src/kinematics.js').read_text()
+env=P('src/ignition.js').read_text().split('const powerRig=')[0]+P('src/service.js').read_text().split('function makeService')[0]+P('src/score.js').read_text()+P('src/weight.js').read_text()+P('src/gait.js').read_text()+P('src/run.js').read_text()+P('src/kinematics.js').read_text()
 rng=P('src/geometry.js').read_text().split('let seed=')[1].split('const tau')[0]
 src='''async ()=>{
  const rate=44100,shots='''+schedule.replace('(','[').replace(')',']')+''';
  let at=0,master,swirl,serviceSound,paused=false,service={},projection={active:false,power:false,t:0};
- const ctx=new OfflineAudioContext(2,Math.round(rate*7.2),rate);
+ const ctx=new OfflineAudioContext(2,Math.round(rate*6),rate);
  let seed='''+rng+env+fx+'''
  master.gain.setTargetAtTime(.64,0,.09);
  for(const [view,t,n] of shots)for(let s=0;s<n*4;s++){
     const clock=t+s/40+1.2;
-    Object.assign(lab,{active:true,index:8,t:at,response:2,rate:1,stride:1});
+    Object.assign(lab,{active:true,index:10,t:at,response:2,rate:1,stride:1});
     service.info={active:false,u:cycleAt(clock)};
     serviceSound();
     swirl.frequency.setTargetAtTime(370+Math.cos(clock*.38)*166+Math.sin(clock*1.8)*41,at,.18);
@@ -37,8 +37,8 @@ with sync_playwright() as p:
  page=b.new_page(viewport={'width':400,'height':225})
  page.goto('about:blank')
  pcm=base64.b64decode(page.evaluate(src))
- P('../walk-frames').mkdir(exist_ok=True)
- with wave.open('../walk-frames/servo.wav','wb') as w:
+ P('../run-frames').mkdir(exist_ok=True)
+ with wave.open('../run-frames/servo.wav','wb') as w:
   w.setparams((2,2,44100,0,'NONE','NONE'))
   w.writeframes(pcm)
  b.close()

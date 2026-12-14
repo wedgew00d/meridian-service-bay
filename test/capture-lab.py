@@ -2,7 +2,7 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import time, os, subprocess, base64, sys
-out=Path(os.getenv('OUT','../walk-frames'));out.mkdir(exist_ok=True,parents=True)
+out=Path(os.getenv('OUT','../run-frames'));out.mkdir(exist_ok=True,parents=True)
 fps=int(os.getenv('FPS','15'))
 w,h=map(int,os.getenv('SIZE','640x360').split('x'))
 with sync_playwright() as pw:
@@ -12,7 +12,7 @@ with sync_playwright() as pw:
  p.goto(Path('index.html').resolve().as_uri()+'?test=1')
  p.evaluate("""()=>{let q=document.querySelector('#quality');q.value='mid';q.onchange();meridian.motion.enter()}""")
  start=time.time()
- for f in range(round(fps*7.2)):
+ for f in range(round(fps*6)):
   path=out/('%03d.jpg'%f)
   if path.exists() and not os.getenv('REDRAW'):continue
   data=p.evaluate("""t=>{labTake(t);return document.getElementById('view').toDataURL('image/jpeg',.995)}""",f/fps)
@@ -21,10 +21,10 @@ with sync_playwright() as pw:
   if f%6==0:print(f,round(time.time()-start,1),flush=True)
  b.close()
 subprocess.run([sys.executable,'test/audio-lab.py'],check=True)
-subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-i','../walk-frames/servo.wav','-af','afade=t=in:d=0.15,afade=t=out:st=6.88:d=0.32,volume=-1.4dB','-c:a','aac','-b:a','192k','-vf','scale=in_range=full:out_range=tv,fps=30,format=yuv420p','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v130.mp4'],check=True)
+subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-i','../run-frames/servo.wav','-af','afade=t=in:d=0.15,afade=t=out:st=5.68:d=0.32,volume=-1.4dB','-c:a','aac','-b:a','192k','-vf','scale=in_range=full:out_range=tv,fps=30,format=yuv420p','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v140.mp4'],check=True)
 
 # Encode offline fallback images from the WebGL frame sequence.
 if fps==15 and (w,h)==(640,360):
- Path('media/walk').mkdir(exist_ok=True)
- for f in [0,16,22,33,49,66,89]:
-  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-c:v','libwebp','-quality','90','-threads','1',f'media/walk/{f:03d}.webp'],check=True)
+ Path('media/run').mkdir(exist_ok=True)
+ for f in [0,8,20,25,31,55,68]:
+  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-c:v','libwebp','-quality','90','-threads','1',f'media/run/{f:03d}.webp'],check=True)
