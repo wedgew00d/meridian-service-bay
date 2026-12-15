@@ -487,6 +487,7 @@ function makePulses(parent){
    if(w>impact.w)impact.set(h.x-p.x,h.y,h.z-p.z,w);
    contact(h,t,fx);
   }
+  if(p.arena)wreckSparks(p,add,fx,impact);
   discharge(p,f,tip,fx,lamp,impact);
   drawBlade(p,f,fx,lamp,impact);
   if(f.wings.length)drawWings(p,f,fx);

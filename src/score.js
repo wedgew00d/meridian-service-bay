@@ -122,6 +122,9 @@ function motionSound(ctx,master,reverb,noise){
  const stream=voice('air',865,.92,-.16,.46),drone=voice('triangle',119,.69,.13,.29);
  const sweepAir=voice('air',1300,.72,-.29,.38),edgeTone=voice('triangle',650,.8,.18,.3);
  const cutBass=voice('sine',84,.72,0,.42),cutPop=voice('air',2230,1.13,.25,.51);
+ const breach=voice('triangle',903,1.8,-.14,.42),fracture=voice('air',3120,.57,.1,.5);
+ const boom=voice('sine',82,.78,0,.74),debris=voice('air',530,.53,.1,.84);
+ let lastFracture=-10,lastDetonation=-10,lastDeck=-10;
  let lastCut=null,cutAt=-10;
  let firing=null,lastShot=0,lastHit=0,previousBeam=null,readyTone=-10;
  function edge(v,at,start,end,peak,life){
@@ -155,8 +158,25 @@ function motionSound(ctx,master,reverb,noise){
   const volley=flight&&flight.combat;
   if(firing!==volley){
    firing=volley;lastShot=lastHit=0;readyTone=cutAt=-10;lastCut=null;lastAux=-10;
-   for(const v of [...shuttle,wingRush,wingChirp,pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir,sweepAir,edgeTone,cutBass,cutPop]){
+   lastFracture=lastDetonation=lastDeck=-10;
+   for(const v of [breach,fracture,boom,debris,...shuttle,wingRush,wingChirp,pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir,sweepAir,edgeTone,cutBass,cutPop]){
     v.volume.cancelScheduledValues(now);v.volume.setTargetAtTime(0,now,.006);
+   }
+  }
+  if(flight?.arena){
+   const a=flight.arena;
+   if(a.lastBreak!==lastFracture&&flight.time-a.lastBreak<.12){
+    lastFracture=a.lastBreak;
+    edge(breach,now,2010,493,.33,.19);edge(fracture,now,4070,730,.4,.18);
+   }
+   if(a.lastCrash!==lastDeck&&flight.time-a.lastCrash<.12){
+    lastDeck=a.lastCrash;
+    edge(fracture,now,1940,349,.68,.36);
+   }
+   if(a.lastBlast!==lastDetonation&&flight.time-a.lastBlast<.12){
+    lastDetonation=a.lastBlast;
+    edge(boom,now,134,37,1.1,.79);edge(debris,now,1270,107,.91,1.22);
+    edge(breach,now+.015,1090,103,.27,.31);
    }
   }
   if(volley&&volley.auxBeat!==lastAux){

@@ -39,6 +39,17 @@ with sync_playwright() as pw:
  p.mouse.move(890,365);p.mouse.down();s=step(.64)
  assert s['attackHeld'] and s['auxShots']==6 and label()=='fan'
  step(.9);p.mouse.up();s=step(1.5)
+ # In the live drill the third echo finishes the target. The final
+ # trail runs out without registering another hit against the wreck.
+ assert s['echoHits']==3 and s['fanHits']==6 and s['beamHits']==1,s
+ assert s['arena']['kills']==1 and s['arena']['units'][2]['hp']==0 and s['auxShots']==10
+ p.select_option('#pilotCourse','training')
+ assert not step()['arena']
+ k.press('r');k.press('y');k.press('y');s=step(.42)
+ assert s['focus']==2 and s['distance']>=72
+ p.mouse.move(890,365);p.mouse.down();s=step(.64)
+ assert s['attackHeld'] and s['auxShots']==6 and label()=='fan'
+ step(.9);p.mouse.up();s=step(1.5)
  assert s['echoHits']==4 and s['fanHits']==6 and s['beamHits']==1,s
  for w,h in [(844,390),(390,844),(320,568)]:
   p.set_viewport_size(dict(width=w,height=h))

@@ -72,7 +72,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck light plume air finish optics service propulsion range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view range-view kite pulse-view gamepad input')
+           'illumination deck light plume air finish optics service propulsion range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view range-view kite wreck pulse-view gamepad input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -102,30 +102,43 @@ lab_stills = [(0, '全景', 'AT–12 S　飛行装備'), (1, '背面', '上昇�
               (2, '連動', '背部の二波の間に腰部が連動'), (3, '格闘', 'サーベルで斬り上げる'),
               (4, '照射', '装甲を開いてチャージを解放'), (5, '背部', 'S 型の背面と推進部'),
               (6, '展開', '六枚のフィンから誘導レーザーを放つ')]
-lab_tiles = []
-for i, (frame, label, caption) in enumerate(lab_stills, 1):
-    src = image(P(f'media/fit-s/{frame:03d}.webp'))
-    checked = ' checked' if i == 1 else ''
-    lab_tiles.append(
-        f'<input type="radio" id="cut{i}" name="still" aria-label="{caption}"{checked}>'
-        f'<label for="cut{i}"><b>{i:02d}</b><span>{label}</span></label>'
-        f'<figure><img src="{src}" alt="{caption}" width="640" height="360">'
-        f'<figcaption><time>{i:02d} / 07</time>{caption}</figcaption></figure>'
-    )
-lab_body = preview_body.replace('\n'.join(shots), '\n'.join(lab_tiles))
-lab_body = lab_body.replace('COLD START', 'FLIGHT DECK').replace('起動映像の静止画', '装備の静止画')
-lab_body = lab_body.replace('/meridian-service-bay/?openExternalBrowser=1', '/meridian-service-bay/motion.html?openExternalBrowser=1')
+drill_stills = [(0, '接近', 'AT–12 S　撃破演習'), (1, '連動', '連射しながら姿勢を崩す'),
+                (2, '追撃', '格闘圏で溜め斬りへ移行'), (3, '斬撃', '撃破した機体が床面へ'),
+                (4, '分離', 'デッキに衝突して装甲が分離'), (5, '転進', '残煙の中で次の機体を捕捉'),
+                (6, '照射', '横ステップで滑走しながら照射')]
+
+
+def flight_gallery(directory, stills, subject):
+    lab_tiles = []
+    for i, (frame, label, caption) in enumerate(stills, 1):
+        src = image(P(f'media/{directory}/{frame:03d}.webp'))
+        checked = ' checked' if i == 1 else ''
+        lab_tiles.append(
+            f'<input type="radio" id="cut{i}" name="still" aria-label="{caption}"{checked}>'
+            f'<label for="cut{i}"><b>{i:02d}</b><span>{label}</span></label>'
+            f'<figure><img src="{src}" alt="{caption}" width="640" height="360">'
+            f'<figcaption><time>{i:02d} / 07</time>{caption}</figcaption></figure>'
+        )
+    lab_body = preview_body.replace('\n'.join(shots), '\n'.join(lab_tiles))
+    lab_body = lab_body.replace('COLD START', 'FLIGHT DECK').replace('起動映像の静止画', subject + 'の静止画')
+    lab_body = lab_body.replace('/meridian-service-bay/?openExternalBrowser=1', '/meridian-service-bay/motion.html?openExternalBrowser=1')
+    return lab_body
+
+
+lab_body = flight_gallery('drill', drill_stills, '撃破演習')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.18.0', 'AT-12 FLIGHT DECK · v1.18.0', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.19.0', 'AT-12 FLIGHT DECK · v1.19.0', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
-assert 'AT–12 S　飛行装備' in motion
+assert 'AT–12 S　撃破演習' in motion
 output('motion.html', motion)
 replay = motion.replace('data-lab="1"', 'data-lab="1" data-beam-demo="1"', 1)
 assert replay != motion
 output('replay.html', replay)
 
 fitting = motion.replace('data-lab="1"', 'data-lab="1" data-fit="1"', 1)
+fitting = fitting.replace(lab_body, flight_gallery('fit-s', lab_stills, '装備'), 1)
+assert 'AT–12 S　飛行装備' in fitting
 fitting = fitting.replace('/meridian-service-bay/motion.html?', '/meridian-service-bay/motion.html?fit=0&amp;')
 assert fitting != motion
 output('fitting.html', fitting)

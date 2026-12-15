@@ -1,7 +1,7 @@
 // Keep the clip inspector's clock, settings and manual joint overrides intact.
 const pilotOptions=new URLSearchParams(location.search);
 const skinId=Number(pilotOptions.get('skin'));
-const cockpit={skin:[116,117,118].includes(skinId)?skinId:118,sculpt:pilotOptions.get('skin')!=='116',fullMotion:!['115','114','base'].includes(pilotOptions.get('pose')),actionPose:!['base','114'].includes(pilotOptions.get('pose')),dynamicPose:pilotOptions.get('pose')!=='base',support:pilotOptions.get('support')!=='0',fastAir:pilotOptions.get('air')!=='base',demoMode:pilotOptions.get('demo'),demo:!!document.documentElement.dataset.beamDemo,chargeEnabled:true,rapid:true,facing:'auto',active:false,keys:new Set(),touch:new Map(),view:0};
+const cockpit={skin:[116,117,118].includes(skinId)?skinId:118,sculpt:pilotOptions.get('skin')!=='116',fullMotion:!['115','114','base'].includes(pilotOptions.get('pose')),actionPose:!['base','114'].includes(pilotOptions.get('pose')),dynamicPose:pilotOptions.get('pose')!=='base',support:pilotOptions.get('support')!=='0',fastAir:pilotOptions.get('air')!=='base',drill:pilotOptions.get('training')!=='1',demoMode:pilotOptions.get('demo')||'break',demo:!!document.documentElement.dataset.beamDemo,chargeEnabled:true,rapid:true,facing:'auto',active:false,keys:new Set(),touch:new Map(),view:0};
 const pilotNames={blade:'格闘',beam:'収束砲',quick:'急加速',step:'ステップ',float:'フワステ',coast:'慣性ジャンプ',hover:'ホバー',glide:'高速ホバー',turn:'旋回',lift:'上昇噴射',idle:'待機',walk:'歩行',run:'走行',boost:'ブースト',brake:'制動',launch:'踏み切り',
  rise:'上昇',apex:'頂点',fall:'降下',land:'着地',dash:'空中噴射',limit:'移動限界'};
 const pilotBindings={KeyA:'back',ArrowLeft:'back',KeyD:'go',ArrowRight:'go',ShiftLeft:'run',ShiftRight:'run',Space:'jump',KeyX:'boost'};
@@ -63,18 +63,18 @@ function pilotHUD(){
   $('pilotMotion').setAttribute('aria-pressed',String(cockpit.motion));
  }
  label('pilotRange',p.field?'EN '+Math.round(p.fuel*100).toString().padStart(3,'0'):p.z.toFixed(1)+' m');
- label('pilotTitle',p.field?(cockpit.demo?'DEMO  /  AUTO':'FLIGHT DECK'):'PILOT MODE');
+ label('pilotTitle',p.field?(cockpit.demo?'DEMO  /  AUTO':p.arena?'撃破演習':'無限訓練'):'PILOT MODE');
  label('runLabel',p.field?'急加速':'走行');
  if(p.field){
   const f=p.combat,recent=p.time-f.contact;
   label('poseLabel',p.fullMotion?'新':p.actionPose?'前':'旧');
   $('pilotPose').setAttribute('aria-pressed',String(p.fullMotion));
   $('pilotDemo').setAttribute('aria-pressed',String(cockpit.demo));
-  label('demoLabel',cockpit.demo?'操縦へ':'実演');
+  label('demoLabel',cockpit.demo?'操縦へ':cockpit.demoMode==='break'?'撃破実演':cockpit.demoMode==='burn'?'照射実演':'実演');
   const inertia=cockpit.demoMode==='inertia';
-  const parallel=cockpit.demo&&(inertia||!cockpit.demoMode||cockpit.demoMode==='action');
+  const parallel=cockpit.demo&&(drillTape(cockpit.demoMode)||inertia||!cockpit.demoMode||cockpit.demoMode==='action');
   $('pilotReel').hidden=!parallel;$('pilotRate').hidden=parallel;
-  label('pilotReel',inertia?'格闘へ':'機動へ');
+  label('pilotReel',cockpit.demoMode==='break'?'照射へ':inertia||cockpit.demoMode==='burn'?'格闘へ':'機動へ');
   label('auxLabel',f.support?'ON':'OFF');
   const link=activeWing(f),fire=$('pilotFire');
   if(fire.dataset.link!==link)fire.dataset.link=link;
@@ -152,9 +152,12 @@ function pilotFrame(){
 function stopDemo(){
  if(!cockpit.demo)return;
  cockpit.demo=false;
+ // Take over a running tape at the current pose. Training stays infinite.
+ if(lab.pilot?.field&&cockpit.drill&&!lab.pilot.arena)openDrill(lab.pilot);
  if(lab.pilot?.combat)clearCharge(lab.pilot.combat);
 }
-const pilotTapes=new Map([['inertia',inertiaTape],['action',actionTape],['fan',fanTape],['relay',relayTape],['sky',skyTape],
+const drillTape=name=>name==='break'||name==='burn';
+const pilotTapes=new Map([['break',breakTape],['burn',burnTape],['inertia',inertiaTape],['action',actionTape],['fan',fanTape],['relay',relayTape],['sky',skyTape],
  ['flow',flowTape],['blade',bladeTape],['beam',beamTape],['pulse',pulseTape],['facing',facingTape]]);
 function pilotUpdate(dt){
  if(fitting.active)return tickFit(dt);
@@ -183,11 +186,14 @@ function installFlightRig(ratio=lab.ratio){
  const profile=at12Profile(ratio,cockpit.field&&cockpit.skin===118);
  lab.ratio=ratio;lab.rig=createBiped(T,profile);lab.apply=bindAtlas(T,profile);
 }
-function pilotReset(){
+function pilotReset(recording=null){
  pilotClear();cockpit.tick=0;
- const auto=new URLSearchParams(location.search).get('free')!=='1';
+ const auto=cockpit.demo||drillTape(recording)||pilotOptions.get('free')!=='1';
  lab.pilot=cockpit.field?rangeState(lab.rig.profile.scale,auto?0:-1,lab.rig.profile.slim):pilotState(lab.rig.profile.scale);
  if(cockpit.field){
+  const finite=recording?drillTape(recording):cockpit.demo?drillTape(cockpit.demoMode):cockpit.drill;
+  if(finite)openDrill(lab.pilot);
+  $('pilotCourse').value=lab.pilot.arena?'field':'training';
   lab.pilot.verticalPose=pilotOptions.get('pose')!=='117';lab.pilot.fullMotion=cockpit.fullMotion;lab.pilot.actionPose=cockpit.actionPose;
   lab.pilot.dynamicPose=cockpit.dynamicPose;lab.pilot.poseMix=+cockpit.dynamicPose;
   lab.pilot.form={};lab.pilot.pose=rangePose(lab.pilot,0,0);
@@ -241,6 +247,7 @@ function pilotPause(value=!paused){
 }
 function pilotFocus(id){
  const p=lab.pilot;
+ if(id>=0&&!kiteLive(p,id))return;
  // Manual release stays free. A deliberate pick beyond the normal range
  // is kept until the player brings it into range or chooses another one.
  p.autoFocus=id>=0;
@@ -274,14 +281,18 @@ function pilotChange(action){
   if(cockpit.demo){cockpit.demoTime=0;pilotReset()}
   pilotHUD();return;
  }
- if(cockpit.field&&(action==='reel'||action==='action'||action==='inertia')){
-  cockpit.demoMode=action==='reel'?(cockpit.demoMode==='inertia'?'action':'inertia'):action;
+ if(drillTape(action)&&cockpit.field){
+  cockpit.demoMode=action;cockpit.drill=true;cockpit.support=true;
+ }
+ if(cockpit.field&&(drillTape(action)||action==='reel'||action==='action'||action==='inertia')){
+  cockpit.demoMode=action==='reel'?({break:'burn',burn:'action',inertia:'action'}[cockpit.demoMode]||'inertia'):action;
   cockpit.demo=true;cockpit.demoTime=0;cockpit.rapid=cockpit.chargeEnabled=true;
   pilotReset();return;
  }
  if(action==='demo'&&cockpit.field){
   if(cockpit.demo)stopDemo();
   else{
+   if(drillTape(cockpit.demoMode))cockpit.drill=true;
    cockpit.demo=true;cockpit.demoTime=0;
    cockpit.rapid=true;cockpit.chargeEnabled=true;pilotReset();
   }
@@ -291,7 +302,9 @@ function pilotChange(action){
  if(cockpit.field&&(action==='lock'||action==='cycle')){
   const p=lab.pilot;
   if(action==='cycle'&&p.focus<0)return;
-  const next=action==='lock'&&p.focus>=0?-1:action==='cycle'?(p.lastFocus+1)%kiteNames.length:p.lastFocus;
+  const next=action==='lock'&&p.focus>=0?-1:action==='cycle'?nextKite(p,p.lastFocus):
+   kiteLive(p,p.lastFocus)?p.lastFocus:nearestKite(p);
+  if(next<0&&p.focus<0)return;
   pilotFocus(next);return;
  }
  if(action==='charge'&&cockpit.field){
@@ -330,7 +343,7 @@ function pilotChange(action){
 function pilotKey(e){
  if(fitting.active)return fitKey(e);
  if(e.altKey||e.ctrlKey||e.metaKey||e.target===$('pilotCourse'))return;
- const k=(cockpit.field?rangeBindings:pilotBindings)[e.code],action={Digit3:cockpit.field?'fit':null,Digit1:cockpit.field?'action':null,Digit2:cockpit.field?'inertia':null,KeyK:cockpit.field?'pose':null,KeyO:cockpit.field?'aux':null,KeyH:cockpit.field?'air':null,KeyI:cockpit.field?'demo':null,KeyJ:cockpit.field?'charge':null,KeyU:cockpit.field?'rate':null,KeyN:cockpit.field?'facing':null,KeyT:cockpit.field?'lock':null,KeyY:cockpit.field?'cycle':null,Escape:'lab',KeyP:'lab',KeyQ:cockpit.field?null:'view',KeyF:'view',KeyB:'course',KeyG:'motion',KeyV:'trail',KeyR:'reset',KeyL:'ratio',KeyM:'sound',KeyC:'pause',Enter:'pause'}[e.code];
+ const k=(cockpit.field?rangeBindings:pilotBindings)[e.code],action={Digit5:cockpit.field?'burn':null,Digit4:cockpit.field?'break':null,Digit3:cockpit.field?'fit':null,Digit1:cockpit.field?'action':null,Digit2:cockpit.field?'inertia':null,KeyK:cockpit.field?'pose':null,KeyO:cockpit.field?'aux':null,KeyH:cockpit.field?'air':null,KeyI:cockpit.field?'demo':null,KeyJ:cockpit.field?'charge':null,KeyU:cockpit.field?'rate':null,KeyN:cockpit.field?'facing':null,KeyT:cockpit.field?'lock':null,KeyY:cockpit.field?'cycle':null,Escape:'lab',KeyP:'lab',KeyQ:cockpit.field?null:'view',KeyF:'view',KeyB:'course',KeyG:'motion',KeyV:'trail',KeyR:'reset',KeyL:'ratio',KeyM:'sound',KeyC:'pause',Enter:'pause'}[e.code];
  if(!k&&!action)return;
  e.preventDefault();
  if(e.repeat)return;
@@ -358,7 +371,13 @@ function setupPilot(){
  $('cockpit').addEventListener('pointerdown',e=>{
   if(!e.target.closest('[data-action="fit"],[data-action="aux"],[data-action="air"],[data-action="pose"],[data-action="reel"],[data-action="demo"],[data-action="sound"],[data-action="pause"],[data-action="motion"],[data-action="trail"]'))stopDemo();
  },true);
- $('pilotCourse').onchange=e=>{if(cockpit.active)switchCourse(e.target.value==='field')};
+ $('pilotCourse').onchange=e=>{
+  if(!cockpit.active)return;
+  const key=e.target.value;e.target.blur();stopDemo();
+  if(key==='replay'||key==='burn'){pilotChange(key==='burn'?'burn':'break');return}
+  if(key!=='lane')cockpit.drill=key==='field';
+  switchCourse(key!=='lane');
+ };
  $('openPilot').onclick=enterPilot;
  for(const b of document.querySelectorAll('#cockpit [data-action]'))b.onclick=()=>{b.blur();pilotChange(b.dataset.action)};
  for(const b of document.querySelectorAll('#cockpit [data-key]')){
@@ -389,7 +408,7 @@ function setupPilot(){
 function pilotInfo(){
  if(!cockpit.active)return {active:false};
  const p=lab.pilot;
- return {active:true,paused,t:p.time,z:p.z,velocity:p.v,height:p.pose.walk.jump?.height||0,
+ return {active:true,arena:drillInfo(p),paused,t:p.time,z:p.z,velocity:p.v,height:p.pose.walk.jump?.height||0,
   fullMotion:p.fullMotion,reel:cockpit.demoMode||'action',actionPose:p.actionPose,cutStage:p.combat?.blade?.stage,heavyCut:p.combat?.blade?.heavy,dynamicPose:p.dynamicPose,fanHits:p.combat?.fanHits,echoHits:p.combat?.echoHits,
   equipped:!!p.kit,sculpt:cockpit.sculpt,skin:cockpit.skin,rig:lab.rig.profile.id,verticalPose:p.verticalPose,fit:fitting.active?fitting.index:null,fitZoom:fitting.active?fitting.zoom:null,field:!!p.field,fastAir:!!p.fastAir,support:!!p.combat?.support,auxShots:p.combat?.auxShots,auxHits:p.combat?.auxHits,auxFlying:p.combat?.wings.length,auxKind:activeWing(p.combat),attackKind:p.combat?.kind,near:p.field?bladeTarget(p):-1,
   stage:p.combat?.blade?.stage,heavy:!!p.combat?.blade?.heavy,swings:p.combat?.swings,
@@ -401,7 +420,7 @@ function pilotTake(t,sequence){
  if(!cockpit.active)enterPilot();
  cockpit.record=true;
  const n=Math.round(t*120);
- if(!cockpit.tick||n<cockpit.tick||cockpit.tape!==tape){pilotReset();cockpit.tape=tape}
+ if(!cockpit.tick||n<cockpit.tick||cockpit.tape!==tape){pilotReset(sequence||'legacy');cockpit.tape=tape}
  while(cockpit.tick<n){
   if(cockpit.field)rangeAdvance(lab.pilot,tape(cockpit.tick++),rangeStep);
   else pilotAdvance(lab.pilot,pilotTape(cockpit.tick++),pilotStep);

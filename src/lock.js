@@ -7,8 +7,17 @@ function kiteAt(id,t){
  if(id===1)return {x:42+14*Math.sin(.55*t),z:-19+21*Math.cos(.55*t),y:9+3.7*Math.sin(.85*t+.61),bank:.24*Math.cos(.55*t)};
  return {x:-47-14*Math.cos(.68*t),z:-12+19*Math.sin(.51*t),y:10+4.4*Math.cos(.92*t),bank:-.26*Math.sin(.68*t)};
 }
+function kiteLive(p,id){return id>=0&&id<kiteNames.length&&!p.arena?.units[id].dead}
+function kiteGuide(p,id){return p.arena?drillPoint(p,id,p.time):kiteAt(id,p.time)}
+function nextKite(p,id){
+ for(let n=1;n<=kiteNames.length;n++){
+  const i=(id+n)%kiteNames.length;
+  if(kiteLive(p,i))return i;
+ }
+ return -1;
+}
 function kiteRange(p,id=p.focus){
- const a=kiteAt(id,p.time);
+ const a=kiteGuide(p,id);
  return Math.hypot(a.x-p.x,a.z-p.z);
 }
 // One-click acquisition uses the same horizontal range as the HUD.
@@ -16,12 +25,15 @@ function kiteRange(p,id=p.focus){
 function nearestKite(p){
  let best=-1,min=Infinity;
  for(let id=0;id<kiteNames.length;id++){
+  if(!kiteLive(p,id))continue;
   const distance=kiteRange(p,id);
   if(distance<min){best=id;min=distance}
  }
  return best;
 }
 function selectKite(p,id,snap=false){
+ if(id>=0&&!kiteLive(p,id))return;
+ if(p.arena)p.arena.transfer=-1;
  // Let the pilot read a new contact before turning back into a long dash.
  if(id!==p.focus)p.faceHold=(id>=0&&!snap) ? .42 : 0;
  p.focus=id;p.steer=p.turn=p.panBias=0;
@@ -29,13 +41,13 @@ function selectKite(p,id,snap=false){
  if(id<0)return;
  p.lastFocus=id;
  if(snap){
-  const a=kiteAt(id,p.time);
+  const a=kiteGuide(p,id);
   p.yaw=p.camYaw=Math.atan2(a.x-p.x,a.z-p.z);
   p.lockMix=1;
  }
 }
 function trackKite(p,i,dt){
- const a=kiteAt(p.focus,p.time),x=a.x-p.x,z=a.z-p.z;
+ const a=kiteGuide(p,p.focus),x=a.x-p.x,z=a.z-p.z;
  const d=Math.hypot(x,z),heading=d>.01?Math.atan2(x,z):p.yaw;
  const err=arcDelta(heading-p.yaw);
  if(p.faceHold>0&&Math.abs(err)>.18)p.faceHold=Math.max(p.faceHold,.19);
@@ -87,22 +99,24 @@ function orbitClearance(p,a,dt){
 // Crossing the end of the visible set wraps to the other side of the pilot.
 function kiteDirection(p,sign){
  const bearing=id=>{
-  const a=kiteAt(id,p.time);
+  const a=kiteGuide(p,id);
   return Math.atan2(a.x-p.x,a.z-p.z);
  };
  const from=p.focus>=0?bearing(p.focus):p.yaw;
  let best=-1,angle=Infinity;
  for(let id=0;id<kiteNames.length;id++){
+  if(!kiteLive(p,id))continue;
   if(id===p.focus)continue;
   const delta=sign*arcDelta(from-bearing(id));
   const distance=delta<0?delta+2*Math.PI:delta;
   if(distance<angle){angle=distance;best=id}
  }
- return best;
+ return best<0?p.focus:best;
 }
 // Acquisition is intentionally sticky. Crossing a closer drone at speed
 // cannot steal a valid lock. Use separate loss and reacquisition thresholds.
 function assistKite(p,dt){
+ if(p.arena?.transfer>=0)return;
  if(p.focus>=0){
   const far=kiteRange(p)>92;
   if(!far)p.farPick=false;
@@ -112,7 +126,8 @@ function assistKite(p,dt){
  }
  let best=-1,score=Infinity;
  for(let id=0;id<kiteNames.length;id++){
-  const a=kiteAt(id,p.time),dx=a.x-p.x,dz=a.z-p.z;
+  if(!kiteLive(p,id))continue;
+  const a=kiteGuide(p,id),dx=a.x-p.x,dz=a.z-p.z;
   const range=Math.hypot(dx,dz),angle=Math.abs(arcDelta(Math.atan2(dx,dz)-p.yaw));
   if(range>76||angle>.66)continue;
   const cost=angle+range*.006;

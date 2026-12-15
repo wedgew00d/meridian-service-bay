@@ -100,6 +100,7 @@ function buildRange(){
   if(pulseSource.w>.001)c+=vec3(.04,.36,.89)*pulseLight(pulseSource,pos,n,.022)*grainBounce;
   for(int j=0;j<3;j++){
    vec3 b=kiteSpots[j];
+   if(b.z<0.)continue;
    vec2 offset=p-b.xy;
    float radius=length(offset);
    c*=1.-.58*exp(-.055*radius*radius);

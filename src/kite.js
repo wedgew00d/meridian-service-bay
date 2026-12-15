@@ -2,8 +2,10 @@
 // No extra image loads. The hull participates in the same reflected view.
 function buildKites(horizon,material){
  const paint=0xf45b16,flank=0xf1a348,hull=0x252e39;
+ uniforms.kiteHeat={value:kiteNames.map(()=>new T.Vector4())};
  const mat=material(`
  uniform vec3 kiteSpots[3];
+ uniform vec4 kiteHeat[3];
  void main(){
   vec3 n=normalize(nrm),v=normalize(cameraPosition-pos);
   vec3 key=normalize(vec3(-.46,.87,-.38));
@@ -14,25 +16,37 @@ function buildKites(horizon,material){
   c+=env*(.07+.24*rim+step(.5,code)*.19)+spec*1.52;
   if(code>2.5)c=base*(code<4.?1.85:code<5.?4.5:8.);
   if(code>5.5)c=base*(1.6+.13*sin(tm*19.))*(.7+.3*abs(dot(v,n)));
-  float highlight=0.;
+  float highlight=0.,heat=0.;
   for(int j=0;j<3;j++){
    vec3 spot=kiteSpots[j];
+   vec4 fire=kiteHeat[j];
+   vec3 ds=pos-fire.xyz;
+   heat=max(heat,fire.w*(1.-smoothstep(1.25,5.9,length(ds))));
    if(spot.z>.5&&distance(pos.xz+yardOffset,spot.xy)<8.)highlight=1.;
   }
   if(highlight<.5)c=mix(c,vec3(.58,.71,.86)*dot(c,vec3(.32,.55,.13)),.68)*.79;
+  if(heat>.01){
+   float vent=smoothstep(.22,.9,heat)*(.62+rim*.79);
+   c+=vec3(1.5,.18,.013)*heat*(vent+.59*step(2.5,code));
+   c+=vec3(.89,.31,.047)*max(0.,heat-1.)*(.6+rim);
+  }
   if(pulseContact.w>.001)c+=vec3(1.46,.40,.05)*pulseLight(pulseContact,pos,n,.105)*(.5+1.55*rim);
   float fog=1.-exp(-.004*max(0.,length(cameraPosition-pos)-27.));
   gl_FragColor=vec4(mix(c,vec3(.095,.16,.23),fog),1.);
  }`);
- begin();
+ const cuts=[],split=()=>cuts.push(geo.i.length);
+ begin();split();
  // Suspended optical drum with a recessed luminous iris.
  shell(0,0,0,4.46,1.88,3.15,hull,1,.33);
  shell(0,.15,.02,3.44,2.53,2.61,iron,1,.25);
+ split();
  shell(0,1.18,-.1,2.33,.49,2.32,silver,0,.18);
  shell(0,1.48,.09,.96,.18,1.91,paint);
+ split();
  for(const [z,r,d,c,k] of [[1.44,1.19,.34,steel,1],[1.69,1.08,.26,ink,1],[1.84,.93,.12,lamp,4],[1.94,.79,.15,black,1],[2.04,.59,.12,red,4],[2.12,.36,.14,0xffdf92,5]])
   bar([0,0,z-d/2],[0,0,z+d/2],r,c,k,24);
  for(const s of [-1,1])local(0,0,0,0,0,0,()=>{
+  split();
   // Radiator gills, segmented brow and outrigger trim.
   beam([.54,1.05,1.65],[1.42,.87,1.72],.19,.27,silver,2);
   for(let j=0;j<4;j++){
@@ -44,15 +58,19 @@ function buildKites(horizon,material){
   shell(1.84,.14,.32,1.03,2.23,2.62,paint,0,.21);
   shell(1.82,.16,1.67,.73,.94,.22,black,1);
   for(let j=-1;j<=1;j++)box(1.82,.16+j*.26,1.8,.43,.09,.06,j?flank:cool,4);
+  split();
   // Split wing with raised outer vanes and a titanium spar.
   beam([1.45,.11,0],[4.62,1.21,-.67],.71,1.29,hull,1);
   beam([2.1,.41,.6],[4.94,1.54,-.24],.42,.62,paint);
   beam([2.35,.18,.77],[4.22,.93,.34],.08,.1,lamp,4);
+  split();
   loft([paint,flank,paint,paint,hull,paint,paint,paint],[
    [1.02,1.47,2.53,-.94,4.43],[1.49,1.43,2.25,-1,4.55],[2.58,.53,1.53,-1.24,5.11],[2.83,.21,.81,-1.44,5.24]]);
   shell(4.98,2.48,-.45,.26,.19,.17,lamp,4);
+  split();
   beam([1.48,-.26,-.21],[3.45,-1.65,-1.14],.56,1.4,steel,1);
   beam([2.15,-.45,.35],[3.91,-1.79,-.27],.38,.87,paint);
+  split();
   local(3.28,-.2,-.3,.12,0,.13,()=>{
    tube(0,0,0,.84,1.41,hull,1,12,.97);
    tube(0,.65,0,1.04,.26,silver,2,12);
@@ -65,21 +83,27 @@ function buildKites(horizon,material){
    bar([0,.07,.83],[0,.07,.97],.33,black,1,12);
    bar([0,.07,.97],[0,.07,1.02],.19,cool,5,12);
   });
+  split();
   for(let j=0;j<4;j++)box(1.64,.66-j*.32,-1.54,.81,.13,.14,steel,1);
   beam([1.04,.58,-1.46],[1.45,2.19,-2.15],.21,.51,iron,1);
   box(1.46,2.24,-2.15,.19,.17,.22,lamp,4);
  },s);
+ split();
  const first=finish('KITE 01',horizon,mat);
- return kiteNames.map((name,id)=>{
+ const kites=kiteNames.map((name,id)=>{
   const mesh=id?first.clone():first;
   if(id)horizon.add(mesh);
   mesh.name=name;
   return mesh;
  });
+ kites.wrecks=makeWrecks(horizon,first.geometry,cuts,material);
+ return kites;
 }
 function flyKites(p){
  const deck=cockpit.yard;
  for(const [id,hull] of deck.kites.entries()){
+  const u=p.arena?.units[id],dead=u?.dead;
+  hull.visible=!dead?.burst;
   const a=dronePoint(p,id),dx=p.x-a.x,dz=p.z-a.z;
   const t=kiteClock(p,id,p.time),dt=t-p.combat.stops[id];
   const punch=(.39+.84*Math.sin(dt*32))*Math.exp(-dt*13);
@@ -87,8 +111,22 @@ function flyKites(p){
   hull.position.set(a.x,a.y,a.z);
   hull.rotation.set(.08*Math.cos(t+id)-punch*.22-ring*.085,Math.atan2(dx,dz),
    a.bank+punch*.22*p.combat.kicks[id]+ring*.05,'YXZ');
-  deck.beacons[id].set(a.x,a.z,id===p.focus?1:0);
+  if(u){
+   const age=p.time-u.hit,contact=u.recoil*Math.sin(20*age)*Math.exp(-age*7.9);
+   if(dead){
+    hull.rotation.copy(wreckAngles(dead,p.time));
+   }else{
+    hull.rotation.z+=u.roll*contact*2.36;
+    hull.rotation.x+=u.nod*contact*1.65;
+    hull.rotation.y+=u.roll*contact*.74;
+   }
+  }
+  uniforms.kiteHeat.value[id].set(a.x-p.x,a.y,a.z-p.z,!u?0:dead?
+   Math.max(0,1.18+2.64*gaitEase((p.time-dead.blast+.185)/.185)-9*Math.max(0,p.time-dead.blast)):
+   u.heat+(p.time<u.until?.33+.11*Math.cos(p.time*19):0));
+  deck.beacons[id].set(a.x,a.z,dead?-1:id===p.focus?1:0);
  }
+ deck.kites.wrecks(p);
 }
 // Use the rendered hull, including the clearance manoeuvre of unselected
 // drones. Picking is in CSS pixels regardless of the WebGL render scale.
@@ -103,7 +141,7 @@ function projectKites(p){
   const y=depth>0?(1-q.y)*innerHeight/2:innerHeight*.44;
   const scale=focal/Math.max(1,depth);
   const w=Math.min(innerWidth*.22,4.75*scale+15),h=Math.min(innerHeight*.22,2.6*scale+16);
-  const visible=depth>1&&x>=0&&x<innerWidth&&y>=0&&y<innerHeight;
+  const visible=kiteLive(p,id)&&depth>1&&x>=0&&x<innerWidth&&y>=0&&y<innerHeight;
   return {id,x,y,depth,dir,scale,w,h,visible};
  });
 }
@@ -144,11 +182,12 @@ function syncKiteHUD(p){
  if(!pad)label($('courseHint'),active?'右クリックで指定・送り　右長押しで解除':'右クリックで指定・最寄り　右ドラッグで視点移動');
  cycle.disabled=!active;
  for(let i=0;i<3;i++){
-  const a=kiteAt(i,p.time),marker=$('blip'+i);
+  const a=kiteGuide(p,i),marker=$('blip'+i);
+  marker.hidden=!kiteLive(p,i);
   marker.style.left=(50+a.x/fieldLimit*41)+'%';marker.style.top=(50+a.z/fieldLimit*41)+'%';
   marker.classList.toggle('chosen',i===p.focus);
  }
- projectKites(p);kiteHover(p);
+ projectKites(p);kiteHover(p);syncDrillHUD(p);
  scope.hidden=!active;
  if(!active)return;
  const {depth,dir,x:left,y:top,scale}=cockpit.spots[p.focus];
@@ -157,8 +196,31 @@ function syncKiteHUD(p){
  scope.classList.toggle('edge',edge);
  scope.style.setProperty('--bearing',dir<0?'180deg':'0deg');
  scope.style.left=Math.max(36,Math.min(innerWidth-36,left))+'px';
- scope.style.top=Math.max(68,Math.min(innerHeight-62,top))+'px';
+ scope.style.top=Math.max(68,Math.min(innerHeight-(p.arena?82:62),top))+'px';
  scope.style.width=size+'px';
  label($('kiteName'),kiteNames[p.focus]);
  label($('kiteMeters'),kiteRange(p).toFixed(1)+' m');
+}
+function syncDrillHUD(p){
+ const a=p.arena,u=a&&p.focus>=0?a.units[p.focus]:null;
+ const scope=$('kiteScope'),note=$('killNote'),dt=a?p.time-a.lastKill:99;
+ const broken=u&&p.time<u.until;
+ const write=(name,s)=>{const el=$(name);if(el.textContent!==s)el.textContent=s};
+ $('integrity').hidden=!u;
+ scope.classList.toggle('broken',!!broken);
+ write('drillScore',a?'撃破 / '+String(a.kills).padStart(2,'0'):'FD / 208 M');
+ note.hidden=dt>1.14;
+ if(!note.hidden){
+  write('victim',kiteNames[a.victim]);
+  note.style.opacity=gaitEase(dt/.07)*gaitEase((1.14-dt)/.32);
+ }
+ if(!u)return;
+ const stability=broken?(u.until-p.time)/breakWindow:u.strain/kiteLimit;
+ $('integrityHP').style.setProperty('--fill',100*u.hp/kiteHP+'%');
+ $('strain').style.setProperty('--fill',100*stability+'%');
+ write('hpValue',String(u.hp));
+ write('strainValue',broken?(u.until-p.time).toFixed(1)+'s':Math.floor(100*stability)+'%');
+ if(broken){
+  $('pulseHit').hidden=false;write('pulseHit','BREAK');
+ }
 }

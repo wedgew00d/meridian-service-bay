@@ -15,7 +15,7 @@ with sync_playwright() as pw:
  page.on('pageerror',lambda e:errors.append(str(e)))
  page.on('console',lambda m:errors.append(m.text[:500]) if m.type=='error' else None)
  page.goto(url)
- assert page.evaluate('meridian.version')=='1.18.0'
+ assert page.evaluate('meridian.version')=='1.19.0'
  def save(name,image):
   raw=base64.b64decode(image.split(',')[1])
   im=Image.open(io.BytesIO(raw)).convert('RGB')

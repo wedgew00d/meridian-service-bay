@@ -319,10 +319,33 @@
 #cockpit.field #pilotFire[data-link=echo]::before{content:"ECHO ×4";color:#ffdb89}
 #cockpit.field #pilotFire[data-link=close]::before{content:"VULCAN"}
 @media(max-width:660px){#cockpit.field #pilotFire[data-link]:not([data-link=""])::before{font-size:9px;bottom:calc(100% + 3px)}}
+/* Keep the lock centre free. The two rails are anchored under the range. */
+#integrity{position:absolute;top:calc(100% + 9px);left:50%;width:144px;transform:translateX(-50%);color:#ffcc83;background:linear-gradient(110deg,#06131ff2,#0b152bd9);padding:4px 7px 5px;font:700 10px/1.24 monospace}
+#integrity>div{display:grid;grid-template-columns:23px auto 26px;gap:3px;align-items:center}
+#integrity i{height:4px;background:linear-gradient(90deg,currentColor var(--fill),#50626c98 var(--fill));display:block}
+#integrity>div+div{color:#92e9ff}
+#integrity b{font:inherit;text-align:right;color:inherit}
+#kiteScope.broken #integrity>div+div{color:#ff8560}
+#kiteScope.broken svg{color:#ff8656}
+#kiteScope.broken:not(.edge) #pulseHit{background:#ffb063;color:#211713;letter-spacing:.05em;border-color:#fff7dc}
+#cockpit #killNote:not([hidden]){position:absolute;left:50%;top:19%;display:flex;transform:translateX(-50%);align-items:center;gap:15px;padding:6px 24px;font:700 14px/1.2 monospace;letter-spacing:.22em;color:#ffe0ac;border-block:1px solid #ffb6519c;background:linear-gradient(90deg,transparent,#1c1821ee 21% 79%,transparent);pointer-events:none}
+#killNote small{color:white;font:11px monospace;letter-spacing:.13em}
+#courseBox i[hidden],#cockpit:not(.field) #killNote{display:none!important}
+@media(max-height:485px),(max-width:600px){
+ #integrity{width:121px;padding:2px 5px;font-size:9px;line-height:1.18}
+ #integrity i{height:3px}
+ #integrity>div{grid-template-columns:20px auto 24px}
+ #cockpit #killNote:not([hidden]){top:27%;font-size:12px}
+}
+@media(max-width:660px) and (max-height:490px){
+ #cockpit.field .pbrand{display:block;top:calc(var(--top) + 55px);left:calc(var(--x) + 54px)}
+ #cockpit.field .pbrand small,#courseBox>div+div{display:none}
+ #cockpit.field .pbrand .courseSelect{font-size:10px;min-height:30px}
+}
 </style>
 <section id="cockpit" hidden aria-label="AT-12 操縦">
- <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.18.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
- <div id="courseBox"><div class="map"><div id="radarUnit"></div><i id="blip0"></i><i id="blip1"></i><i id="blip2"></i></div><div><small>FD / 208 M</small><output id="course"></output></div></div>
+ <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.19.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">撃破演習　208 m</option><option value="training">無限訓練　208 m</option><option value="replay">撃破実演　4</option><option value="burn">照射実演　5</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
+ <div id="courseBox"><div class="map"><div id="radarUnit"></div><i id="blip0"></i><i id="blip1"></i><i id="blip2"></i></div><div><small id="drillScore">FD / 208 M</small><output id="course"></output></div></div>
  <span class="kitePick" id="pick0" hidden aria-hidden="true"><b>KITE 01</b></span>
  <span class="kitePick" id="pick1" hidden aria-hidden="true"><b>KITE 02</b></span>
  <span class="kitePick" id="pick2" hidden aria-hidden="true"><b>KITE 03</b></span>
@@ -336,8 +359,9 @@
   <button id="pilotAux" data-action="aux" title="連動弾　O　連射中に自動発射　30 m 以内で腰部バルカン、72 m 未満で滞空弾、72 m 以上で誘導レーザー" aria-pressed="true">連動<span id="auxLabel">ON</span><kbd>O</kbd></button>
   <button id="pilotPose" data-action="pose" title="機動姿勢の比較　K　新 v1.18 / 前 v1.15　実演中は先頭から再生、C で一時停止中は同じ瞬間で比較" aria-pressed="true">姿勢<span id="poseLabel">新</span><kbd>K</kbd></button>
   <button id="pilotFit" data-action="fit" title="機体と武装を展示　3">装備<kbd>3</kbd></button>
-  <button id="pilotDemo" data-action="demo" title="実演　I　1 格闘 / 2 機動　操作で操縦に戻る" aria-pressed="false"><span id="demoLabel">実演</span><kbd>I</kbd></button>
+  <button id="pilotDemo" data-action="demo" title="実演　I　4 撃破 / 5 照射 / 1 格闘 / 2 機動　操作で操縦に戻る" aria-pressed="false"><span id="demoLabel">実演</span><kbd>I</kbd></button>
  </div>
+ <div id="killNote" hidden><small id="victim"></small><b>撃破</b></div>
  <div id="kiteScope" hidden>
   <svg viewBox="0 0 100 100" aria-hidden="true">
    <path d="M12 31V24H24M76 24H88V31M88 69V76H76M24 76H12V69" stroke-width="2"/>
@@ -345,6 +369,7 @@
    <path d="M10 46V54M90 46V54M50 7V12M50 88V93" stroke-width="1.5"/>
    <path d="M46 16H54L50 21Z" fill="currentColor" stroke="none"/>
   </svg>
+  <div id="integrity" hidden><div><span>HP</span><i id="integrityHP"></i><b id="hpValue"></b></div><div><span>姿勢</span><i id="strain"></i><b id="strainValue"></b></div></div>
   <span id="pulseHit" hidden></span>
   <div class="readout"><b id="kiteName"></b><span id="kiteMeters"></span><span id="cutCue"></span></div>
  </div>

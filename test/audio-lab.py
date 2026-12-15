@@ -36,7 +36,9 @@ src='''async ()=>{
 }'''
 travel=os.getenv('TAPE')=='inertia'
 tape=os.getenv('TAPE','action')
-assert tape in ('inertia','action','relay','fan','lift','cross')
+assert tape in ('break','burn','inertia','action','relay','fan','lift','cross')
+if tape in ('break','burn'):
+ src=src.replace('const pil=rangeState()',P('src/encounter.js').read_text()+'\n const pil=rangeState(6.4,0,true);openDrill(pil);pil.autoFocus=true')
 if tape in ('lift','cross'):
  env=P('src/fitting.js').read_text().split('const fitting=')[0]
  src=src.replace('const pil=rangeState()',env+'const pil=rangeState()')

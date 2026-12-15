@@ -26,7 +26,7 @@ function setRange(field){
  lastShadow=-1000;
 }
 function rangeCamera(p,film){
- const t=p.time,y=p.camYaw,fx=cockpit.motion?1:0;
+ const t=p.time,y=p.camYaw+(p.arena?.watchYaw||0),fx=cockpit.motion?1:0;
  const recoil=fx*p.impulse*(1-Math.exp(-p.impulseAge*55))*Math.exp(-p.impulseAge*6);
  const land=fx*p.hit*Math.sin(29*p.land)*Math.exp(-9*p.land);
  const brake=fx*p.stopPower*Math.sin(19*p.stopAge)*Math.exp(-6.4*p.stopAge);
@@ -70,6 +70,11 @@ function rangeCamera(p,film){
   const beat=Math.sin(54*age)*Math.exp(-age*21);
   cam.rotateX(.008*brake-.013*land-.0044*beat);
   cam.rotateZ(.002*beat);
+  if(p.arena){
+   const t=p.time-p.arena.lastBlast;
+   cam.rotateX(.013*Math.sin(36*t)*Math.exp(-t*9));
+   cam.rotateZ(.008*Math.sin(28*t)*Math.exp(-t*11));
+  }
   const ray=p.combat.beam;
   if(ray?.start){
    const age=(ray.tick-beamDelay)*rangeStep;
