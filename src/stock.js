@@ -34,19 +34,30 @@ function pressTools(){
 }
 // An object-space proximity field sampled above the surface, at two radii.
 // R,G = full machine; B,A = exposed frame. Generated once, no readback.
-function proximity(unit){
+function proximity(unit,skin){
  const X=144,Y=192,Z=80,plane=X*Y,size=plane*Z;
  const near=new Uint8Array(size),bare=new Uint8Array(size),data=new Uint8Array(4*size);
  const a=V(),b=V(),c=V();
- unit.root.traverse(m=>{
-   if(!m.isMesh)return;
+ const raster=m=>{
+   if(!m.isMesh||m.userData.poseLink)return;
+   const ranges=skin&&m.parent===unit.skins?m.geometry.userData.ranges:null;
+   let part=0;
    const {attributes:at,index}=m.geometry;
    function project(v,i){
      v.fromBufferAttribute(at.position,i);
-     if(m.parent===unit.head)v.multiply(unit.head.scale).add(unit.head.position);
+     if(m.parent===unit.head){
+       // Authored coordinates only. Entering the viewer in mid-air must
+       // not bake the current height or head turn into the cached field.
+       if(skin)v.set(v.x*.819,11.003+v.y*.926,.232+v.z*.865);
+       else v.multiply(unit.head.scale).add(unit.head.position);
+     }
      v.multiplyScalar(14);v.x+=72;v.y+=10;v.z+=40;
    }
    for(let q=0;q<index.count;q+=3){
+     if(ranges?.length){
+      while(part+1<ranges.length&&q>=ranges[part+1].start)part++;
+      if(isFlightPanel(ranges[part].key))continue;
+     }
      const i=index.getX(q);
      if(at.kind.getX(i)>2)continue;
      project(a,i);project(b,index.getX(q+1));project(c,index.getX(q+2));
@@ -60,7 +71,9 @@ function proximity(unit){
        }
      }
    }
- });
+ };
+ unit.root.traverse(raster);
+ if(skin)skin.root.traverse(raster);
  const tmp=new Uint8Array(size);
  function blur(src,stride,dst){
    const step=stride*2;

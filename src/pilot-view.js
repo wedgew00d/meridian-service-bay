@@ -1,6 +1,6 @@
 // Keep the clip inspector's clock, settings and manual joint overrides intact.
 const pilotOptions=new URLSearchParams(location.search);
-const cockpit={fullMotion:!['115','114','base'].includes(pilotOptions.get('pose')),actionPose:!['base','114'].includes(pilotOptions.get('pose')),dynamicPose:pilotOptions.get('pose')!=='base',support:pilotOptions.get('support')!=='0',fastAir:pilotOptions.get('air')!=='base',demoMode:pilotOptions.get('demo'),demo:!!document.documentElement.dataset.beamDemo,chargeEnabled:true,rapid:true,facing:'auto',active:false,keys:new Set(),touch:new Map(),view:0};
+const cockpit={sculpt:pilotOptions.get('skin')!=='116',fullMotion:!['115','114','base'].includes(pilotOptions.get('pose')),actionPose:!['base','114'].includes(pilotOptions.get('pose')),dynamicPose:pilotOptions.get('pose')!=='base',support:pilotOptions.get('support')!=='0',fastAir:pilotOptions.get('air')!=='base',demoMode:pilotOptions.get('demo'),demo:!!document.documentElement.dataset.beamDemo,chargeEnabled:true,rapid:true,facing:'auto',active:false,keys:new Set(),touch:new Map(),view:0};
 const pilotNames={blade:'格闘',beam:'収束砲',quick:'急加速',step:'ステップ',float:'フワステ',coast:'慣性ジャンプ',hover:'ホバー',glide:'高速ホバー',turn:'旋回',lift:'上昇噴射',idle:'待機',walk:'歩行',run:'走行',boost:'ブースト',brake:'制動',launch:'踏み切り',
  rise:'上昇',apex:'頂点',fall:'降下',land:'着地',dash:'空中噴射',limit:'移動限界'};
 const pilotBindings={KeyA:'back',ArrowLeft:'back',KeyD:'go',ArrowRight:'go',ShiftLeft:'run',ShiftRight:'run',Space:'jump',KeyX:'boost'};
@@ -18,6 +18,7 @@ function pilotClear(keepTape=false){
 }
 function pilotCamera(){
  const p=lab.pilot,j=p.pose.walk.jump,film=cockpit.record;
+ if(fitting.active)return fitCamera();
  if(p.field)return rangeCamera(p,film);
  const az=film?-.99+.94*gaitEase((p.time-.46)/3.33):cockpit.az;
  const el=film?.04-.13*gaitEase(p.time/3):cockpit.el;
@@ -33,6 +34,7 @@ function pilotCamera(){
  uniforms.shotFocus.value=d;dirty=true;
 }
 function pilotHUD(){
+ if(fitting.active)return;
  const p=lab.pilot,state=p.field?rangeStatus(p):pilotStatus(p),speed=Math.abs(p.v)*3.6;
  const label=(id,str)=>{if($(id).textContent!==str)$(id).textContent=str};
  const dive=p.field&&divingBeam(p),cut=p.combat?.blade;
@@ -154,6 +156,7 @@ function stopDemo(){
 const pilotTapes=new Map([['inertia',inertiaTape],['action',actionTape],['fan',fanTape],['relay',relayTape],['sky',skyTape],
  ['flow',flowTape],['blade',bladeTape],['beam',beamTape],['pulse',pulseTape],['facing',facingTape]]);
 function pilotUpdate(dt){
+ if(fitting.active)return tickFit(dt);
  if(cockpit.demo&&cockpit.field){
   if(pilotPad.holds.size||Math.hypot(pilotPad.side,pilotPad.forward,pilotPad.turn)>.12)stopDemo();
   else{
@@ -184,16 +187,21 @@ function pilotReset(){
   lab.pilot.dynamicPose=cockpit.dynamicPose;lab.pilot.poseMix=+cockpit.dynamicPose;
   lab.pilot.form={};lab.pilot.pose=rangePose(lab.pilot,0,0);
   lab.pilot.backSocket=dorsalSocket;
-  lab.pilot.combat.support=cockpit.support;lab.pilot.fastAir=cockpit.fastAir;lab.pilot.facing=cockpit.facing;lab.pilot.socket=pulseSocket;lab.pilot.auxSocket=shoulderSocket;lab.pilot.combat.rapid=cockpit.rapid;lab.pilot.combat.chargeEnabled=cockpit.chargeEnabled}
+  lab.pilot.combat.support=cockpit.support;lab.pilot.fastAir=cockpit.fastAir;lab.pilot.facing=cockpit.facing;lab.pilot.socket=pulseSocket;lab.pilot.auxSocket=shoulderSocket;lab.pilot.combat.rapid=cockpit.rapid;lab.pilot.combat.chargeEnabled=cockpit.chargeEnabled;
+  if(pilotOptions.get('kit')!=='0'||fitting.active)attachKit(lab.pilot);
+ }
  if(cockpit.field&&auto){cockpit.view=0;lab.pilot.autoFocus=true}
  paused=false;prev=performance.now();pilotFrame();
 }
 function enterPilot(field){
  if(cockpit.active)return;
- if(!lab.active)enterLab();
+ const direct=!lab.active;
+ if(direct)enterLab();
  if(!lab.active)return;
  if(typeof field!=='boolean')field=new URLSearchParams(location.search).get('lane')!=='1';
- cockpit.prior={...lab};cockpit.paused=paused;
+ cockpit.prior={...lab};
+ if(direct&&field&&pilotOptions.get("legs")!=="100")labProfile(1.16);
+ cockpit.paused=paused;
  cockpit.env=['airModel','atmo','rig'].map(k=>[k,uniforms[k].value]);
  for(const [k] of cockpit.env)uniforms[k].value=1;
  Object.assign(lab,{index:16,lock:true,rate:1,exhaust:true,wash:true});
@@ -212,6 +220,7 @@ function switchCourse(field){
  pilotReset();
 }
 function exitPilot(bay=false){
+ if(fitting.active)closeFit();
  stopDemo();
  if(!cockpit.active)return;
  pilotClear();cockpit.active=false;cockpit.record=false;delete lab.pilot;setRange(false);
@@ -222,6 +231,7 @@ function exitPilot(bay=false){
 }
 function pilotPause(value=!paused){
  if(!cockpit.active)return;
+ if(fitting.active){paused=value;prev=performance.now();fitLabels();return}
  pilotClear(cockpit.demo);paused=value;prev=performance.now();pilotHUD();dirty=true;
 }
 function pilotFocus(id){
@@ -234,6 +244,7 @@ function pilotFocus(id){
  selectKite(p,id);cockpit.look=0;pilotFrame();
 }
 function pilotChange(action){
+ if(action==='fit'&&cockpit.field){fitNew(0);return}
  if(action==='pose'&&cockpit.field){
   cockpit.fullMotion=lab.pilot.fullMotion=!cockpit.fullMotion;
   cockpit.actionPose=lab.pilot.actionPose=true;
@@ -313,8 +324,9 @@ function pilotChange(action){
  if(cockpit.active)pilotHUD();
 }
 function pilotKey(e){
+ if(fitting.active)return fitKey(e);
  if(e.altKey||e.ctrlKey||e.metaKey||e.target===$('pilotCourse'))return;
- const k=(cockpit.field?rangeBindings:pilotBindings)[e.code],action={Digit1:cockpit.field?'action':null,Digit2:cockpit.field?'inertia':null,KeyK:cockpit.field?'pose':null,KeyO:cockpit.field?'aux':null,KeyH:cockpit.field?'air':null,KeyI:cockpit.field?'demo':null,KeyJ:cockpit.field?'charge':null,KeyU:cockpit.field?'rate':null,KeyN:cockpit.field?'facing':null,KeyT:cockpit.field?'lock':null,KeyY:cockpit.field?'cycle':null,Escape:'lab',KeyP:'lab',KeyQ:cockpit.field?null:'view',KeyF:'view',KeyB:'course',KeyG:'motion',KeyV:'trail',KeyR:'reset',KeyL:'ratio',KeyM:'sound',KeyC:'pause',Enter:'pause'}[e.code];
+ const k=(cockpit.field?rangeBindings:pilotBindings)[e.code],action={Digit3:cockpit.field?'fit':null,Digit1:cockpit.field?'action':null,Digit2:cockpit.field?'inertia':null,KeyK:cockpit.field?'pose':null,KeyO:cockpit.field?'aux':null,KeyH:cockpit.field?'air':null,KeyI:cockpit.field?'demo':null,KeyJ:cockpit.field?'charge':null,KeyU:cockpit.field?'rate':null,KeyN:cockpit.field?'facing':null,KeyT:cockpit.field?'lock':null,KeyY:cockpit.field?'cycle':null,Escape:'lab',KeyP:'lab',KeyQ:cockpit.field?null:'view',KeyF:'view',KeyB:'course',KeyG:'motion',KeyV:'trail',KeyR:'reset',KeyL:'ratio',KeyM:'sound',KeyC:'pause',Enter:'pause'}[e.code];
  if(!k&&!action)return;
  e.preventDefault();
  if(e.repeat)return;
@@ -337,9 +349,10 @@ function pilotKey(e){
  pilotKeys();
 }
 function setupPilot(){
+ setupFit();
  setupRange();
  $('cockpit').addEventListener('pointerdown',e=>{
-  if(!e.target.closest('[data-action="aux"],[data-action="air"],[data-action="pose"],[data-action="reel"],[data-action="demo"],[data-action="sound"],[data-action="pause"],[data-action="motion"],[data-action="trail"]'))stopDemo();
+  if(!e.target.closest('[data-action="fit"],[data-action="aux"],[data-action="air"],[data-action="pose"],[data-action="reel"],[data-action="demo"],[data-action="sound"],[data-action="pause"],[data-action="motion"],[data-action="trail"]'))stopDemo();
  },true);
  $('pilotCourse').onchange=e=>{if(cockpit.active)switchCourse(e.target.value==='field')};
  $('openPilot').onclick=enterPilot;
@@ -374,7 +387,7 @@ function pilotInfo(){
  const p=lab.pilot;
  return {active:true,paused,t:p.time,z:p.z,velocity:p.v,height:p.pose.walk.jump?.height||0,
   fullMotion:p.fullMotion,reel:cockpit.demoMode||'action',actionPose:p.actionPose,cutStage:p.combat?.blade?.stage,heavyCut:p.combat?.blade?.heavy,dynamicPose:p.dynamicPose,fanHits:p.combat?.fanHits,echoHits:p.combat?.echoHits,
-  field:!!p.field,fastAir:!!p.fastAir,support:!!p.combat?.support,auxShots:p.combat?.auxShots,auxHits:p.combat?.auxHits,auxFlying:p.combat?.wings.length,auxKind:activeWing(p.combat),attackKind:p.combat?.kind,near:p.field?bladeTarget(p):-1,
+  equipped:!!p.kit,sculpt:cockpit.sculpt,fit:fitting.active?fitting.index:null,fitZoom:fitting.active?fitting.zoom:null,field:!!p.field,fastAir:!!p.fastAir,support:!!p.combat?.support,auxShots:p.combat?.auxShots,auxHits:p.combat?.auxHits,auxFlying:p.combat?.wings.length,auxKind:activeWing(p.combat),attackKind:p.combat?.kind,near:p.field?bladeTarget(p):-1,
   stage:p.combat?.blade?.stage,heavy:!!p.combat?.blade?.heavy,swings:p.combat?.swings,
   cutHits:p.combat?.cutHits,chargedCuts:p.combat?.chargedCuts,cutTarget:p.combat?.cutTarget,cancels:p.combat?.cancels,demo:!!cockpit.demo,quickCount:p.quickCount,attackHeld:!!p.combat?.wasHeld,chargeEnabled:p.combat?.chargeEnabled,charge:p.combat?.chargeTicks/chargeLimit,beams:p.combat?.beams,beamHits:p.combat?.beamHits,beamTarget:p.combat?.beam?.target,beamDive:!!(p.field&&divingBeam(p)),beamSlide:!!(p.field&&isBraced(p.combat)&&p.combat.beam.slide),beamLevel:p.combat?.beam?beamLevel((p.combat.beam.tick-beamDelay)*rangeStep):0,power:p.combat?.power,rapid:p.combat?.rapid,shots:p.combat?.shots,chain:p.combat?.chain,streakShots:p.combat?.run,impactHold:!!p.field&&p.time-p.combat.accent<hitHold,hits:p.combat?.hits,rounds:p.combat?.rounds.length,hitId:p.combat?.lastId,focus:p.focus,assist:!!p.autoFocus,autoJet:!!p.autoJet,distance:p.focus>=0?kiteRange(p):null,sustained:!!p.sustain,gamepad:pilotPad.name,tilt:p.tiltCam,arc:p.arc,canFloat:p.stepOpen&&p.fuel>=hopCost,vx:p.vx,vz:p.vz,vy:p.vy,motion:cockpit.motion,x:p.x,yaw:p.yaw,bodyYaw:p.field?bodyYaw(p):p.yaw,facing:p.facing,energy:p.fuel,trail:uniforms.trailCount.value,
   state:p.field?rangeStatus(p):pilotStatus(p),ratio:lab.ratio,view:cockpit.view,steps:p.stepCount,landings:p.landings,low:[lab.frame.contacts[-1].low,lab.frame.contacts[1].low]};

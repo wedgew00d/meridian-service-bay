@@ -17,6 +17,8 @@ with sync_playwright() as pw:
  def shot(name):
   if os.getenv('SHOTS'):
    run('pilotRender()');p.screenshot(path='../shots/'+name+'.png')
+ assert step()['ratio']==1.16
+ k.press('l');assert step()['ratio']==1
  k.press('l')
  assert step()['ratio']==1.16
  for key,want in [('a',90),('d',-90),('s',180)]:

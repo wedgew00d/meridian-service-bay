@@ -35,7 +35,9 @@ src='''async ()=>{
  return btoa(str);
 }'''
 travel=os.getenv('TAPE')=='inertia'
-if travel:src=src.replace('actionTape(tick++)','inertiaTape(tick++)')
+tape=os.getenv('TAPE','action')
+assert tape in ('inertia','action','relay','fan')
+src=src.replace('actionTape(tick++)',tape+'Tape(tick++)')
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv("CHROME","/tmp/chromium"),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
  page=b.new_page(viewport={'width':400,'height':225})

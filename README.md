@@ -1,10 +1,55 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.16.0　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
+**v1.17.0　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
 
 同梱の `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
+
+## v1.17.0　AT–12 L の飛行外装と武装
+
+[格納庫で見る](fitting.html)　·　[操縦する](motion.html)　·　[実演動画](media/Meridian-v1170.mp4)　·　[目標画](ref/AT12-v1170.md)　·　[静止モデル](model/Meridian-AT12-v1170.glb)
+
+![同じポーズ、同じ装備、同じ脚長での比較。左が従来の外装、右が飛行外装](media/Meridian-v1170-body.jpg)
+
+操縦画面の **装備** または **3** で展示へ。格納庫で全身を見渡し、下の章を選ぶと実戦時の入力を使った接写に切り替わる。PC ではドラッグとホイール、タッチでは一本指で回転、二本指で拡大縮小。**R** または右下の矢印で視点を戻す。
+
+| 展示中の操作 | 動作 |
+|---|---|
+| 1～6 または左右キー | 全景・主射撃・格闘・腰部・背部・フィン |
+| C またはスペース | 一時停止と再生。下のバーで時間を指定 |
+| K または「外装」 | 同じ時刻の旧外装と新外装を比較。選択は操縦へ引き継ぐ |
+| V または「武装」 | 展示中の武装モデルだけを表示・非表示。発光や軌跡の位置も比較できる |
+| Esc または「操縦へ」 | 直前のプレイか実演に復帰。手動操作の押しっぱなし入力は解除 |
+
+操縦席を直接開くと脚長＋16％で開始する。**L** で切替可能。モーションラボ経由では選択中の長さを引き継ぐ。操縦中の **K** は従来の姿勢比較。既存の格納庫の整備シーケンスとモーションラボは元の外装を維持した。[元の外装・武装なし・標準脚で試す](motion.html?skin=116&kit=0&legs=100)。
+
+右前腕に連射とチャージ照射を統合し、右手にサーベルを装備。連打中の接敵で勝手に格闘に移行しない。照射に使うチャージを格闘圏で解放すると、その手で溜め斬りに移れる。近距離で腰部の左右がせり出し、中距離では背部の内外ポッドが4発ずつ、遠距離ではフィンが三対展開する。連動射撃は引き続き標準でオン。
+
+### 再現と検証
+
+Node.js と Python 3 の環境で `npm install`、`python build.py` を実行する。HTML はすべて単体で動作する。WebGL 2 または JavaScript が使えない閲覧環境向けに展示と操縦に7枚の静止画を内蔵。
+
+```sh
+node test/kit.js
+node test/action.js
+node test/strike-reach.js
+python test/fitting.py
+python test/lab-offline.py
+python build.py --flight-glb
+```
+
+ブラウザ検証と GLB 再出力には Python 版 Playwright と Chromium を用意し、環境変数 CHROME にブラウザの実行ファイルを指定する。GLB は展示姿勢をメートル単位で出力した形状確認用。シャーシ、外装、装備の3グループで、色・金属度・粗さ・発光・マーキングを保持する。リグ、時間変化、格納庫、ゲーム専用の塗膜表現は HTML で確認できる。
+
+映像を再収録する場合は、さらに FFmpeg、NumPy、Noto Sans CJK JP、DejaVu Sans を使う。次の例は各出力先が空の状態から始める。
+
+```sh
+OUT=../stills python test/showcase.py
+OUT=../take python test/capture-kit.py
+for n in fan relay action; do TAPE=$n OUT=../sound/$n python test/audio-lab.py; done
+python test/package-kit.py ../stills ../take ../sound
+python build.py
+```
 
 ## v1.16.0　三連斬りの重心移動と機動時の踏ん張り
 

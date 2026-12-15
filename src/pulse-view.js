@@ -357,11 +357,11 @@ function makePulses(parent){
  // silhouette from the main cyan line. Preserve positions after impact.
  const wingCore=[5.2,2.3,.35],coral=[4.9,.30,.085],wingRose=[4.8,.13,.88],peach=[5.2,1.12,.50];
  // The short accents read as alternating flashes even against the bright sky.
- // The glow follows the shoulder while the streak is already in world space.
+ // The glow follows the moving casing while the streak is already in world space.
  function drawClose(p,b,age,fx){
   const gain=fx?1:.62;
   if(age<.127){
-   const tip=shoulderSocket(p,b.dir,lab.frame);
+   const tip=p.auxSocket(p,b.dir,lab.frame);
    const flash=(1-gaitEase((age-.014)/.113))*gain;
    add(tip,tip,2.36,1,gold,.82*flash);
    add(tip,tip,.98,1,hot,2*flash);
@@ -451,7 +451,7 @@ function makePulses(parent){
   count=0;
   const lamp=uniforms.pulseSource.value,impact=uniforms.pulseContact.value;
   lamp.w=impact.w=0;
-  const tip=f.raise>.02?pulseSocket(p,lab.frame):null;
+  const tip=f.raise>.02?(p.fireSocket||pulseSocket)(p,lab.frame):null;
   if(tip){
    const w=gaitEase(f.raise),flare=Math.exp(-age*44);
    const level=fx?1:.44;

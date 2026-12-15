@@ -8,6 +8,7 @@ import zlib
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--png', action='store_true', help='embed the original goal PNG for lossless comparisons')
+parser.add_argument('--flight-glb', action='store_true', help='export a static AT-12 L inspection mesh instead of building the WebGL client')
 args = parser.parse_args()
 
 
@@ -71,7 +72,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck light plume air finish optics service propulsion range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range kinematics rig-at12 lab pilot-view range-view kite pulse-view gamepad input')
+           'illumination deck light plume air finish optics service propulsion range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range kinematics rig-at12 kit kit-model flight-skin fitting lab pilot-view range-view kite pulse-view gamepad input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -80,41 +81,51 @@ for key, path in [('BOUNCE_DATA', 'bounce.rgba'), ('GLOSS_DATA', 'probes.rgba'),
                   ('PLUME_RLE', 'plume.rle')]:
     assert build.count(key) == 1, key
     build = build.replace(key, encoded(zlib.compress(P('lighting', path).read_bytes(), 9)))
+if args.flight_glb:
+    build += '\n' + text('tools/export-flight.js')
 cmd = 'bin/esbuild' if P('bin/esbuild').exists() else 'node_modules/.bin/esbuild' + ('.cmd' if os.name == 'nt' else '')
 js = subprocess.check_output([cmd, '--bundle', '--minify', '--target=es2020', '--legal-comments=none'],
                              input=build.encode()).decode()
 licenses = text('node_modules/three/LICENSE') + '\nfflate 0.8.2\n' + text('FFLATE-LICENSE.txt')
 page = text('src/page.html').replace('/*PREVIEW_CSS*/', preview_css).replace('<!-- PREVIEW -->', preview_body)
-page = page.replace('<div id="stick"', text('src/lab.html') + text('src/pilot.html') + '<div id="stick"')
+page = page.replace('<div id="stick"', text('src/lab.html') + text('src/pilot.html') + text('src/fitting.html') + '<div id="stick"')
 page = page.replace('/*BOOT*/', text('src/boot.js'))
 page = page.replace('REFIMAGE', image(P('ref/Meridian-01_Hangar.png' if args.png else 'ref/Meridian-01_Hangar.webp')))
 page = page.replace('/*BUNDLE*/', '\n/*\n' + licenses + '\n*/\n' + js.replace('</script', r'<\/script'))
+if args.flight_glb:
+    from tools.flight_glb import export
+    export(page)
+    raise SystemExit
 output('index.html', page)
-# The cockpit opens on actual frames of the same motion in script-free readers.
-# Its seven time codes come from the 30 Hz WebGL take in test/capture-lab.py.
-lab_stills = [(14, '待機', '背面から見た構え'), (49, '加速', '空中で前傾して急接近'),
-              (65, '初段', '腰を落として横一閃'), (74, '返し', '片膝を引き上げて斬り上げる'),
-              (80, '跳躍', '空中で脚を入れ替える'), (88, '三段', '逆脚に着地して叩き下ろす'),
-              (134, '解放', '踏み込んで溜め斬り')]
+# Matching WebGL captures in script-free readers, shared by both entry points.
+lab_stills = [(0, '全景', 'AT–12　飛行装備'), (1, '連射', '右前腕のパルスガントレット'),
+              (2, '照射', '装甲を開いてチャージを解放'), (3, '格闘', 'サーベルで斬り上げる'),
+              (4, '腰部', '左右にせり出す腰部バルカン'), (5, '背部', '二段で開く滞空弾ポッド'),
+              (6, '展開', '六枚のフィンから誘導レーザーを放つ')]
 lab_tiles = []
 for i, (frame, label, caption) in enumerate(lab_stills, 1):
-    src = image(P(f'media/cuts/{frame:03d}.webp'))
-    checked = ' checked' if i == 3 else ''
+    src = image(P(f'media/fit/{frame:03d}.webp'))
+    checked = ' checked' if i == 1 else ''
     lab_tiles.append(
         f'<input type="radio" id="cut{i}" name="still" aria-label="{caption}"{checked}>'
         f'<label for="cut{i}"><b>{i:02d}</b><span>{label}</span></label>'
         f'<figure><img src="{src}" alt="{caption}" width="640" height="360">'
-        f'<figcaption><time>{frame/30:04.1f} s</time>{caption}</figcaption></figure>'
+        f'<figcaption><time>{i:02d} / 07</time>{caption}</figcaption></figure>'
     )
 lab_body = preview_body.replace('\n'.join(shots), '\n'.join(lab_tiles))
-lab_body = lab_body.replace('COLD START', 'FLIGHT DECK').replace('起動映像の静止画', '全身動作の静止画')
+lab_body = lab_body.replace('COLD START', 'FLIGHT DECK').replace('起動映像の静止画', '装備の静止画')
 lab_body = lab_body.replace('/meridian-service-bay/?openExternalBrowser=1', '/meridian-service-bay/motion.html?openExternalBrowser=1')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.16.0', 'AT-12 FLIGHT DECK · v1.16.0', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.17.0', 'AT-12 FLIGHT DECK · v1.17.0', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
-assert '腰を落として横一閃' in motion
+assert 'AT–12　飛行装備' in motion
 output('motion.html', motion)
 replay = motion.replace('data-lab="1"', 'data-lab="1" data-beam-demo="1"', 1)
 assert replay != motion
 output('replay.html', replay)
+
+fitting = motion.replace('data-lab="1"', 'data-lab="1" data-fit="1"', 1)
+fitting = fitting.replace('/meridian-service-bay/motion.html?', '/meridian-service-bay/motion.html?fit=0&amp;')
+assert fitting != motion
+output('fitting.html', fitting)

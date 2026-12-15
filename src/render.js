@@ -52,6 +52,7 @@ atmosphere.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({vertexS
 const optics=makeOptics();
 const bay=construct(),legacyHead=buildLegacyAtlas(),model=buildAtlas();
 const works=fitout(bay);
+const flightKit=makeLoadout(),flightSkin=makeFlightSkin();
 const legacyRoot=legacyHead.parent;
 const restMatrix=new T.Matrix4().makeRotationY(-model.root.rotation.y);
 for(const [key,value] of Object.entries({
@@ -64,6 +65,7 @@ function assignFinish(legacy){
  model.root.traverse(obj=>{if(obj.isMesh){obj.material=legacy?surface:metalFinish;obj.layers.enable(1)}});
 }
 assignFinish(false);
+for(const group of [flightKit.root,flightSkin.root])group.traverse(m=>{if(m.isMesh)m.material=metalFinish});
 let revision='full';
 function setVariant(next){
  uniforms.strip.value=Number(next==='frame');
@@ -112,6 +114,7 @@ function animate(t){
  uniforms.bridgeLamp.value.copy(crane.position).add(_v.set(0,13.9,1.8));
  cart.rotation.y=Math.cos(t*.201-1.4)<0?-1.57:1.57;
  service.update(t);pack.update();
+ if(lab.pilot?.field)flightKit.sync(lab.pilot,lab.frame);
 }
 function sync(){
  cam.updateProjectionMatrix();cam.updateMatrixWorld();
@@ -119,7 +122,7 @@ function sync(){
 }
 function render(t,force=false){
  animate(t);sync();updateWake(lab.pilot);renderer.info.reset();
- const field=lab.pilot?.field&&cockpit.yard,world=field?field.yard:scene;
+ const field=lab.pilot?.field&&!lab.pilot.fitHangar&&cockpit.yard,world=field?field.yard:scene;
  lamps.visible=false;
  if(force||lab.active||Math.abs(t-lastShadow)>.158){
    lastShadow=t;

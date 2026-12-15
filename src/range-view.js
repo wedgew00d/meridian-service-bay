@@ -12,9 +12,9 @@ function syncTrail(p){
 function setRange(field){
  if(field){
   cockpit.yard??=buildRange();
-  cockpit.yard.yard.add(model.root,pack.root);
+  cockpit.yard.yard.add(model.root,pack.root,flightKit.root,flightSkin.root);
  }else if(cockpit.yard){
-  scene.add(model.root,pack.root);model.root.rotation.y=.414;
+  flightKit.root.removeFromParent();flightSkin.root.removeFromParent();scene.add(model.root,pack.root);model.root.rotation.y=.414;
  }
  // Move the light frustum up without changing the sun angle or shadow texel size.
  lampCam.position.y=34+(field?12:0);

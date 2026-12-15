@@ -142,7 +142,9 @@ function sampleCut(p){
  const reach=(b.heavy?15.8:b.stage===3?12.9:11.5)*gaitEase(b.tick/10)*release;
  const tip={x:base.x+vx*reach,y:base.y+vy*reach,z:base.z+vz*reach};
  const first=b.tick===b.hit&&!b.scored;
- f.ribbon.push({id:b.id,base,tip,t:p.time,heavy:b.heavy,
+ // The grip defines reach. The visible edge starts at the moving hilt.
+ const visibleBase=p.edgeSocket?p.edgeSocket(p,b,tip,release):base;
+ f.ribbon.push({id:b.id,base:visibleBase,tip,t:p.time,heavy:b.heavy,
   intensity:release*(.28+.72*gaitSat(1-Math.abs(b.tick-b.hit)/(span+4)))});
  if(!first)return;
  b.scored=true;
@@ -252,7 +254,7 @@ function chargeTick(p,i){
 }
 function releaseBeam(p){
  const f=p.combat,b=f.beam;
- const tip=p.socket?p.socket(p):{x:p.x,y:p.y+9,z:p.z};
+ const tip=p.fireSocket?p.fireSocket(p):p.socket?p.socket(p):{x:p.x,y:p.y+9,z:p.z};
  b.start=tip;b.target=b.lock;
  if(b.lock>=0)b.end=dronePoint(p,b.lock);
  else{
@@ -333,7 +335,7 @@ function emitBeam(p){
  // Save the origin and axis only on emission. Detached fronts cannot
  // snap back to the moving hand or chase a different target.
  if(waveTicks.includes(b.tick-beamDelay)){
-  const origin=!b.waves.length?b.start:p.socket?p.socket(p):{x:p.x,y:p.y+9,z:p.z};
+  const origin=!b.waves.length?b.start:p.fireSocket?p.fireSocket(p):p.socket?p.socket(p):{x:p.x,y:p.y+9,z:p.z};
   const end=b.target>=0?dronePoint(p,b.target):b.end;
   b.waves.push({origin,end,birth:p.time});
  }
@@ -357,7 +359,7 @@ function driveAction(p,input,dt){
 function launchPulse(p,action){
  const f=p.combat;
  f.run=p.time-f.report>.255?1:f.run+1;
- const from=p.socket?p.socket(p):{x:p.x,y:9+p.y,z:p.z};
+ const from=p.fireSocket?p.fireSocket(p):p.socket?p.socket(p):{x:p.x,y:9+p.y,z:p.z};
  let dx=Math.sin(bodyYaw(p)),dz=Math.cos(bodyYaw(p)),dy=-.025;
  if(p.focus>=0){
   const a=dronePoint(p,p.focus);
@@ -374,7 +376,11 @@ function launchPulse(p,action){
  const bend=pulseBend({x:dx/len,y:dy/len,z:dz/len},p.focus<0?48:len,f.shots+1,f.run);
  f.rounds.push({...from,bend,origin:from,id:++f.shots,birth:p.time,life:action.life,
   vx:dx*scale,vy:dy*scale,vz:dz*scale});
+ const prior=f.wings.length;
  wingVolley(p);
+ // The existing wave has already advanced. Bind newborn effects on the
+ // current pose as well, before a high-refresh renderer can see a placeholder.
+ if(p.kit&&f.wings.length>prior)advanceWings(p,prior);
  const ticks=f.rapid?action.periods[Math.min(f.run,action.periods.length)-1]:24;
  f.queue=0;f.reload=(ticks-.5)*rangeStep;f.report=p.time;f.ready=.225;
 }
@@ -414,7 +420,7 @@ function emitWings(p,id,serial,near,high,follow){
    at(outside?6.7:3.68,outside?2.05:3.96,outside?.48:1.56);
   const spread=near?0:dir*(follow?(outside?7.8:5.4):(outside?5.1:2.15));
   const wait=near?0:follow?.248+n*.048:.32+n*.061;
-  f.wings.push({id:++f.auxShots,serial,target:id,near,high,follow,dir,start,anchor,
+  f.wings.push({id:++f.auxShots,serial,target:id,near,high,follow,dir,start,anchor,cell:n>>1,
    birth:p.time+n*(near?.066:follow?.018:.014),wait,trail:[],at:start,hit:false,
    flight:near?.155:follow?(high?.456:.38):high?.485:.341,
    arc:near?.48:follow?(outside?-2.7:2.1):high?(outside?9.5:13.5):outside?1.45:4.75,
@@ -428,7 +434,7 @@ function fanPoint(p,b,v){
  const q=dronePoint(p,b.target);
  if(!b.lit){
   const a=bodyYaw(p),c=Math.cos(a),s=Math.sin(a);
-  const h=b.start=p.backSocket?p.backSocket(p,b.dir):{
+  const h=b.start=p.backSocket?p.backSocket(p,b.dir,b.lane):{
    x:p.x+2.17*b.dir*c-1.03*s,y:p.y+10.82+p.scale-5.624,z:p.z-1.03*c-2.17*b.dir*s};
   const dx=q.x-h.x,dz=q.z-h.z,d=Math.hypot(dx,dz)||1;
   const span=Math.min(1.32,d/72),l=b.lane;
@@ -447,7 +453,7 @@ function stageEcho(p,id){
  const f=p.combat,a=bodyYaw(p),c=Math.cos(a),s=Math.sin(a);
  for(let i=0;i<4;i++){
   const dir=i%2?1:-1,upper=i<2;
-  const start=p.backSocket?p.backSocket(p,dir):{
+  const start=p.backSocket?p.backSocket(p,dir,upper?1:0,upper?0:1):{
    x:p.x+2.17*dir*c,y:p.y+10.82+p.scale-5.624,z:p.z-2.17*dir*s};
   const w=dir*(upper?3.1:5.35),fan=dir*(upper?4.7:7.6);
   // Inherit part of the velocity just once. Ease into a world-space
@@ -456,7 +462,7 @@ function stageEcho(p,id){
   const anchor={x:start.x+w*c+2.4*s+p.vx*drift,
    y:Math.max(p.y+6,start.y+(upper?2.8:-.65)+p.vy*drift),
    z:start.z-w*s+2.4*c+p.vz*drift};
-  f.wings.push({id:++f.auxShots,echo:true,target:id,dir,start,anchor,at:start,trail:[],hit:false,
+  f.wings.push({id:++f.auxShots,echo:true,bank:upper?0:1,cell:upper?1:0,target:id,dir,start,anchor,at:start,trail:[],hit:false,
    birth:p.time,wait:(echoLaunch-echoStage)*rangeStep,flight:upper?.325:.375,
    sx:fan*c,sz:-fan*s,arc:upper?6.8:1.7});
  }
@@ -474,17 +480,21 @@ function activeWing(f){
  const b=f?.wings[f.wings.length-1];
  return !b?'':b.fan?'fan':b.echo?'echo':b.near?'close':b.follow?'second':'first';
 }
-function advanceWings(p){
+function advanceWings(p,first=0){
  const f=p.combat,next=f.wingFollow;
  if(next&&(!f.support||p.time+1e-9>=next.time)){
   if(f.support)emitWings(p,next.id,next.serial,false,next.high,true);
   f.wingFollow=null;
  }
- for(let j=f.wings.length-1;j>=0;j--){
+ for(let j=f.wings.length-1;j>=first;j--){
   const b=f.wings[j],age=p.time-b.birth;
   if(age< -1e-9)continue;
+  if(p.kit&&!b.near&&!b.echo&&!b.fan&&!b.detached){
+   b.start=p.backSocket(p,b.dir,b.cell,+b.follow);b.detached=true;
+  }
   if(b.near&&!b.lit){
-   // Sample each alternating shoulder at its own emission tick.
+   // Only the flash remains on the mount after this tick.
+   if(p.kit)p.kit.near=p.kit.lit[b.dir>0?1:0]=p.time;
    const a=bodyYaw(p),c=Math.cos(a),s=Math.sin(a);
    b.start=b.anchor=p.auxSocket?p.auxSocket(p,b.dir):{
     x:p.x+3.63*b.dir*c+.24*s,y:p.y+11.55+p.scale-5.624,z:p.z+.24*c-3.63*b.dir*s};
@@ -893,6 +903,7 @@ function rangeTick(p,i){
  }
  if(v0>13&&p.v<=13&&!p.air)rangeEmit(p,1,.48);
  p.pose=rangePose(p,dt,(p.yaw-yaw0)/(dt||1));
+ if(p.kitStep)p.kitStep(p,dt);
  sampleCut(p);
  if(firing)emitBeam(p);
  resolvePulses(p,i,dt);

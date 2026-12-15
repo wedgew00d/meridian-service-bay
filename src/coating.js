@@ -86,7 +86,8 @@ vec3 bayCards(vec3 R,vec3 p,float blur){
  return c;
 }
 void main(){
- float k=floor(code+.5);
+ bool accessory=code>=20.;
+ float k=floor(code+.5)-(accessory?20.:0.);
  vec3 P=pos,N=normalize(nrm),V=normalize(cameraPosition-P);
  float dist=distance(P,cameraPosition);
  if(k>=3.&&k<=9.){
@@ -144,7 +145,7 @@ void main(){
  float stress=amount*(.875+orange*.145+low*.124);
  float cav=volume(rest+restN*.145).x;
  float surround=volume(rest+restN*.31).y;
- float occlusion=sat((cav-.084)*1.3+(surround-.049)*.87);
+ float occlusion=accessory ? .12 : sat((cav-.084)*1.3+(surround-.049)*.87);
  float contact=1.-occlusion*ao*.8;
  // Enamel -> matte primer -> freshly abraded alloy. Narrow protected seams
  // remain darker than the broken islands on the lip.
@@ -239,7 +240,7 @@ void main(){
  vec3 coat=(.012+.083*hi)*clear*env(reflect(-V,clearN),P,.272);
  vec3 rim=vec3(.534,.732,.924)*fres*fall*(.053+3.29*nl*s);
  vec3 glow=vec3(0.);
- if(k==0.&&P.y>1.23&&P.y<11.54&&abs(P.x)<4.61&&abs(P.z)<2.12){
+ if(labActive<.5&&k==0.&&P.y>1.23&&P.y<11.54&&abs(P.x)<4.61&&abs(P.z)<2.12){
    float sweep=shape(P.y-(2.4+mod(tm*1.17+2.,10.)),.017,.015)*smoothstep(.28,.74,N.z);
    glow+=vec3(.31,.831,.952)*sweep*.74*smoothstep(.08,.29,mod(tm,14.))*(1.-smoothstep(6.84,7.34,mod(tm,14.)));
  }
