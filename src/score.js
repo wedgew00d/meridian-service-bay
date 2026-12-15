@@ -160,7 +160,9 @@ function motionSound(ctx,master,reverb,noise){
    lastAux=volley.auxBeat;
    if(flight.time-lastAux<.08){
     const k=volley.auxTone;
-    if(k>=5)edge(wingChirp,now+.002,1280-64*(k-5),465+56*(k-5),.132,.18);
+    if(k===12)edge(wingChirp,now+.001,2050,540,.205,.28);
+    else if(k>=9)edge(wingChirp,now+.002,705+155*(k-9),2110+190*(k-9),.15,.19);
+    else if(k>=5)edge(wingChirp,now+.002,1280-64*(k-5),465+56*(k-5),.132,.18);
     else if(k)edge(wingChirp,now+.002,790+86*k,1870+102*k,.096,.21);
     else edge(wingChirp,now+.001,1620,395,.058,.19);
     edge(wingRush,now+.001,k?3200:4100,k?460:2100,k?.28:.078,k?.31:.22);

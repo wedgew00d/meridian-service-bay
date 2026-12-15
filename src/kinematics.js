@@ -66,6 +66,15 @@ function createBiped(T,profile){
    correction=Math.min(correction,rise-diff.y);
   }
   delta.y+=correction;
+  // A flight target can spend its extra hover clearance to avoid folding
+  // the knee past its limit. Never shift a planted pad or a motion clip.
+  if(lock&&walk?.inAir)for(const {H,s,minD} of legs){
+   const spare=targets[s].clearance;
+   if(!(spare>0))continue;
+   const d=H.clone().applyMatrix4(hipRotation).add(delta).sub(goals[s]);
+   const need=Math.sqrt(Math.max(0,minD*minD-d.x*d.x-d.z*d.z));
+   goals[s].y-=clamp(need-d.y,0,spare*scale);
+  }
   const pelvis=transforms.pelvis=shift(delta).multiply(hipRotation);
   const trunk=transforms.waist=pelvis.clone().multiply(rotate(body,
     turn(command('pitch'),command('waist'),command('lean'))));

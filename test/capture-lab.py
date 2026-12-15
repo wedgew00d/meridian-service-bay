@@ -2,22 +2,24 @@
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 import time, os, subprocess, base64, sys
-out=Path(os.getenv('OUT','../relay30'));out.mkdir(exist_ok=True,parents=True)
+out=Path(os.getenv('OUT','../fan30'));out.mkdir(exist_ok=True,parents=True)
+base=bool(os.getenv('BASE_POSE'))
+if base:out=out/'base';out.mkdir(exist_ok=True)
 fps=int(os.getenv('FPS','30'))
 w,h=map(int,os.getenv('SIZE','800x450').split('x'))
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROME','/tmp/chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage'])
  p=b.new_page(viewport={'width':w,'height':h});p.set_default_timeout(240000)
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
- p.goto(Path('index.html').resolve().as_uri()+'?test=1&support=1')
+ p.goto(Path('index.html').resolve().as_uri()+'?test=1&support=1'+('&pose=base' if base else ''))
  p.evaluate("""()=>{let q=document.querySelector('#quality');q.value='mid';q.onchange();meridian.pilot.enter()}""")
  start=time.time()
- stills=[18,27,36,60,75,116,133]
+ stills=[16,21,45,58,73,82,110]
  for f in (stills if os.getenv('STILLS') else range(round(fps*4.8))):
   path=out/('%03d.jpg'%f)
   if path.exists() and not os.getenv('REDRAW'):continue
   data=p.evaluate("""t=>{
-    pilotTake(t,'relay');
+    pilotTake(t,'fan');
     // Use the on-screen SVG and its true projected position, no screen-space keyframes.
     const c=window.captureSurface||=document.createElement('canvas'),src=document.getElementById('view');
     if(c.width!==innerWidth||c.height!==innerHeight){c.width=innerWidth;c.height=innerHeight}
@@ -45,26 +47,31 @@ with sync_playwright() as pw:
     const hit=document.getElementById('pulseHit');
     if(!hit.hidden){g.fillStyle='#071320dc';g.fillRect(-30,-r.height-12,60,16);g.fillStyle='#acf6ff';g.fillText(hit.textContent,-26,-r.height);}
     g.setTransform(1,0,0,1,0,0);
-    const stats=meridian.pilot.info(),air=stats.height>.03,step=stats.canFloat,beam=stats.beamLevel>.01;
-    const label=stats.auxKind==='close'?'VULCAN':stats.auxKind==='second'?'WAVE 02':stats.auxKind==='first'?'WAVE 01':beam?'RAY':stats.autoJet?'AUTO JET':'PULSE';
-    const accent=stats.auxFlying&&!air?'#ffbe76':'#85faff';
+    const stats=meridian.pilot.info(),beam=stats.beamLevel>.01;
+    const label=stats.auxKind==='fan'?'FAN':stats.auxKind==='echo'?'ECHO':stats.auxKind==='close'?'VULCAN':stats.auxKind==='second'?'WAVE 02':stats.auxKind==='first'?'WAVE 01':beam?'RAY':stats.attackHeld?'PULSE':({quick:'QUICK',land:'LAND',coast:'COAST',rise:'RISE',fall:'FALL',step:'STEP',float:'FLOAT',brake:'BRAKE'})[stats.state]||'GLIDE';
+    const accent=stats.auxKind==='echo'?'#ffbe76':'#85faff';
     g.fillStyle='#061526de';g.fillRect(241,356,318,29);
     g.fillStyle=accent;g.fillRect(241,356,2,29);g.font='bold 12px monospace';
     g.fillText(label,253,374);g.fillStyle='#eaf7ff';
     g.fillText((stats.velocity*3.6).toFixed(0).padStart(3)+' km/h',336,374);
     g.fillText(stats.distance.toFixed(1)+' m',426,374);
-    g.fillStyle=beam?'#b992ff':accent;g.fillText(stats.auxKind==='second'?'4+4':stats.auxFlying?'×4':beam?'RAY':'',518,374);
+    g.fillStyle=beam?'#b992ff':accent;g.fillText(stats.auxKind==='fan'?'×6':stats.auxKind==='second'?'4+4':stats.auxFlying?'×4':beam?'×18':stats.height>0?Math.round(stats.height)+'m':'',518,374);
     return c.toDataURL('image/jpeg',.995);
   }""",f/fps)
   assert not errors,str(errors)[:800]
   path.write_bytes(base64.b64decode(data.split(',')[1]))
   if f%6==0 or os.getenv('STILLS'):print(f,round(time.time()-start,1),flush=True)
  b.close()
+if base:
+ # Reuse the same input and camera rather than overlaying a second simulation.
+ assert (out.parent/'143.jpg').exists() and fps==30 and (w,h)==(800,450)
+ subprocess.run([sys.executable,'test/compare-pose.py',str(out.parent)],check=True)
+ sys.exit(0)
 # Encode offline fallback images from the WebGL frame sequence.
 if fps==30 and (w,h)==(800,450):
- Path('media/relay').mkdir(exist_ok=True)
+ Path('media/fan').mkdir(exist_ok=True)
  for f in stills:
-  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-vf','scale=640:360:flags=lanczos','-c:v','libwebp','-quality','90','-threads','1',f'media/relay/{f:03d}.webp'],check=True)
+  subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(out/f'{f:03d}.jpg'),'-vf','scale=640:360:flags=lanczos','-c:v','libwebp','-quality','90','-threads','1',f'media/fan/{f:03d}.webp'],check=True)
 if os.getenv('STILLS'):sys.exit(0)
 subprocess.run([sys.executable,'test/audio-lab.py'],check=True)
 # Review pass at half speed with the input edge held in the legend for 125 ms.
@@ -87,14 +94,16 @@ def stamp(frame):
  return f'0:00:{t//100:02d}.{t%100:02d}'
 def cue(a,b,style,text):
  return f'Dialogue: 0,{stamp(a)},{stamp(b)},{style},,0,0,0,,{text}\n'
-for a,b,line in [(0,20,'01   最初の4発が機体の上で静止'),
-                 (20,31,'02   0.43秒遅れて左右にもう4発'),
-                 (31,50,'03   低い弧を描いて両側から合流'),
-                 (50,69,'04   接近すると両肩から交互に連射'),
-                 (69,89,'05   撃ち続けながら距離を取る'),
-                 (89,103,'06   遠距離では最初の4発が上空へ'),
-                 (103,124,'07   後続の4発を残して横ステップ'),
-                 (124,144,'08   連射を解放して移動照射')]:
+for a,b,line in [(0,12,'01   KITE 03 をロックして連射'),
+                 (12,25,'02   背面から三対のレーザーを展開'),
+                 (25,42,'03   横ステップからフワステへ'),
+                 (42,53,'04   空中で逆方向に切り返す'),
+                 (53,64,'05   攻撃を離し、滑り降りながら照射'),
+                 (64,74,'06   慣性を受けた4発が滞空'),
+                 (74,91,'07   照射終了と同時に追撃'),
+                 (91,105,'08   胴体に遅れて脚が浮く'),
+                 (105,129,'09   腰をひねって空中で急加速'),
+                 (129,144,'10   着地の衝撃を膝で吸収')]:
  script+=cue(a,b,'Label',line)
 script+=cue(0,144,'Mono',r'{\an9\pos(775,25)}REPLAY   /   0.5x')
 for j,(_,state,speed,distance,keys,hits,rounds) in enumerate(frames):
@@ -111,4 +120,4 @@ filters=('[0:v]scale=in_range=full:out_range=tv,format=yuv420p,split[real][slow]
  '[1:a]afade=t=in:d=0.15,afade=t=out:st=4.48:d=0.32,volume=-1.4dB,asplit[clean][replay];'
  '[replay]asetrate=22050,aresample=44100,volume=-2dB[half];'
  '[first][clean][second][half]concat=n=2:v=1:a=1[v][a]')
-subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_complex_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-i',str(out/'servo.wav'),'-filter_complex',filters,'-map','[v]','-map','[a]','-c:a','aac','-b:a','192k','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v1133.mp4'],check=True)
+subprocess.run(['ffmpeg','-loglevel','error','-y','-filter_complex_threads','2','-framerate',str(fps),'-i',str(out/'%03d.jpg'),'-i',str(out/'servo.wav'),'-filter_complex',filters,'-map','[v]','-map','[a]','-c:a','aac','-b:a','192k','-c:v','libx264','-preset','fast','-crf','14','-threads','2','-movflags','+faststart','media/Meridian-v1140.mp4'],check=True)

@@ -1,16 +1,42 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.13.3　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
+**v1.14.0　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
 
 同梱の `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
 
+## v1.14.0　超遠距離の誘導レーザーと機動姿勢の比較
+
+[操縦する](motion.html)　·　[自動実演](replay.html)　·　[等速と解説付きスロー](media/Meridian-v1140.mp4)　·　[新旧姿勢の比較](media/Meridian-v1140-poses.mp4)
+
+[![右と左の背面から開く六本のレーザー](media/fan/021.webp)](replay.html)
+
+「実演」か **I** で、KITE 03 への連射、横ステップからの浮上、空中での切り返し、降下照射、追撃、再加速と着地までを4.8秒で繰り返す。「姿勢」か **K** で従来の動きと比較できる。実演中は切り替えるたび先頭に戻る。通常の操縦中はその場で姿勢だけを切り替える。移動入力や「操縦へ」で実演を抜ける。旧姿勢から始める場合は [姿勢 旧](motion.html?pose=base) を開く。
+
+自分で試すときは、初期位置で **Y を2回**（DS4 は L3 を2回、タッチは「次の機体」を2回）押して KITE 03 に合わせる。左クリック、□、または「射撃」を押したままにするとメイン射撃に連動して背面から水色、青、紫の順に光が走る。1.5秒以上長押しして離すと、照射の終わりに金色の4発が一斉に動き出す。
+
+| 連動射撃が始まる時点でのロック対象との水平距離 | メイン射撃に加わる動作 | 表示 |
+|---|---|---|
+| 30 m 以内 | 左右の肩から交互に4発 | VULCAN |
+| 30 m 超、72 m 未満 | 高低の異なる二波、4＋4発。45 m 以上で最初の弧を高くする | LINK 1/2、LINK 2/2 |
+| 72 m 以上 | 背面から左右一対ずつ、約92 ms 間隔で3回展開 | FAN ×6 |
+| ロック中のチャージ照射 | 照射中に4発が滞空し、光柱が消えると同時に追撃 | ECHO ×4 |
+
+ボタンを押した瞬間に決めた格闘と射撃の区分は押し続けている間保持する。連射中に距離が変わると次の連動射撃から組み合わせが変わる。格闘可能な間合いで満充電を解放した場合はチャージ格闘になる。連動は初期 ON。「連動」か **O** で比較できる。ロック解除中は自動追撃を行わない。射出済みの攻撃は切り替える前の相手を追う。
+
+### 確認方法
+
+- `node test/fan.js` で距離の境界、途中のロック変更、照射終了との同期、2種の脚長と3種の実演について新旧姿勢での移動と攻撃を照合する。
+- `node test/range.js` と `node test/pulse.js` で足の接地、関節の可動域、移動と攻撃の回帰を確認する。
+- ブラウザの確認は `CHROME` に Chromium の実行ファイルを指定し、Python 版 Playwright で `python test/fan.py`、`python test/pulse.py`、`python test/facing.py` を実行する。
+- 動画の再収録には FFmpeg と日本語フォントも使用する。空の出力先を選び、`OUT=../take python test/capture-lab.py`、`OUT=../take BASE_POSE=1 python test/capture-lab.py`、`python build.py` の順で通常版、左右比較、オフライン用静止画を更新する。既存の連番を取り直す場合は `REDRAW=1` を加える。
+
 ## v1.13.3　時間差で飛び出す4＋4発と肩バルカン
 
-[連動 ON で操縦](motion.html)　·　[自動実演](replay.html)　·　[等速と解説付きスロー](media/Meridian-v1133.mp4)　·　[連動 OFF で比較](motion.html?support=0)
+[連動 ON で操縦](motion.html)　·　[自動実演](replay.html?demo=relay)　·　[等速と解説付きスロー](media/Meridian-v1133.mp4)　·　[連動 OFF で比較](motion.html?support=0)
 
-[![最初の4発が飛び出したあとに、左右へ開く後続の4発](media/Meridian-v1133.jpg)](replay.html)
+[![最初の4発が飛び出したあとに、左右へ開く後続の4発](media/Meridian-v1133.jpg)](replay.html?demo=relay)
 
 **初期位置でロックしたまま、左クリック、DS4 の □、または「射撃」を押し続ける。** 試験デッキ、格納庫からの出撃、自動実演のいずれも連動射撃は初期状態で ON。画面の「連動」ボタンか O キーで切り替えられる。機体をリセットしても選択は保たれる。自動実演中に移動を入力すると、自分の操縦に切り替わる。
 
@@ -559,7 +585,7 @@ python test/ignition.py
 python test/player.py
 ```
 
-`python test/capture-lab.py` は `rangeTape` と同じ入力を WebGL と Web Audio で再生し、動画とオフライン用の7枚を出力する。4.8秒の等速映像に 0.5 倍速の入力付き再生をつなぐ。再収録は `REDRAW=1`。FFmpeg の libass と日本語フォントが必要。L1 と R1 の短押しは判読用に約 0.125 秒間表示。
+`python test/capture-lab.py` は `fanTape` と同じ入力を WebGL と Web Audio で再生し、動画とオフライン用の7枚を出力する。4.8秒の等速映像に 0.5 倍速の入力付き再生をつなぐ。再収録は `REDRAW=1`。FFmpeg の libass と日本語フォントが必要。L1 と R1 の短押しは判読用に約 0.125 秒間表示。
 
 ## 目標画から仕上げた正面デッキ
 

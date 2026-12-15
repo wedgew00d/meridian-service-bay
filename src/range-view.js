@@ -80,7 +80,10 @@ function rangeCamera(p,film){
  if(cutKick>.01)cam.rotateZ(.012*cutKick*Math.sin(cutAge*49));
  const blast=p.combat.beam;
  const bump=fx&&blast?.start?1.7*Math.exp(-(blast.tick-beamDelay)*rangeStep*9):0;
- cam.fov=2*Math.atan((size+bump+cutKick)/(2*distance))*180/Math.PI;
+ // Reserve space for the outside pair on narrow screens. Ease back only
+ // after the final pair has curved inward, even if the target changes.
+ const room=1+.27*gaitEase((.9-cam.aspect)/.4)*gaitEase(p.combat.fanView);
+ cam.fov=2*Math.atan((size*room+bump+cutKick)/(2*distance))*180/Math.PI;
  cam.updateProjectionMatrix();uniforms.shotFocus.value=distance;dirty=true;
 }
 function queueQuick(){

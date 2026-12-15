@@ -49,7 +49,7 @@ with sync_playwright() as pw:
   assert rack and rack['x']+rack['width']<=w and rack['y']+rack['height']<=h,(w,h,rack)
   radar=p.locator('#courseBox').bounding_box()
   assert radar['x']>=rack['x']+rack['width'] or radar['y']+radar['height']<=rack['y'],(w,h,rack,radar)
-  for control in ('pilotAir','pilotAux'):
+  for control in ('pilotAir','pilotAux','pilotPose','pilotDemo'):
    visible=p.locator('#'+control)
    assert visible.is_visible()
    prev=visible.get_attribute('aria-pressed')

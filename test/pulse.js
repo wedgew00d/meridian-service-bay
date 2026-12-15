@@ -481,9 +481,11 @@ for(const rapid of [true,false]){
    if(i===530)assert(a.arc==='float'&&a.vy>0&&a.combat.beam);
   }
   const f=a.combat;
-  assert.equal(f.auxShots,16);assert.equal(f.auxHits,16);assert.equal(b.combat.auxShots,0);
+  // One echo group has landed, the second is suspended at the cut.
+  assert.equal(f.auxShots,24);assert.equal(f.auxHits,20);assert.equal(f.echoHits,4);assert.equal(b.combat.auxShots,0);
   assert.equal(f.shots,45);assert.equal(f.hits,45);assert.equal(f.beamHits,2);
-  assert.equal(f.power[0]-b.combat.power[0],32);
+  assert.equal(f.power[0]-b.combat.power[0],40);
+  move(a,{},1);assert.equal(f.auxHits,24);assert.equal(f.echoHits,8);
  }
  for(const d of [24,30,30.01,34,44.99,45,71]){
   const p=deck(),f=p.combat;f.support=true;p.z=d+9;
@@ -530,11 +532,11 @@ for(const rapid of [true,false]){
     assert.equal(f[k],b.combat[k],k+' @ '+i);
    if(n!==f.auxShots){
     const w=f.wings.at(-1);
-    batches.push([i,w.near?'close':w.follow?'low':w.high?'high':'first']);
+    batches.push([i,w.echo?'echo':w.near?'close':w.follow?'low':w.high?'high':'first']);
    }
   }
-  assert.deepEqual(batches,[[36,'first'],[88,'low'],[216,'close'],[288,'close'],[360,'high'],[412,'low']]);
-  assert.equal(a.combat.auxShots,24);assert.equal(a.combat.auxHits,24);
+  assert.deepEqual(batches,[[36,'first'],[88,'low'],[216,'close'],[288,'close'],[360,'high'],[412,'low'],[541,'echo']]);
+  assert.equal(a.combat.auxShots,28);assert.equal(a.combat.auxHits,24);
   assert.equal(a.combat.hits,59);assert.equal(a.combat.beamHits,1);
   assert.equal(a.combat.power[0]-b.combat.power[0],40);
  }

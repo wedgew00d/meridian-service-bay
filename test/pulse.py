@@ -24,7 +24,7 @@ with sync_playwright() as pw:
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.on('console',lambda m:errors.append(m.text) if m.type=='error' else None)
  url=Path('motion.html').resolve().as_uri()
- p.goto(url+'?test=1')
+ p.goto(url+'?test=1&demo=relay')
  run=p.evaluate
  run('meridian.pilot.enter()')
  run(mock)

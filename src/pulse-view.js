@@ -13,6 +13,12 @@ function shoulderSocket(p,dir,frame=lab.rig.sample(()=>p.pose,p.time)){
  const a=bodyYaw(p),s=Math.sin(a),c=Math.cos(a);
  return {x:p.x+local.x*c+local.z*s,y:local.y,z:p.z+local.z*c-local.x*s};
 }
+function dorsalSocket(p,dir){
+ const frame=lab.rig.sample(()=>p.pose,p.time);
+ const v=new T.Vector3(2.12*dir,10.84+lab.rig.profile.dy,-1.48).applyMatrix4(frame.transforms.waist);
+ const a=bodyYaw(p),s=Math.sin(a),c=Math.cos(a);
+ return {x:p.x+v.x*c+v.z*s,y:v.y,z:p.z+v.z*c-v.x*s};
+}
 // One instanced HDR pass for moving streaks, soft points and concentric shock rings.
 // Endpoints are in the same world frame as the drones and the reflected deck.
 function makePulses(parent){
@@ -122,7 +128,10 @@ function makePulses(parent){
   if(h.aux){
    if(dt>.185)return;
    const fade=(1-dt/.185)**2*(fx?1:.55);
-   add(h,h,2.2,1,gold,.86*fade);
+   if(h.fan){
+    add(h,h,1.2+dt*21,3+dt*5,ice,.91*fade);
+    add(h,h,3.5,1,violet,.94*fade);
+   }else add(h,h,2.2,1,gold,.86*fade);
    add(h,h,.72,1,hot,1.3*fade);
    for(let j=0;j<5;j++){
     const theta=h.id*1.81+j*2.4,dx=Math.cos(theta),dy=Math.sin(theta),r=(.55+dt*19)*(1+.23*(j%2));
@@ -373,13 +382,40 @@ function makePulses(parent){
   }
   if(!b.hit)add(b.at,b.at,.79,1,hot,gain*1.22);
  }
+ // The trailing window is measured in seconds, so a 30 Hz phone sees
+ // the same continuous arc as a high-refresh monitor. Trim in world space.
+ const fanTint=[aqua,[.065,.89,5.36],[1.53,.24,5.42]];
+ function drawFan(b,age,fx){
+  const path=b.trail,col=fanTint[b.lane],gain=fx?1:.65;
+  const t=b.birth+age;
+  for(let i=1;i<path.length;i++){
+   const h=path[i],a=path[i-1],u=1-(t-h.t)/fanLife;
+   if(u<=0)continue;
+   const radius=.102+.275*Math.sqrt(u);
+   if(fx)add(a,h,radius*3.45,-.5,col,.31*u*u);
+   add(a,h,radius,-.5,col,1.31*u*gain);
+  }
+  if(b.hit)return;
+  if(age<.145){
+   const fade=1-age/.145;
+   add(b.start,b.start,2.36,1,col,fade);
+   add(b.start,b.start,1+age*11,2+age*17,col,gain*fade);
+  }
+  const h=b.at;
+  add(h,h,1.93,1,col,gain*.96);
+  add(h,h,.85,1,ice,1.5);
+ }
  function drawWings(p,f,fx){
   for(const b of f.wings){
    const age=p.time-b.birth;if(age<0)continue;
+   if(b.fan){if(b.lit)drawFan(b,age,fx);continue}
    const pos=b.at,t=age-b.wait;
    if(b.near){drawClose(p,b,age,fx);continue}
    const path=b.trail,life=b.follow?.174:.205;
-   const core=b.follow?peach:wingCore,outer=b.follow?wingRose:coral;
+   const core=b.echo?hot:b.follow?peach:wingCore,outer=b.echo?gold:b.follow?wingRose:coral;
+   if(b.echo&&t<0&&age>.125){
+    add(pos,pos,1.25-2.5*t,2+age*9,hot,(fx?.84:.35)*gaitEase((age-.125)/.14));
+   }
    const gain=(fx?1:.56)*(b.follow?.74:1);
    for(let i=1;i<path.length;i++){
     const h=path[i],a=path[i-1];
