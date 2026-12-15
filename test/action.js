@@ -2,16 +2,16 @@
 const T=require('three'),fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const src=['arms','legs','weight','gait','run','boost','jump','pilot','lock','range','kinematics','rig-at12'].map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n');
 const hand=fs.readFileSync('src/pulse-view.js','utf8').split('function shoulderSocket')[0];
-const {rangeState,rangeAdvance,rangeStep,actionTape,at12Profile,createBiped,pulseSocket}=vm.runInNewContext(src+'\n'+hand+'\n;({rangeState,rangeAdvance,rangeStep,actionTape,at12Profile,createBiped,pulseSocket})');
+const {rangeState,rangeAdvance,rangeStep,actionTape,inertiaTape,at12Profile,createBiped,pulseSocket}=vm.runInNewContext(src+'\n'+hand+'\n;({rangeState,rangeAdvance,rangeStep,actionTape,inertiaTape,at12Profile,createBiped,pulseSocket})');
 for(const ratio of [1,1.16]){
  const rig=createBiped(T,at12Profile(ratio));
  const create=bold=>{
   const p=rangeState(rig.profile.scale,0);
-  p.autoFocus=true;p.actionPose=bold;p.form={};
+  p.autoFocus=true;p.fullMotion=bold;p.form={};
   p.socket=x=>pulseSocket(x,rig.sample(()=>x.pose,x.time));
   return p;
  };
- const a=create(true),b=create(false),marks=[];
+ const a=create(true),b=create(false),marks=[],keys={};
  let split=0,lean=0,reach=0,overhead=0,low=1,twist=0;
  for(let i=0;i<576;i++){
   for(const p of [a,b])rangeAdvance(p,actionTape(i),rangeStep);
@@ -32,6 +32,15 @@ for(const ratio of [1,1.16]){
    lean=Math.max(lean,c.pitch+hip[0]);
   }
   const f=a.combat;
+  if([260,296,317,352].includes(i))keys[i]={
+   height:j.waist.y-a.y,stance:j['ankle-1'].z-j.ankle1.z,
+   lead:frame.contacts[-1].low-a.y,other:frame.contacts[1].low-a.y
+  };
+  if(f.blade?.heavy){
+   const other=rig.sample(()=>b.pose,b.time);
+   for(const name of ['waist','ankle1','ankle-1','grip-1','neck'])
+    assert(j[name].distanceTo(other.joints[name])<.001,'charge changed '+name);
+  }
   if(f.blade){
    twist=Math.max(twist,Math.abs(c.waist+hip[1]));
    if(f.blade.stage===3)overhead=Math.max(overhead,j['grip-1'].y-j.neck.y);
@@ -42,6 +51,28 @@ for(const ratio of [1,1.16]){
  assert.deepEqual(marks,[[248,7],[287,9],[333,15],[526,32]]);
  assert(reach<1e-6&&low> -1e-6);
  assert(split>1.3&&lean>31&&twist>41&&overhead>0);
+ assert(keys[260].stance>4&&keys[352].stance< -3);
+ assert(keys[296].lead>keys[296].other+1);
+ assert(keys[317].height-keys[352].height>3&&keys[317].other>2.5);
+ assert(Math.abs(keys[352].other)<1e-6);
+ console.log('First plant, rising knee, reversed landing and charged pose OK',ratio);
+ const q=create(true),old=create(false);
+ let stop=0,twistLag=0,heel=0,bend=0;
+ for(let i=0;i<576;i++){
+  for(const x of [q,old])rangeAdvance(x,inertiaTape(i),rangeStep);
+  for(const key of ['x','y','z','vx','vy','vz','fuel','focus','yaw','faceOffset','camYaw','landings'])assert.equal(q[key],old[key]);
+  const m=q.dynamics,n=rig.sample(()=>q.pose,q.time),o=rig.sample(()=>old.pose,old.time);
+  for(const side of [-1,1]){
+   assert(n.contacts[side].low>=-1e-6&&n.reach[side]<1e-6);
+  }
+  stop=Math.max(stop,q.pose.walk.boost.counterZ||0);
+  twistLag=Math.max(twistLag,Math.abs(m.lead-m.trail));
+  if(i<100)heel=Math.max(heel,n.joints['ankle-1'].z-o.joints['ankle-1'].z);
+  if(i>520)bend=Math.max(bend,o.joints.waist.y-n.joints.waist.y);
+ }
+ console.log('Reversal and landing',ratio,{stop,twistLag,heel,bend});
+ assert(stop>.7&&twistLag>.25&&heel>1.2&&bend>.17&&q.landings===2);
+
 }
 // Lose a distant lock naturally. Pads must stay planted through the camera blend.
 {

@@ -23,14 +23,14 @@ with sync_playwright() as pw:
   p.set_viewport_size(dict(width=w,height=h))
   if w>1000:k.press('i')
   else:p.tap('#pilotDemo')
-  a=step(.49);assert a['demo'] and a['focus']==-1 and a['actionPose'] and not cue()
+  a=step(.49);assert a['demo'] and a['focus']==-1 and a['fullMotion'] and not cue()
   snap('free'+str(w))
   a=step(1.13)
   assert a['focus']==0 and a['state']=='quick' and a['height']>4 and a['velocity']>45,a
   k.press('c');p.tap('#pilotPose');prev=step(.26)
-  assert prev['paused'] and not prev['actionPose'] and prev['demo']
+  assert prev['paused'] and not prev['fullMotion'] and prev['demo']
   for key in ['t','x','z','height','velocity','energy','distance','charge']:assert prev[key]==a[key],key
-  k.press('k');assert step()['actionPose'] and step()['paused']
+  k.press('k');assert step()['fullMotion'] and step()['paused']
   k.press('c');a=step(1.025)
   assert a['cutHits']==2 and a['cutStage']==3 and cue()=='3 / 3',a
   snap('overhead'+str(w))
@@ -41,6 +41,17 @@ with sync_playwright() as pw:
   a=step(.43)
   assert a['cutHits']==4 and a['chargedCuts']==1 and a['cancels']==0 and a['heavyCut'],a
   snap('charged'+str(w))
+  # Switch the demo from the touch rack. Preserve the timing and the
+  # simulated trajectory through a paused switch during a reversal.
+  assert p.locator('#pilotReel').is_visible() and not p.locator('#pilotRate').is_visible()
+  p.tap('#pilotReel');a=step(.48)
+  assert a['reel']=='inertia' and a['demo'] and a['state']=='brake',a
+  a=step(1.68);assert a['steps']==2 and a['height']>2,a
+  k.press('c');k.press('k');other=step()
+  for key in ['t','x','z','height','velocity','energy','distance']:assert other[key]==a[key]
+  k.press('k');k.press('c')
+  a=step(2.38);assert a['landings']==2,a
+  k.press('1');assert step(.12)['reel']=='action'
   if w>1000:k.press('a')
   else:p.tap('#pilotDemo')
   assert not step()['demo']

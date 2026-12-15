@@ -34,12 +34,14 @@ src='''async ()=>{
  for(let j=0;j<bytes.length;j+=8192)str+=String.fromCharCode(...bytes.subarray(j,j+8192));
  return btoa(str);
 }'''
+travel=os.getenv('TAPE')=='inertia'
+if travel:src=src.replace('actionTape(tick++)','inertiaTape(tick++)')
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv("CHROME","/tmp/chromium"),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
  page=b.new_page(viewport={'width':400,'height':225})
  page.goto('about:blank')
  pcm=base64.b64decode(page.evaluate(src))
- out=P(os.getenv('OUT','../action30'));out.mkdir(exist_ok=True,parents=True)
+ out=P(os.getenv('OUT','../inertia30' if travel else '../cuts30'));out.mkdir(exist_ok=True,parents=True)
  with wave.open(str(out/'servo.wav'),'wb') as w:
   w.setparams((2,2,44100,0,'NONE','NONE'))
   w.writeframes(pcm)

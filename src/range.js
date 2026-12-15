@@ -134,8 +134,8 @@ function sampleCut(p){
  const d=Math.hypot(dx,dy,dz)||1,h=Math.hypot(dx,dz)||1;
  const fx=dx/d,fy=dy/d,fz=dz/d;
  const bold=p.actionPose&&p.dynamicPose;
- const tilt=bold?(b.heavy?.73:b.stage===1?-.72:b.stage===2?2.84:-1.36):b.heavy?-.42:b.stage===1?-.62:b.stage===2?2.45:-1.32;
- const angle=(stroke-.5)*(bold?(b.heavy?4.18:b.stage===3?3.18:3.7):b.heavy?3.5:2.78);
+ const tilt=bold&&p.fullMotion&&!b.heavy?[0,-.17,2.07,-1.53][b.stage]:bold?(b.heavy?.73:b.stage===1?-.72:b.stage===2?2.84:-1.36):b.heavy?-.42:b.stage===1?-.62:b.stage===2?2.45:-1.32;
+ const angle=(stroke-.5)*(bold&&p.fullMotion&&!b.heavy?[0,3.94,3.34,3.11][b.stage]:bold?(b.heavy?4.18:b.stage===3?3.18:3.7):b.heavy?3.5:2.78);
  const c=Math.cos(angle),s=Math.sin(angle),u=Math.cos(tilt),v=Math.sin(tilt);
  const sx=dz/h,sz=-dx/h;
  const vx=fx*c+s*(sx*u+sz*fy*v),vy=fy*c+s*h/d*v,vz=fz*c+s*(sz*u-sx*fy*v);
@@ -580,7 +580,7 @@ function firingPose(p,cmd){
 }
 function rangeState(scale=5.624,focus=-1){
  const p=pilotState(scale);
- Object.assign(p,{field:true,fastAir:true,dynamicPose:true,actionPose:true,form:{},lagSide:0,lagThrust:0,kneeLead:0,legLift:0,legDrop:0,legJet:0,flex:1,legSweep:0,poseMix:1,combat:combatState(),autoFocus:false,farPick:false,searchTime:0,contact:-1,lostTime:0,focus:-1,lastFocus:0,lockMix:0,nearFocus:0,panBias:0,aimPitch:0,x:0,z:43,y:0,vx:0,vz:0,vy:0,yaw:Math.PI,turn:0,steer:0,
+ Object.assign(p,{field:true,fastAir:true,dynamicPose:true,actionPose:true,fullMotion:true,dynamics:{alt:0,id:-1,framing:0},form:{},lagSide:0,lagThrust:0,kneeLead:0,legLift:0,legDrop:0,legJet:0,flex:1,legSweep:0,poseMix:1,combat:combatState(),autoFocus:false,farPick:false,searchTime:0,contact:-1,lostTime:0,focus:-1,lastFocus:0,lockMix:0,nearFocus:0,panBias:0,aimPitch:0,x:0,z:43,y:0,vx:0,vz:0,vy:0,yaw:Math.PI,turn:0,steer:0,
   quickAge:1,quickCount:0,quickDir:[0,-1],quickRequest:null,
   fuel:1,refill:0,boost:0,linked:false,sustain:false,needsRelease:false,boostDir:[0,-1],boostAge:5,jumpAge:4,
   pending:-1,air:false,lift:false,
@@ -836,6 +836,10 @@ function rangeTick(p,i){
   if(glide)[goalX,goalZ,acceleration]=glide;
  }
  const cut=p.combat.blade;
+ // Both comparison modes get the same headroom. Allow time for the
+ // camera to settle before the rising hand reaches its highest point.
+ const highCut=cut&&(cut.stage===2||cut.stage===3&&cut.tick<cut.hit-7);
+ p.dynamics.framing=slew(p.dynamics.framing,highCut?1:0,dt*(highCut?4.5:3.8));
  if(cut)[goalX,goalZ,acceleration]=cutDrive(p,cut);
  const [ax,az]=radialClamp(goalX-p.vx,goalZ-p.vz,acceleration*dt);
  const v0=p.v,oldX=p.vx,oldZ=p.vz;
@@ -870,6 +874,7 @@ function rangeTick(p,i){
   p.stopAge=0;p.stopPower=gaitSat(v0/23);
   vaporEvent(p,1,p.x,p.z,0,-oldX/v0,-oldZ/v0,.65*p.stopPower);
  }
+ trackImpulse(p,oldX,oldZ,ax,az);
  const damp=1-Math.exp(-dt*8);
  p.followX+=(p.vx-p.followX)*damp;p.followZ+=(p.vz-p.followZ)*damp;
  p.brace=p.stopPower*Math.sin(Math.PI*gaitSat(p.stopAge/.405))**2;
@@ -991,7 +996,7 @@ function actionForm(p,dt,cmd,feet,body,lift,sink){
  // last downward stroke recovers, so there is no idle pose in the combo.
  const coil=p.combat.kind==='blade'&&p.combat.wasHeld?gaitEase((p.combat.chargeTicks-52)/125):0;
  let swing=0,wind=0,power=0,down=0;
- cmd['arc-1']=cmd.overhead=0;
+ cmd['arc-1']=cmd.arc1=cmd.overhead=0;
  if(coil){
   set('arc-1',-31,coil);set('shoulder-1',-24,coil);set('spread-1',32,coil);
   set('elbow-1',27,coil);set('grip-1',100,coil);set('waist',-22,coil);
@@ -1073,6 +1078,182 @@ function actionForm(p,dt,cmd,feet,body,lift,sink){
  body[3]=mix(body[3],smooth('roll',roll,22,b?185:95),blend);
  body[4]=smooth('pitch',pitch,25,b?210:125)*blend;
 }
+// Key poses for the normal combo. One unit of travel is the leg length.
+// Each key is timed from contact, so a hit stop also freezes the weight shift.
+//   pelvis [lateral, height, forward, pitch, yaw, bank], spine [pitch, yaw, bank, nod]
+//   arms   [raise, spread, elbow, sweep, high reach], right hand first
+//   boots  [lateral from track, height, forward, toe pitch, heading in radians]
+function strikeKey(tick,pelvis,spine,right,left,front,back){
+ const [x,y,z,rx,ry,rz]=pelvis,[pitch,waist,lean,nod]=spine;
+ const commands={pitch,waist,lean,nod,neck:Math.max(-51,Math.min(51,-.81*(ry+waist))),
+  overhead:right[4]||0,'grip-1':100,grip1:89};
+ for(const side of [-1,1]){
+  const [raise,spread,elbow,arc]=side<0?right:left;
+  commands['shoulder'+side]=raise;commands['spread'+side]=spread;
+  commands['elbow'+side]=elbow;commands['arc'+side]=arc;
+  commands['twist'+side]=side*arc*.44;commands['wrist'+side]=-arc*.42;
+ }
+ const boot=([stepX,lift,step,pitch,heading])=>({stepX,lift,step,pitch,heading});
+ return {tick,commands,offset:[x,y,z],pelvisAngles:[rx,ry,rz],targets:{'-1':boot(front),1:boot(back)}};
+}
+const normalStrikes=[null,[
+ // Load over the rear hip, skate under the guard, plant the right boot.
+ strikeKey(-14,[ .14,-.14,-.15,  8,-37, -3],[12,-26, 5,-10],
+  [ -26,35,24,-41],[ 44,16,60,-21],[-.14,.12, .13, 5,-.06],[.09,0,-.37,0,.23]),
+ strikeKey(  0,[-.12,-.20, .22, 21, 22,  7],[16, 12, 6,-16],
+  [  68,14,18, 12,21],[-34,38,20, 20],[-.14,0,.56,0,-.12],[.09,0,-.37,0,.23]),
+ strikeKey( 11,[-.17,-.22, .27, 17, 40,  5],[17, 27, 6,-16],
+  [  55, 0,27, 40],[-31,34,18, 26],[-.14,0,.56,0,-.12],[.11,0,-.39,11,.28])
+],[
+ // Start at the preceding finish. Uncoil across the other hip, driving
+ // the free knee upward while the other leg pushes clear of the floor.
+ strikeKey(-12,[ .02,-.23,.09,  9, 33,-10],[14, 21,-10,-12],
+  [   0, 5,30, 41],[-21,27,58, 30],[-.14,0,.56,0,-.12],[.10,0,-.22,0,.16]),
+ strikeKey(  0,[ .16, .10,.13,-12, -8, -9],[-5, -6, -8,  9],
+  [  41,14,16,  4],[ -9,34,19, 40],[-.05,.39,.37,12,-.05],[.10,.11,-.22,15,.16]),
+ strikeKey( 11,[ .08, .28,.03,-15,-34,-11],[-6,-26, -7, 16],
+  [  68,21,24,-23,46],[ 10,38,20, 35],[-.13,.54,.34,13,-.24],[.12,.35,-.39,23,.25])
+],[
+ // Gather in the air. Cross the lead leg, drive the hips past the planted
+ // leg and hold the low finish for the hit before easing into charge guard.
+ strikeKey(-15,[ .00, .38,-.09, -6,-20,-5],[ -4,-13,-5, 11],
+  [68, 9,46,  2,61],[ 56, 7,64,-29],[-.14,.54,-.41,24,-.17],[.12,.61,.24,11,.20]),
+ strikeKey( -7,[ .02, .27, .03,  8, -9, 0],[  5,  3, 3, -7],
+  [68,10,32,  5,59],[ 42,17,38,-18],[-.19,.34,-.44,23,-.26],[.18,.38,.44, 5,.22]),
+ strikeKey(  0,[ .09,-.17, .18, 20, -3,-7],[ 17,  7,-9,-16],
+  [68, 6,12, 16,15],[ 10,21,33, -7],[-.22,.01,-.40,24,-.33],[.18,0,.45,0,.24]),
+ strikeKey( 10,[ .18,-.27, .27, 27,  4,-9],[ 18, 22,-9,-16],
+  [37, 9,10, 12],[-25,38,15, 30],[-.20,0,-.43,30,-.28],[.18,0,.45,0,.24])
+]];
+function carryPose(pose,alt){
+ // A snapshot is independent of world altitude, including after an air cancel.
+ const copy={commands:{...pose.commands},offset:pose.offset.slice(),pelvisAngles:pose.pelvisAngles.slice(),targets:{}};
+ copy.offset[1]-=alt;
+ for(const s of [-1,1]){
+  const t=pose.targets[s];copy.targets[s]={...t,lift:Math.max(0,t.lift-alt)};
+ }
+ return copy;
+}
+function applyStrike(p,pose){
+ const m=p.dynamics,b=p.combat.blade,alt=p.y/p.scale;
+ const play=p.fullMotion&&p.actionPose&&p.dynamicPose;
+ const cut=play&&b&&!b.heavy;
+ let a,z,u,w;
+ if(cut){
+  if(b.id!==m.id){
+   m.id=b.id;m.start=carryPose(p.pose,m.alt);m.start.tick=Math.min(b.tick-b.hit-1,-b.hit);
+  }
+  const keys=normalStrikes[b.stage],t=b.tick-b.hit;
+  a=m.start;
+  for(const key of keys){z=key;if(t<=z.tick)break;a=z}
+  u=a===z?1:gaitEase((t-a.tick)/(z.tick-a.tick));
+  w=1-gaitEase((b.tick-b.chain)/(b.life-b.chain));
+  m.lastWeight=w;m.returnTick=0;
+ }else if(m.lastWeight>0&&!b?.heavy){
+  // Cancel movement on the input tick. Only the visual follow-through decays.
+  if(!m.returnTick)m.tail=carryPose(p.pose,m.alt);
+  a=z=m.tail;u=0;w=1-gaitEase(++m.returnTick/13);
+  if(!w){m.tail=null;m.lastWeight=0}
+ }else m.lastWeight=0;
+ m.alt=alt;
+ if(!w)return;
+ const blend=(cur,x,y)=>cur+w*(x+(y-x)*u-cur);
+ for(const key of Object.keys(z.commands)){
+  pose.commands[key]=blend(pose.commands[key]||0,a.commands[key]||0,z.commands[key]);
+ }
+ for(let j=0;j<3;j++){
+  const h=j===1?alt:0;
+  pose.offset[j]=h+blend(pose.offset[j]-h,a.offset[j],z.offset[j]);
+  pose.pelvisAngles[j]=blend(pose.pelvisAngles[j],a.pelvisAngles[j],z.pelvisAngles[j]);
+ }
+ for(const s of [-1,1]){
+  const foot=pose.targets[s],start=a.targets[s],end=z.targets[s];
+  for(const key of ['stepX','step','pitch','heading'])foot[key]=blend(foot[key],start[key],end[key]);
+  foot.lift=alt+Math.max(0,blend(foot.lift-alt,start.lift,end.lift));
+  foot.anchorZ=foot.nextZ=foot.step;
+  foot.clearance=foot.lift-alt;
+  foot.stage=foot.lift>1e-6?'swing':foot.pitch>.01?'toe':'flat';
+ }
+ pose.walk.inAir||=pose.targets[1].lift>.001||pose.targets[-1].lift>.001;
+}
+// Inertial reaction is resolved against the suit, including when the lock
+// points away from travel. Input and acceleration are never delayed.
+function trackImpulse(p,x,z,ax,az){
+ const m=p.dynamics,v=Math.hypot(x,z);
+ if(v<18)return;
+ if(!p.stopAge){
+  m.brakeX=x/v;m.brakeZ=z/v;m.brakeSpeed=v;
+ }
+ const a=Math.hypot(ax,az);
+ if(a<1.25||p.time-(m.pivotAt??-1)<.29||p.combat.blade)return;
+ const oppose=-(x*ax+z*az)/(a*v);
+ const counter=p.quickAge===0||p.stepAge===0||p.boostAge===0||p.sustain;
+ if(oppose>.68&&counter){
+  m.pivotAt=p.time;m.pivotSpeed=v;
+  const across=-Math.cos(p.yaw)*ax+Math.sin(p.yaw)*az;
+  m.turn=across>=0?1:-1;
+ }
+}
+function loadTransfer(p,dt,cmd,feet,body,boost){
+ const m=p.dynamics,b=p.combat.blade;
+ const active=p.fullMotion&&p.dynamicPose&&p.actionPose&&!b;
+ const follow=(key,target,rate,max)=>{
+  const old=m[key]||0;
+  return m[key]=slew(old,old+(target-old)*(1-Math.exp(-dt*rate)),max*dt);
+ };
+ const t=p.time-(m.pivotAt??-1),age=p.stopAge;
+ const envelope=(t,peak,hold,end)=>gaitEase(t/peak)*(1-gaitEase((t-hold)/(end-hold)));
+ const stop=active&&!p.air?gaitEase(((m.brakeSpeed||0)-19)/26)*envelope(age,.14,.19,.43):0;
+ const turn=active?(m.turn||0)*gaitEase(((m.pivotSpeed||0)-15)/26):0;
+ // The lower half catches the new vector before the torso.
+ const swivel=turn*envelope(t,.094,.13,.29);
+ const chase=turn*envelope(t,.17,.20,.355);
+ const rot=bodyYaw(p),c=Math.cos(rot),s=Math.sin(rot);
+ const ahead=stop*((m.brakeX||0)*s+(m.brakeZ||0)*c);
+ const across=stop*((m.brakeX||0)*c-(m.brakeZ||0)*s);
+ // Extend the lead heel just before touchdown, absorb the impact in two
+ // legs, then lift the torso out of the squat without a second bounce.
+ const hit=p.air?gaitEase((-p.vy-5)/15)*gaitEase(1-p.y/Math.max(.001,-p.vy*.28)):
+  gaitSat(p.hit)*(1-gaitEase((p.land-.04)/.22));
+ const crouch=active&&!p.air?gaitSat(p.hit)*envelope(p.land,.109,.143,.42):0;
+ const land=follow('plant',active?hit:0,24,8);
+ const brake=follow('stop',stop,24,9),fw=follow('ahead',ahead,24,8),out=follow('out',across,24,8);
+ const pelvis=follow('lead',swivel,30,10),chest=follow('trail',chase,24,9);
+ const settle=follow('sink',crouch,32,11);
+ if(b||brake+Math.abs(pelvis)+Math.abs(chest)+land+settle<.0001)return;
+ const free=1-.76*gaitEase(p.combat.raise);
+ const set=(key,x,w)=>cmd[key]+=w*(x-cmd[key]);
+ const pivot=Math.abs(pelvis),lean=Math.max(brake,settle);
+ body[0]-=.084*out+.053*pelvis;
+ body[1]-=.046*brake+.053*settle+.022*pivot;
+ body[2]+=14*fw+18*pelvis;
+ body[3]+=9*out+4*pelvis-4*settle;
+ body[4]+=(-body[4]*brake-11*fw)*free+8*settle;
+ set('pitch',-8,Math.max(0,fw)*free);
+ cmd.waist+=free*(15*chest-21*pelvis-15*fw);
+ cmd.neck-=5*fw+10*chest;
+ cmd.lean+=free*(8*out+8*(chest-pelvis));
+ for(const dir of [-1,1]){
+  const arm=dir<0?free:1;
+  const foot=feet[dir],front=dir<0?1:0;
+  set('shoulder'+dir,dir<0?41:-23,arm*lean);
+  cmd['spread'+dir]+=arm*(11*lean+15*pivot);
+  cmd['elbow'+dir]+=arm*(17*brake+10*settle);
+  // Give the outgoing leg a delayed catch on a reversal, independently of
+  // the lead knee in the aerial pose. Keep soles separated at all times.
+  const lead=gaitSat(.5+dir*.5*chest);
+  const release=Math.max(brake,land*.83);
+  foot.step+=release*((front?.29:-.16)+.20*fw-foot.step);
+  foot.stepX+=.185*out+dir*(.086*lean+.063*pivot+.067*land);
+  foot.step+=.13*dir*chest;
+  foot.pitch+=release*((front?-6:10)-foot.pitch);
+  foot.lift=p.y/p.scale+Math.max(0,(foot.lift-p.y/p.scale)*(1-.86*land)+.047*pivot*lead);
+  foot.clearance=Math.max(0,foot.lift-p.y/p.scale);
+  foot.anchorZ=foot.nextZ=foot.step;
+ }
+ boost.brake=Math.max(brake,boost.brake);
+ boost.counterX=out;boost.counterZ=fw;
+}
 function rangePose(p,dt,omega){
  const k=p.scale;
  const gait=gaitSat(p.v/4),slide=p.glide||0,air=p.air;
@@ -1114,6 +1295,10 @@ function rangePose(p,dt,omega){
  const swing=p.combat.blade&&!(p.actionPose&&p.dynamicPose)?cutPose(p,p.combat.blade,cmd,targets):0;
  const body=[-.044*strafe+shift,heave,-twist*.52+14*swing+yaw,4*strafe+3*swing+roll,0];
  actionForm(p,dt,cmd,targets,body,lift,sink);
+ const hit=p.hit*Math.exp(-4.5*p.land);
+ const boost={drive:p.vent,glide:0,brake:p.braking*.7,impact:hit,heat:Math.max(p.vent,hit),accel:0,wake:0,
+  lateral:strafe,forward:drive,climb:p.air?gaitSat(p.vy/18):0};
+ loadTransfer(p,dt,cmd,targets,body,boost);
  // Shape the upper body response independently from the controls.
  if(p.pose?.commands&&dt){
   for(const key of Object.keys(cmd)){
@@ -1121,13 +1306,12 @@ function rangePose(p,dt,omega){
    if(Number.isFinite(prev))cmd[key]=prev+(cmd[key]-prev)*(1-Math.exp(-dt*(p.actionPose&&p.dynamicPose?(p.combat.blade?48:17):29)));
   }
  }
- const hit=p.hit*Math.exp(-4.5*p.land);
- const boost={drive:p.vent,glide:0,brake:p.braking*.7,impact:hit,heat:Math.max(p.vent,hit),accel:0,wake:0,
-  lateral:strafe,forward:drive,climb:p.air?gaitSat(p.vy/18):0};
  const jump={height:p.y,vy:p.vy,age:p.land,bank:strafe,wave:0,radius:0};
- return {commands:cmd,targets,offset:[body[0],
+ const pose={commands:cmd,targets,offset:[body[0],
    p.y/k-squat+body[1]+.003*Math.sin(2.2*p.time),-.032+.04*drive],
    pelvisAngles:[body[4],body[2],body[3]],walk:{jump,boost,travel:0,speed:p.v/k,dir:1,total:0,stepLength:0,inAir:air||slide>.01}};
+ applyStrike(p,pose);
+ return pose;
 }
 function rangeAdvance(p,input,dt){
  if(input.focus!==undefined)selectKite(p,input.focus,input.snap);
@@ -1255,4 +1439,13 @@ function actionTape(i){
   side:i>=77&&i<106?-1:0,evade:i===77,jump:i===98,
   forward:i>=178&&i<218?1:0,quick:i===178,
   attackHeld:i>=224&&i<232||i>=265&&i<272||i>=301&&i<491};
+}
+
+// A separate take for counterthrust, left/right reversal and heavy contact.
+function inertiaTape(i){
+ const front=i>=12&&i<42,left=i>=187&&i<214,right=i>=243&&i<261;
+ return {focus:i===0?0:undefined,snap:i===0,
+  forward:front?1:0,quick:i===12,side:left?-1:right?1:0,
+  evade:i===187||i===243,jump:i===207||i===334,
+  jumpHeld:i>=334&&i<371};
 }

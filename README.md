@@ -1,16 +1,45 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.15.0　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
+**v1.16.0　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
 
 同梱の `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
 
+## v1.16.0　三連斬りの重心移動と機動時の踏ん張り
+
+[操縦する](motion.html)　·　[三連斬り実演](replay.html)　·　[制動と着地の実演](replay.html?demo=inertia)
+
+[格闘の比較映像](media/Meridian-v1160-poses.mp4)　·　[機動の比較映像](media/Meridian-v1160-inertia.mp4)　·　[等速とスロー](media/Meridian-v1160.mp4)
+
+| 初段　踏み込み | 二段　斬り上げ | 三段　振り下ろし |
+|---|---|---|
+| ![横一閃](media/cuts/065.webp) | ![斬り上げ](media/cuts/074.webp) | ![振り下ろし](media/cuts/088.webp) |
+
+- **1** で格闘、**2** で機動を再生。タッチは「実演」から「機動へ」「格闘へ」で切り替える。**I** か「操縦へ」で復帰。
+- **C** か一時停止ボタンで止めて **K** か「姿勢」を押すと、同じ瞬間の「前」v1.15 と「新」v1.16 を比較できる。再生中の切り替えは先頭から。通常脚と脚長＋16%の両方に対応。
+- 手動では相手に近づき、照準に「格闘圏」が出たら、左クリック、□、攻撃ボタンのいずれかを3回。三段目を押したままにし、「離して斬る」が出てから離すと従来の溜め斬りへつながる。
+- 新しい踏み込みと跳躍は攻撃中の機体と両脚の動き。HUDの高度と速度は飛行制御の基準点を表示する。ボタンの受け付け、当たる瞬間、威力、EN消費は前版と共通。
+
+### 再現と検証
+
+`node test/action.js` で二つの実演を新旧同時に照合し、`node test/strike-reach.js` で命中時の腕と足を検査する。`python test/action.py` は Chromium と Playwright で画面サイズ、二種類の実演切替、操作復帰を検証する。
+
+通常の手順でビルドしてから、FFmpeg と日本語フォントを用意し、空の出力先を使って以下を順に実行すると再収録できる。
+
+```sh
+OUT=../take-cuts python test/capture-lab.py
+OUT=../take-cuts BASE_POSE=1 python test/capture-lab.py
+OUT=../take-drive TAPE=inertia python test/capture-lab.py
+OUT=../take-drive TAPE=inertia BASE_POSE=1 python test/capture-lab.py
+python build.py
+```
+
 ## v1.15.0　機動姿勢と三連斬り
 
-[操縦する](motion.html)　·　[自動実演](replay.html)　·　[等速と解説付きスロー](media/Meridian-v1150.mp4)　·　[前版と同一入力で比較](media/Meridian-v1150-poses.mp4)
+[操縦する](motion.html)　·　[自動実演](replay.html?pose=115)　·　[等速と解説付きスロー](media/Meridian-v1150.mp4)　·　[前版と同一入力で比較](media/Meridian-v1150-poses.mp4)
 
-[![空中で片膝を上げて急接近する AT-12](media/action/049.webp)](replay.html)
+[![空中で片膝を上げて急接近する AT-12](media/action/049.webp)](replay.html?pose=115)
 
 **I** か「実演」で背面の構え、横ステップ、フワステ、急接近、三連斬り、溜め斬りを再生する。**C** で止めて **K** を押すと、同じ瞬間の v1.15「新」と v1.14「前」を比較できる。タッチ操作は一時停止ボタンと「姿勢」を使う。再生中の切り替えは先頭からやり直す。操縦時は位置や速度を維持したまま姿勢が変わる。
 

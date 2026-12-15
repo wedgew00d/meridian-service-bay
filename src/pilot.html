@@ -292,6 +292,8 @@
  #cockpit.field #kiteRack button{padding:0 3px;gap:2px;white-space:nowrap}
 }
 #cockpit #kiteRack #pilotPose[aria-pressed=true]{color:#b8edff;border-color:#61cdec82;background:#0b2131e8}
+#cockpit #kiteRack [hidden]{display:none}
+#cockpit #kiteRack #pilotReel{color:#ffe0ae;border-color:#ebb16e87}
 #cockpit #kiteRack #pilotDemo{color:#bffbff;border-color:#8debf0a1}
 @media(max-width:990px),(pointer:coarse){#cockpit #pilotPose kbd,#cockpit #pilotDemo kbd{display:none}}
 @media(min-width:661px){
@@ -318,7 +320,7 @@
 @media(max-width:660px){#cockpit.field #pilotFire[data-link]:not([data-link=""])::before{font-size:9px;bottom:calc(100% + 3px)}}
 </style>
 <section id="cockpit" hidden aria-label="AT-12 操縦">
- <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.15.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
+ <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.16.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
  <div id="courseBox"><div class="map"><div id="radarUnit"></div><i id="blip0"></i><i id="blip1"></i><i id="blip2"></i></div><div><small>FD / 208 M</small><output id="course"></output></div></div>
  <span class="kitePick" id="pick0" hidden aria-hidden="true"><b>KITE 01</b></span>
  <span class="kitePick" id="pick1" hidden aria-hidden="true"><b>KITE 02</b></span>
@@ -327,11 +329,12 @@
   <button id="kiteLock" title="ロック切替　T / R3　右クリックで指定・最寄り　右長押しで解除" data-action="lock"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 7V1H7M13 1H19V7M19 13V19H13M7 19H1V13"/><circle cx="10" cy="10" r="4"/></svg><span>解除</span><kbd>T</kbd></button>
   <button id="kiteCycle" title="対象切替　空白で右クリック / ホイール / 右スティック左右 / Y / L3" data-action="cycle"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 9a8 8 0 0 1 15-3l1 2M13 8h5V3M18 11a8 8 0 0 1-15 3l-1-2M7 12H2v5"/></svg><span class="fullCycle">次の機体</span><span class="smallCycle">次へ</span><kbd>Y</kbd></button>
   <button id="pilotFacing" data-action="facing" title="ブースト時の機体の向き　N　自動 → ロック時は敵に正対 → 常に正面"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2L16 17 10 13 4 17Z"/></svg><span class="facePrefix">機首</span><span id="facingLabel">自動</span><kbd>N</kbd></button>
+  <button hidden id="pilotReel" data-action="reel" title="実演の切替　1 格闘 / 2 急制動・切り返し・着地">機動へ</button>
   <button id="pilotRate" data-action="rate" title="連射速度の比較　U　最大15発/秒・固定5発/秒" aria-pressed="true">連射<span id="burstLabel">15/s</span><kbd>U</kbd></button>
   <button id="pilotAir" data-action="air" title="空中機動の比較　H　高速 / 従来　自動実演では先頭から再生" aria-pressed="true">空中<span id="airLabel">高速</span><kbd>H</kbd></button>
   <button id="pilotAux" data-action="aux" title="連動弾　O　連射中に自動発射　30 m 以内で肩バルカン、72 m 未満で滞空弾、72 m 以上で誘導レーザー" aria-pressed="true">連動<span id="auxLabel">ON</span><kbd>O</kbd></button>
-  <button id="pilotPose" data-action="pose" title="機動姿勢の比較　K　新 v1.15 / 前 v1.14　実演中は先頭から再生、C で一時停止中は同じ瞬間で比較" aria-pressed="true">姿勢<span id="poseLabel">新</span><kbd>K</kbd></button>
-  <button id="pilotDemo" data-action="demo" title="背面姿勢・三連斬り・空中急加速の実演　I　操作で操縦に戻る" aria-pressed="false"><span id="demoLabel">実演</span><kbd>I</kbd></button>
+  <button id="pilotPose" data-action="pose" title="機動姿勢の比較　K　新 v1.16 / 前 v1.15　実演中は先頭から再生、C で一時停止中は同じ瞬間で比較" aria-pressed="true">姿勢<span id="poseLabel">新</span><kbd>K</kbd></button>
+  <button id="pilotDemo" data-action="demo" title="実演　I　1 格闘 / 2 機動　操作で操縦に戻る" aria-pressed="false"><span id="demoLabel">実演</span><kbd>I</kbd></button>
  </div>
  <div id="kiteScope" hidden>
   <svg viewBox="0 0 100 100" aria-hidden="true">

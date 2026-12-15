@@ -123,6 +123,10 @@ function makeBoostPack(){
     direction.set(s*.22+b.lateral*(small?.82:1.17),-.39-.62*(1.-Math.abs(b.forward)),
       small?-b.forward+brake*.63:Math.min(-.22,-b.forward));
    }
+   if(small&&b.brake>0&&b.counterZ!==undefined){
+    // The pods fire into the incoming velocity even during a hull turn.
+    direction.x+=b.counterX*1.65;direction.z+=b.counterZ*1.76;
+   }
    if(b.climb)direction.y-=.92*b.climb;
    if(b.vector){
     if(small||b.vector>0)direction.z-=1.72*b.vector;

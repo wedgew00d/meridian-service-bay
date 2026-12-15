@@ -21,15 +21,15 @@ with sync_playwright() as pw:
    p.screenshot(path='../shots/'+label+'.png')
  def label():return p.locator('#pilotFire').get_attribute('data-link')
  k=p.keyboard
- assert step()['actionPose'] and not step()['demo']
+ assert step()['fullMotion'] and not step()['demo']
  k.press('i');a=step(.7)
  assert a['demo'] and a['focus']==2 and a['auxShots']==6 and label()=='fan',a
  snap('fan')
  k.press('k');b0=step(.7)
- assert not b0['actionPose'] and b0['demo']
+ assert not b0['fullMotion'] and b0['demo']
  for key in ['height','velocity','distance','auxShots','shots','charge']:assert a[key]==b0[key],key
  p.tap('#pilotPose');s=step(2.28)
- assert s['actionPose'] and s['fanHits']==6 and s['beamHits']==1 and s['echoHits']==0 and label()=='echo',s
+ assert s['fullMotion'] and s['fanHits']==6 and s['beamHits']==1 and s['echoHits']==0 and label()=='echo',s
  snap('echo')
  s=step(.85)
  assert s['echoHits']==4 and s['auxHits']==10 and s['shots']==s['hits']==23,s
@@ -45,9 +45,9 @@ with sync_playwright() as pw:
   p.tap('#pilotDemo');s=step(.7)
   assert s['demo'] and s['auxKind']=='fan'
   snap('demo-'+str(w))
-  p.tap('#pilotPose');s=step(.70);assert not s['actionPose'] and s['demo']
+  p.tap('#pilotPose');s=step(.70);assert not s['fullMotion'] and s['demo']
   p.tap('#pilotPose');s=step(3.2)
-  assert s['actionPose'] and s['fanHits']==6 and s['echoHits']==4
+  assert s['fullMotion'] and s['fanHits']==6 and s['echoHits']==4
   p.tap('#pilotDemo');assert not step()['demo']
  assert not errors,errors
  print('New/old pose, touch replay takeover, default 6+4 hits, manual mouse charge and KITE 03 OK')
