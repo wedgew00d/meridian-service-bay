@@ -9,7 +9,7 @@ with sync_playwright() as pw:
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.on('console',lambda e:errors.append(e.text[:270]) if e.type=='error' else None)
  p.set_default_timeout(180000)
- p.goto(Path('motion.html').resolve().as_uri()+'?test=1')
+ p.goto(Path('motion.html').resolve().as_uri()+'?test=1&ai=0')
  run=p.evaluate;k=p.keyboard
  run('meridian.pilot.enter()')
  def step(t=0):return run('t=>pilotStep(t)',t)

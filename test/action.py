@@ -9,7 +9,7 @@ with sync_playwright() as pw:
  errors=[]
  p.on('pageerror',lambda e:errors.append(str(e)))
  p.on('console',lambda m:errors.append(m.text[:200]) if m.type=='error' else None)
- p.goto(Path(os.getenv('APP','motion.html')).resolve().as_uri()+'?test=1&demo=action')
+ p.goto(Path(os.getenv('APP','motion.html')).resolve().as_uri()+'?test=1&ai=0&demo=action')
  run=p.evaluate
  run('meridian.pilot.enter()')
  k=p.keyboard

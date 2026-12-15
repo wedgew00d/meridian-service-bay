@@ -32,7 +32,7 @@ function throwPoint(d,t){
 function drillPoint(p,id,t){
  const u=p.arena.units[id];
  if(u.dead)return throwPoint(u.dead,Math.min(t,u.dead.blast));
- const a=kiteAt(id,(p.time<u.until?t:kiteClock(p,id,t))-u.lag);
+ const a=p.duel?rivalPoint(p,id,t):kiteAt(id,(p.time<u.until?t:kiteClock(p,id,t))-u.lag);
  const fall=gaitEase((t-u.guard)/.23)*gaitEase((u.until+.4-t)/.4);
  a.y-=Math.min(3.25,a.y-2.65)*fall;
  a.bank+=.41*fall*(id===1?-1:1);

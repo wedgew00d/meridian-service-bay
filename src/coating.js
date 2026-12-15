@@ -21,6 +21,8 @@ uniform sampler2D outlineMap,scores;
 uniform highp sampler3D shellField;
 uniform float useLevel,strip,diagnostic,stableEdge,edgeAA,cinema;
 uniform mat4 inRestPose;
+uniform vec3 guardPulse; // gain, depleted, recharge age
+uniform vec4 guardA,guardB;
 vec4 fetchTool(int index,int row){return texelFetch(outlineMap,ivec2(index,row),0);}
 // Minimum distance to segments in the original polygon, including concave ends.
 // Resolves the chamfer and the edge of the enamel separately.
@@ -84,6 +86,34 @@ vec3 bayCards(vec3 R,vec3 p,float blur){
  float rail=shape(R.y+.176-p.y*.015,.012,.018+w*.65)*height;
  c+=vec3(1.72,.68,.145)*rail*(1.-blur)*(.42+.58*abs(R.z));
  return c;
+}
+// A travelling band on the existing paint. Panel space follows each animated
+// piece, so a hex never swims with the camera or bridges a gap in the rig.
+float guardFront(vec4 hit){
+ float r=length((link-hit.xyz)*vec3(1.,.84,1.));
+ float d=hit.w*24.-r;
+ return smoothstep(-1.25,.16,d)*(1.-smoothstep(.40,4.25,d))*(1.-smoothstep(.38,.62,hit.w));
+}
+vec3 guardFinish(vec3 c,vec2 st,float paint,float edgeWear){
+ vec2 p=st/.588,period=vec2(1.7320508,1.);
+ vec2 a=mod(p,period)-.5*period,b=mod(p+.5*period,period)-.5*period;
+ vec2 h=dot(a,a)<dot(b,b)?a:b;
+ vec2 g=abs(h);
+ float radius=max(g.y,dot(g,vec2(.8660254,.5)));
+ float width=max(.006,.5*max(length(dFdx(p)),length(dFdy(p))));
+ float detail=1.-smoothstep(.09,.29,width);
+ float band=abs(radius-.452);
+ float line=((1.-smoothstep(.008,.033+width,band))*min(1.,.046/width))*detail;
+ float halo=exp(-band*15.)*detail;
+ float hit=max(guardFront(guardA),guardFront(guardB));
+ float fill=.53*(1.-smoothstep(.28,2.52,abs(guardPulse.z*36.-link.y)));
+ vec2 id=floor((p-h)*2./period+.5);
+ float cell=fract(sin(dot(id,vec2(14.31,6.73)))*723.75);
+ if(guardPulse.y>.5)hit*=1.-smoothstep(.10+.22*cell,.2+.22*cell,guardA.w);
+ float strength=guardPulse.x*max(hit,fill)*mix(.17,1.,paint)*(1.-.48*edgeWear);
+ vec3 under=c*vec3(.08,.30,.76)+vec3(.002,.032,.208);
+ vec3 glow=mix(vec3(.025,.82,4.6),vec3(.12,1.64,2.3),step(0.001,fill));
+ return mix(c,under,strength*.78)+strength*glow*(1.18*line+.21*halo+.016)*(.75+.43*cell);
 }
 void main(){
  bool accessory=code>=20.;
@@ -382,5 +412,6 @@ void main(){
  if(pulseSource.w>.001)c+=vec3(.08,.65,1.65)*pulseLight(pulseSource,P,N,.090);
  if(pulseContact.w>.001)c+=vec3(.91,.28,.047)*pulseLight(pulseContact,P,N,.041);
  if(boostFlux.x+boostFlux.y>.001)c+=boostLight(P)*(.16+.62*abs(N.z));
+ if(guardPulse.x>0.&&!accessory)c=guardFinish(c,st,max(painted,decal),e);
  gl_FragColor=vec4(haze(P,c*(.212+.788*fall),dist),inkOn>.5&&look>.5?.2:1.);
 }`;

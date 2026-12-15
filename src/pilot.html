@@ -342,9 +342,69 @@
  #cockpit.field .pbrand small,#courseBox>div+div{display:none}
  #cockpit.field .pbrand .courseSelect{font-size:10px;min-height:30px}
 }
+/* The flight HUD leaves the centre of the lock and the right thumb area open. */
+#guardHud,#offlineHull,#hitTint,#guardHud [hidden],#cockpit:not(.field) #guardHud{display:none}
+#cockpit.field #guardHud:not([hidden]){
+ position:absolute;right:var(--x);top:calc(var(--top) + 56px);
+ display:grid;gap:5px;width:clamp(192px,18.2vw,265px);padding:9px 12px 10px;
+ pointer-events:none;box-sizing:border-box;background:linear-gradient(103deg,#051423b0,#08141df2);
+ border-right:2px solid #78e5ff99;color:#acfbff;font:700 13px/1 monospace;letter-spacing:.05em;
+}
+#shieldRow,#hullRow{display:grid;grid-template-columns:24px 1fr 32px;align-items:center;gap:5px}
+#hullRow{color:#fff3dd}
+#guardHud b{font:inherit;text-align:right}
+#guardHud i{display:block;position:relative;height:6px;transform:skewX(-17deg);background:#9ec2c62f}
+#guardHud u{display:block;width:100%;height:100%;color:inherit;background:currentColor;transform-origin:left;box-shadow:0 0 7px currentColor}
+#guardHud i:after{content:"";inset:0;position:absolute;background:repeating-linear-gradient(90deg,transparent 0 calc(16.667% - 2px),#0b1e2f calc(16.667% - 2px) 16.667%)}
+#guardHud.offline #shieldRow,#guardHud.low #hullRow{color:#ff8b78}
+#guardHud.recharging #shieldRow,#guardHud.recharging #guardState{color:#80ffd8}
+#guardState{color:#d6edfb;font:600 10px/1.24 system-ui;letter-spacing:.05em;text-align:right}
+#cueBand{position:absolute;top:calc(100% + 6px);right:-2px;display:flex;gap:6px;width:calc(100% + 2px);align-items:center;padding:8px 10px;justify-content:space-between;box-sizing:border-box;background:linear-gradient(105deg,#231424de,#3a1425f7);color:#ff9988;border-right:2px solid currentColor;white-space:nowrap;letter-spacing:.02em}
+#guardHud #cueBand i{position:absolute;top:0;left:0;height:2px;background:currentColor;transform:scaleX(var(--progress));width:100%;transform-origin:right}
+#guardHud #cueBand i:after{display:none}
+#cueBand strong{font:700 13px/1.2 system-ui;color:inherit}
+#cueTip{color:#fff3df;font:600 11px/1.2 system-ui}
+#cueBand.safe{color:#a4fff1;background:linear-gradient(100deg,#0d1e2aaa,#063234f2)}
+#cockpit.field #pilotStepButton.alert:not(.held):not(.charging){border-color:#ff987a;color:#ffd4b0;box-shadow:inset 0 0 15px #fb6d4a47}
+#courseBox .map i.threat{background:#ff4763;border-color:#fff;box-shadow:0 0 7px #ff5339,0 0 0 3px #ff533943}
+#kiteScope.warning:not(.broken)>svg{color:#ff705e;filter:drop-shadow(0 0 3px #e43832)}
+#cockpit.field #hitTint:not([hidden]){display:block;position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 49%,var(--hit));mix-blend-mode:screen}
+#cockpit.field #offlineHull:not([hidden]){display:grid;gap:9px;text-align:center;position:absolute;top:45%;left:0;width:100%;padding:17px 0;font:700 24px/1 system-ui;letter-spacing:.17em;color:#fff3ed;pointer-events:none;background:linear-gradient(90deg,transparent,#1b0f1ccc 30% 70%,transparent);z-index:3}
+#offlineHull small,#offlineHull span{font:600 12px/1.1 system-ui;letter-spacing:.08em;color:#ffe3bd}
+@media(max-height:550px),(max-width:990px){
+ #cockpit.field #guardHud:not([hidden]){width:165px;top:calc(var(--top) + 45px);font-size:11px;gap:3px;padding:6px 8px}
+ #guardHud i{height:4px}
+ #shieldRow,#hullRow{grid-template-columns:16px 1fr 22px}
+ #cueBand{padding:6px 7px;top:calc(100% + 3px)}
+ #cueBand strong{font-size:11px}
+ #cueTip,#guardState{font-size:10px}
+}
+@media(max-width:660px) and (min-height:491px){
+ #cockpit.field #guardHud:not([hidden]){top:calc(var(--top) + 111px);width:149px}
+}
+@media(max-height:394px),(max-width:370px){
+ #cockpit.field #guardHud:not([hidden]){width:139px;padding:5px 6px;font-size:10px}
+ #cueBand{gap:3px;padding:5px}
+ #cueBand strong,#cueTip,#guardState{font-size:9px;letter-spacing:0}
+}
+
+@media(max-width:660px) and (min-height:491px){
+ #cockpit.field:has(#guardHud:not([hidden])) #kiteRack{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;width:min(188px,calc(100vw - var(--x)*2 - 154px));top:calc(var(--top) + 103px)}
+ #cockpit.field:has(#guardHud:not([hidden])) #kiteRack button{padding:0 2px;gap:2px;letter-spacing:0}
+ #cockpit #kiteRack .fullCycle,#cockpit #kiteRack .facePrefix,#cockpit #kiteRack button svg,#cockpit #kiteRack button kbd{display:none}
+ #cockpit #kiteRack .smallCycle{display:inline}
+}
+@media(max-width:370px) and (min-height:491px){
+ #cockpit.field:has(#guardHud:not([hidden])) #kiteRack{width:calc(100vw - var(--x)*2 - 143px)}
+ #cockpit.field:has(#guardHud:not([hidden])) #kiteRack button{font-size:9px}
+ #cockpit #kiteRack #burstLabel{display:none}
+}
+@media(max-width:660px) and (max-height:490px){
+ #cockpit.field:has(#guardHud:not([hidden])) .track{left:calc(var(--x) + 119px);right:auto;top:calc(var(--top) + 44px)}
+}
 </style>
 <section id="cockpit" hidden aria-label="AT-12 操縦">
- <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.19.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">撃破演習　208 m</option><option value="training">無限訓練　208 m</option><option value="replay">撃破実演　4</option><option value="burn">照射実演　5</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
+ <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.20.1</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="duel">模擬戦　敵AI ON</option><option value="field">撃破演習　208 m</option><option value="training">無限訓練　208 m</option><option value="dodge">回避実演　6</option><option value="guard">シールド実演　7</option><option value="replay">撃破実演　4</option><option value="burn">照射実演　5</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
  <div id="courseBox"><div class="map"><div id="radarUnit"></div><i id="blip0"></i><i id="blip1"></i><i id="blip2"></i></div><div><small id="drillScore">FD / 208 M</small><output id="course"></output></div></div>
  <span class="kitePick" id="pick0" hidden aria-hidden="true"><b>KITE 01</b></span>
  <span class="kitePick" id="pick1" hidden aria-hidden="true"><b>KITE 02</b></span>
@@ -353,14 +413,22 @@
   <button id="kiteLock" title="ロック切替　T / R3　右クリックで指定・最寄り　右長押しで解除" data-action="lock"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 7V1H7M13 1H19V7M19 13V19H13M7 19H1V13"/><circle cx="10" cy="10" r="4"/></svg><span>解除</span><kbd>T</kbd></button>
   <button id="kiteCycle" title="対象切替　空白で右クリック / ホイール / 右スティック左右 / Y / L3" data-action="cycle"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 9a8 8 0 0 1 15-3l1 2M13 8h5V3M18 11a8 8 0 0 1-15 3l-1-2M7 12H2v5"/></svg><span class="fullCycle">次の機体</span><span class="smallCycle">次へ</span><kbd>Y</kbd></button>
   <button id="pilotFacing" data-action="facing" title="ブースト時の機体の向き　N　自動 → ロック時は敵に正対 → 常に正面"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2L16 17 10 13 4 17Z"/></svg><span class="facePrefix">機首</span><span id="facingLabel">自動</span><kbd>N</kbd></button>
-  <button hidden id="pilotReel" data-action="reel" title="実演の切替　1 格闘 / 2 急制動・切り返し・着地">機動へ</button>
+  <button hidden id="pilotReel" data-action="reel" title="実演の切替　6 回避 / 7 シールド / 1 格闘 / 2 急制動・切り返し・着地">機動へ</button>
   <button id="pilotRate" data-action="rate" title="連射速度の比較　U　最大15発/秒・固定5発/秒" aria-pressed="true">連射<span id="burstLabel">15/s</span><kbd>U</kbd></button>
   <button id="pilotAir" data-action="air" title="空中機動の比較　H　高速 / 従来　自動実演では先頭から再生" aria-pressed="true">空中<span id="airLabel">高速</span><kbd>H</kbd></button>
   <button id="pilotAux" data-action="aux" title="連動弾　O　連射中に自動発射　30 m 以内で腰部バルカン、72 m 未満で滞空弾、72 m 以上で誘導レーザー" aria-pressed="true">連動<span id="auxLabel">ON</span><kbd>O</kbd></button>
   <button id="pilotPose" data-action="pose" title="機動姿勢の比較　K　新 v1.18 / 前 v1.15　実演中は先頭から再生、C で一時停止中は同じ瞬間で比較" aria-pressed="true">姿勢<span id="poseLabel">新</span><kbd>K</kbd></button>
   <button id="pilotFit" data-action="fit" title="機体と武装を展示　3">装備<kbd>3</kbd></button>
-  <button id="pilotDemo" data-action="demo" title="実演　I　4 撃破 / 5 照射 / 1 格闘 / 2 機動　操作で操縦に戻る" aria-pressed="false"><span id="demoLabel">実演</span><kbd>I</kbd></button>
+  <button id="pilotDemo" data-action="demo" title="実演　I　6 回避 / 7 防御 / 4 撃破 / 5 照射 / 1 格闘 / 2 機動　操作で操縦に戻る" aria-pressed="false"><span id="demoLabel">実演</span><kbd>I</kbd></button>
  </div>
+ <div id="guardHud" hidden>
+  <div id="shieldRow"><span>SH</span><i><u id="shieldFill"></u></i><b id="shieldValue">60</b></div>
+  <div id="hullRow"><span>HP</span><i><u id="hullFill"></u></i><b id="hullValue">120</b></div>
+  <div id="guardState" hidden></div>
+  <div id="cueBand" hidden><i></i><strong id="cueText"></strong><span id="cueTip"></span></div>
+ </div>
+ <div id="hitTint" hidden></div>
+ <div id="offlineHull" hidden><small>AT–12　 /　 RESET</small>機能停止<span id="sortie"></span></div>
  <div id="killNote" hidden><small id="victim"></small><b>撃破</b></div>
  <div id="kiteScope" hidden>
   <svg viewBox="0 0 100 100" aria-hidden="true">

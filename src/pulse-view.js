@@ -24,7 +24,7 @@ function dorsalSocket(p,dir){
 function makePulses(parent){
  const geo=new T.InstancedBufferGeometry(),quad=new T.PlaneGeometry(2,2);
  geo.setIndex(quad.index);geo.setAttribute('position',quad.attributes.position);
- const cap=1280,attributes=['startSize','endKind','tintAlpha'].map(name=>{
+ const cap=1536,attributes=['startSize','endKind','tintAlpha'].map(name=>{
   const a=new T.InstancedBufferAttribute(new Float32Array(cap*4),4);
   geo.setAttribute(name,a);a.setUsage(T.DynamicDrawUsage);return a;
  });
@@ -451,6 +451,8 @@ function makePulses(parent){
   count=0;
   const lamp=uniforms.pulseSource.value,impact=uniforms.pulseContact.value;
   lamp.w=impact.w=0;
+  syncGuard(p,fx);
+  if(p.duel)drawDuel(p,add,fx);
   const tip=f.raise>.02?(p.fireSocket||pulseSocket)(p,lab.frame):null;
   if(tip){
    const w=gaitEase(f.raise),flare=Math.exp(-age*44);

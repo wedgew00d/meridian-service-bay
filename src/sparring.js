@@ -1,0 +1,229 @@
+// KITE live exercise. AI and contacts share the existing 120 Hz pilot clock.
+const hullCap=120,screenCap=60,screenDelay=3,screenRate=15;
+const cueSeconds=.87,boltPower=14;
+function rivalState(id,t,life){
+ const q=kiteAt(id,t);
+ return {...q,vx:0,vy:0,vz:0,life,sign:id===1?-1:1,stage:'orbit',
+  side:id===2?-1:1,jink:-10,ready:t+.23,entry:t,tail:[]};
+}
+function openDuel(p){
+ if(!p.arena)openDrill(p);
+ p.duel={hp:hullCap,shield:screenCap,regen:false,down:-10,
+  pilots:p.arena.units.map((u,i)=>rivalState(i,p.time,u.life)),
+  warning:null,bolts:[],events:[],next:p.time+1.16,serial:0,lead:0,
+  lastCue:-10,lastLaunch:-10,lastHit:-10,lastOff:-10,lastFull:-10,lastCut:-10,lastStop:-10,
+  hitDir:1,cutCount:0,cutBolts:0,contacts:0,evades:0,stops:0,volleys:0,stepSerial:0};
+}
+function rivalPoint(p,id,t){
+ const r=p.duel.pilots[id],dt=Math.max(0,Math.min(.38,t-p.time));
+ return {x:r.x+r.vx*dt,y:r.y+r.vy*dt,z:r.z+r.vz*dt,bank:r.bank};
+}
+function moveRivals(p,dt){
+ const d=p.duel,t=p.time;
+ if(d.down>=0)return;
+ // A single attacker owns the warning. Other units stay in motion on the flanks.
+ let next=-1,best=Infinity;
+ for(let i=0;i<d.pilots.length;i++){
+  const u=p.arena.units[i];
+  if(u.dead)continue;
+  if(d.pilots[i].life!==u.life)d.pilots[i]=rivalState(i,t,u.life);
+  const r=d.pilots[i],x=r.x-p.x,z=r.z-p.z,dist=Math.hypot(x,z);
+  const angle=Math.abs(arcDelta(Math.atan2(x,z)-p.yaw));
+  const weight=dist+21*angle-(p.focus===i?54:0);
+  if(weight<best){best=weight;next=i}
+ }
+ d.lead=d.warning?.id??next;
+ for(let i=0;i<d.pilots.length;i++){
+  const r=d.pilots[i],u=p.arena.units[i];
+  if(u.dead)continue;
+  const x=r.x-p.x,z=r.z-p.z,dist=Math.hypot(x,z);
+  const nx=dist>.01?x/dist:Math.sin(p.yaw),nz=dist>.01?z/dist:Math.cos(p.yaw);
+  const phase=1.32*t+i*2.1,lead=i===d.lead;
+  const disabled=u.until>t||!!(u.drift&&t-u.drift.birth<.68);
+  const charging=d.warning?.id===i;
+  if(!disabled&&!charging&&t>=r.ready&&dist>16&&u.strain>=4&&t-u.hit<.14){
+   // Break away after sustained pressure, never read a player's pending input.
+   r.jink=t;r.ready=t+3.45;r.sign=-r.sign;d.evades++;
+   if(Math.max(Math.abs(r.x+nz*r.sign*12),Math.abs(r.z-nx*r.sign*12))>99)r.sign*=-1;
+  }
+  const age=t-r.jink,surge=age<.37&&!disabled&&!charging?Math.sin(Math.PI*age/.37):0;
+  const gap=lead?32+3*Math.sin(phase*.58):48+i*3;
+  const radial=Math.min(lead?6.8:10,Math.max(-17,(gap-dist)*.87));
+  const orbit=(lead?4.3:8.4)*Math.sin(.93*t+i*1.7+.7);
+  const side=orbit*(charging?.29:1)+surge*r.sign*44;
+  // Lift on a lateral jink, settle while gathering light. Ascend to follow a high pilot.
+  const level=(lead?7.8:10)+1.64*Math.sin(phase)+Math.min(22,p.y*.78);
+  let vx=nx*radial+nz*side,vz=nz*radial-nx*side,vy=Math.max(-12,Math.min(13,(level-r.y)*2.1))+surge*12;
+  for(const [j,b] of d.pilots.entries()){
+   if(i===j||p.arena.units[j].dead)continue;
+   const dx=r.x-b.x,dz=r.z-b.z;
+   const gap=Math.hypot(dx,dz);
+   if(gap<17){const f=(17-gap)/Math.max(1,gap);vx+=dx*f;vz+=dz*f}
+  }
+  const blend=1-Math.exp(-dt*(disabled?18:surge?25:5.7));
+  const load=disabled?.032:charging?.47:1;
+  r.vx+=(vx*load-r.vx)*blend;r.vz+=(vz*load-r.vz)*blend;r.vy+=(vy*load-r.vy)*blend;
+  r.x=Math.max(-99,Math.min(99,r.x+r.vx*dt));r.z=Math.max(-99,Math.min(99,r.z+r.vz*dt));
+  r.y=Math.max(5.6,Math.min(31,r.y+r.vy*dt));
+  r.bank+=((disabled?0:.025*side+.045*Math.sin(phase))-r.bank)*(1-Math.exp(-dt*9));
+  r.stage=disabled?'reel':charging?'charge':surge?'evade':radial< -6?'close':radial>3?'retreat':'orbit';
+  if(surge>0)r.tail.push({x:r.x,y:r.y,z:r.z,t});
+  while(r.tail.length&&t-r.tail[0].t>.34)r.tail.shift();
+ }
+}
+function cockpitCenter(p){return {x:p.x,y:p.y+(p.slim?6.34:6.06),z:p.z}}
+function duelSpark(p,kind,q,side=1){
+ const d=p.duel;
+ const e={kind,x:q.x,y:q.y,z:q.z,side,birth:p.time,id:++d.serial};
+ d.events.push(e);
+ return e;
+}
+// Cut only a lock that exists when a paid step starts. No protective timer,
+// no change to the pilot's selected target and no bending back after a cancel.
+function severGuidance(p){
+ const d=p.duel;
+ if(d.down>=0)return;
+ d.stepSerial++;
+ let n=0;
+ for(const b of d.bolts)if(b.guided&&!b.end){
+  b.guided=false;b.cut=p.time;n++;d.cutBolts++;
+  duelSpark(p,'sever',b,b.side);
+ }
+ if(d.warning&&!d.warning.cut){
+  d.warning.cut=true;
+  d.warning.aim=cockpitCenter(p);
+  n++;
+ }
+ if(n){
+  d.lastCut=p.time;d.cutCount++;
+  duelSpark(p,'slip',cockpitCenter(p));
+ }
+}
+function flarePair(p,w){
+ const d=p.duel,t=p.time,q=dronePoint(p,w.id),a=w.aim||cockpitCenter(p);
+ const dx=a.x-q.x,dz=a.z-q.z,L=Math.hypot(dx,dz)||1;
+ const nx=dz/L,nz=-dx/L;
+ const duration=Math.max(.63,Math.min(1.26,.425+L*.0106));
+ d.volleys++;d.lastLaunch=t;
+ for(const side of [-1,1]){
+  const origin={x:q.x+nx*side*2.3+dx/L,y:q.y+.25,z:q.z+nz*side*2.3+dz/L};
+  const arc=side*Math.min(8,3.4+L*.077),rise=side>0?4.55:2.8;
+  const b={...origin,origin,goal:{...a},side,nx,nz,arc,rise,birth:t,duration,
+   owner:w.id,guided:!w.cut,cut:w.cut?t:-10,end:0,path:[{...origin,t}],
+   vx:(a.x-origin.x)/duration,vy:(a.y-origin.y)/duration,vz:(a.z-origin.z)/duration};
+  // Derivative of the authored arc also covers a step on the very next tick.
+  if(b.guided){
+   b.vx+=Math.PI*nx*arc/duration;b.vz+=Math.PI*nz*arc/duration;b.vy+=Math.PI*rise/duration;
+  }
+  d.bolts.push(b);duelSpark(p,'cast',origin,side);
+ }
+}
+// Two moving endpoints. A skim between ticks is still a hit, including after a step.
+function flaredContact(a,b,c0,c1){
+ const x=a.x-c0.x,y=(a.y-c0.y)*.57,z=a.z-c0.z;
+ const dx=b.x-c1.x-x,dy=(b.y-c1.y)*.57-y,dz=b.z-c1.z-z;
+ const f=dx*dx+dy*dy+dz*dz,g=x*dx+y*dy+z*dz,h=x*x+y*y+z*z-2.82**2;
+ if(h<=0)return 0;
+ const disc=g*g-f*h;
+ if(disc<0||g>=0||f<1e-12)return -1;
+ const k=(-g-Math.sqrt(disc))/f;
+ return k>=0&&k<=1?k:-1;
+}
+function pilotImpact(p,q,amount,side){
+ const d=p.duel;
+ if(d.down>=0)return;
+ const before=d.shield,absorbed=Math.min(amount,before);
+ d.shield=before-absorbed;d.hp=Math.max(0,d.hp-(amount-absorbed));
+ d.regen=false;d.lastHit=p.time;d.contacts++;d.hitDir=side;
+ if(before>0){
+  // Capture both hits in the pilot's frame at contact, before the next turn or step.
+  const e=duelSpark(p,'guard',q,side),yaw=bodyYaw(p),c=Math.cos(yaw),s=Math.sin(yaw);
+  const x=q.x-p.x,z=q.z-p.z;
+  e.anchor=[x*c-z*s,q.y-p.y,x*s+z*c];
+  if(!d.shield)d.lastOff=p.time;
+ }
+ if(amount>absorbed){d.lastHull=p.time;duelSpark(p,'hull',q,side)}
+ if(!d.hp){d.down=p.time;d.warning=null;clearCharge(p.combat)}
+}
+function advanceFlares(p,dt,prev){
+ const d=p.duel,t=p.time,a=cockpitCenter(p);
+ for(const b of d.bolts){
+  if(b.end)continue;
+  const age=t-b.birth,u=age/b.duration,from={x:b.x,y:b.y,z:b.z};
+  if(b.guided&&u<=1){
+   const g=b.goal,dx=a.x-g.x,dy=a.y-g.y,dz=a.z-g.z;
+   const k=Math.min(1,dt*24,dt*30/Math.max(.001,Math.hypot(dx,dy,dz)));
+   g.x+=dx*k;g.z+=dz*k;g.y+=dy*k;
+   const o=b.origin,arc=Math.sin(Math.PI*u);
+   b.x=o.x+(g.x-o.x)*u+arc*b.arc*b.nx;
+   b.y=o.y+(g.y-o.y)*u+arc*b.rise;
+   b.z=o.z+(g.z-o.z)*u+arc*b.arc*b.nz;
+   b.vx=(b.x-from.x)/dt;b.vy=(b.y-from.y)/dt;b.vz=(b.z-from.z)/dt;
+  }else{
+   b.guided=false;
+   b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
+  }
+  const contact=flaredContact(from,b,prev,a);
+  if(contact>=0&&d.down<0){
+   for(const k of ['x','y','z'])b[k]=from[k]+(b[k]-from[k])*contact;
+   pilotImpact(p,b,boltPower,b.side);b.end=t;
+  }else if(b.y<=0||age>b.duration+.68||d.down>=0){
+   if(b.y<=0)duelSpark(p,'floor',b,b.side);
+   b.end=t;
+  }
+  b.path.push({x:b.x,y:b.y,z:b.z,t});
+  while(b.path.length&&t-b.path[0].t>.24)b.path.shift();
+ }
+ d.bolts=d.bolts.filter(b=>!b.end||t-b.end<.24);
+}
+function resolveDuel(p,dt,prev){
+ const d=p.duel,t=p.time;
+ while(d.events.length&&t-d.events[0].birth>.84)d.events.shift();
+ if(d.down<0&&d.shield<screenCap&&t-d.lastHit>=screenDelay){
+  d.shield=Math.min(screenCap,d.shield+dt*screenRate);
+  d.regen=d.shield<screenCap;
+  if(!d.regen)d.lastFull=t;
+ }
+ advanceFlares(p,dt,prev);
+ if(d.down>=0)return;
+ const w=d.warning;
+ if(w){
+  const u=p.arena.units[w.id];
+  if(u.dead||u.until>t){
+   d.warning=null;d.lastStop=t;d.stops++;d.next=t+1.32;
+  }else if(t-w.birth>=cueSeconds){
+   flarePair(p,w);d.warning=null;d.next=t+2.19;
+  }
+  return;
+ }
+ if(t<d.next||p.arena.transfer>=0||d.lead<0)return;
+ const id=d.lead,u=p.arena.units[id],r=d.pilots[id];
+ if(!u.dead&&u.until<=t&&t-r.entry>.82&&r.stage!=='evade'&&kiteRange(p,id)<84){
+  d.warning={id,birth:t,cut:false};d.lastCue=t;
+ }
+}
+function pilotFlinch(p,pose){
+ const d=p.duel,age=p.time-d.lastHit;
+ if(age>.39&&d.down<0)return;
+ const down=d.down>=0?gaitEase((p.time-d.down)/.55):0;
+ const kick=Math.sin(21*age)*Math.exp(-age*9)*(d.lastHit===d.lastHull?1:.48);
+ pose.pelvisAngles[0]+=9*kick-13*down;
+ pose.pelvisAngles[2]+=5.2*d.hitDir*kick+4*down;
+ pose.commands.pitch+=11*kick;
+}
+function duelInfo(p){
+ const d=p.duel;
+ if(!d)return null;
+ return {hp:d.hp,shield:d.shield,regen:d.regen,down:d.down>=0,lead:d.lead,
+  cue:d.warning?.id??-1,cutCue:!!d.warning?.cut,shots:d.volleys,hits:d.contacts,
+  cuts:d.cutCount,deflected:d.cutBolts,cancels:d.stops,evades:d.evades,steps:d.stepSerial,
+  rivals:d.pilots.map(r=>r.stage),bullets:d.bolts.filter(b=>!b.end).map(b=>({
+   x:b.x,y:b.y,z:b.z,vx:b.vx,vy:b.vy,vz:b.vz,guided:b.guided,owner:b.owner}))};
+}
+function dodgeTape(n){
+ return {attackHeld:n>=266&&n<482,side:n>=273&&n<289?1:0,evade:n===273,
+  jump:n===285,forward:n>=424&&n<471?1:0,boost:n===424,boostHeld:n>=424&&n<471};
+}
+function guardTape(n){
+ return {side:n>=646&&n<673?-1:0,evade:n===646};
+}

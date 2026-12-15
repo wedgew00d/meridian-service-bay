@@ -11,7 +11,7 @@ with sync_playwright() as pw:
  p.on('console',lambda m:errors.append(m.text[:300]) if m.type=='error' else None)
  p.set_default_timeout(120000)
  url=Path(os.getenv('APP','motion.html')).resolve().as_uri()
- p.goto(url+'?test=1&demo=fan')
+ p.goto(url+'?test=1&ai=0&demo=fan')
  run=p.evaluate
  run('meridian.pilot.enter()')
  def step(dt=0):return run('dt=>pilotStep(dt)',dt)

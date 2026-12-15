@@ -660,6 +660,7 @@ function canStartStep(p,age,buffer){
 }
 function startStep(p,i,dx,dz){
  p.stepCount++;
+ if(p.duel)severGuidance(p);
  cancelCut(p);
  p.autoJet=false;p.hotBrake=true;
  const dot=p.nextStep[0]*dx+p.nextStep[1]*dz;
@@ -740,12 +741,14 @@ function faceTravel(p,quick,dt){
  p.hullDrive=slew(p.hullDrive,p.surge+(forward-p.surge)*gain,dt*9.5);
 }
 function rangeTick(p,i){
- const dt=rangeStep;
+ const dt=rangeStep,priorCenter=p.duel?cockpitCenter(p):null;
+ if(p.duel?.down>=0)i={};
  p.time+=dt;p.footAge+=dt;p.land+=dt;p.jetCool-=dt;p.jumpBuffer-=dt;p.jetBuffer-=dt;
  p.quickAge+=dt;p.refill-=dt;p.airJet+=dt;p.boostAge+=dt;p.jumpAge+=dt;p.smokeClock-=dt;
  p.history=p.history.filter(e=>p.time-e.birth<e.life);
  while(p.combat.ribbon.length&&p.time-p.combat.ribbon[0].t>.235)p.combat.ribbon.shift();
  if(p.arena)tickDrill(p,dt);
+ if(p.duel)moveRivals(p,dt);
  if(p.autoFocus&&i.assist!==false)assistKite(p,dt);
  const yaw0=p.yaw;
  p.lockMix=slew(p.lockMix,p.focus>=0||p.arena?.transfer>=0?1:0,dt*2.9);
@@ -932,6 +935,7 @@ function rangeTick(p,i){
  sampleCut(p);
  if(firing)emitBeam(p);
  resolvePulses(p,i,dt);
+ if(p.duel)resolveDuel(p,dt,priorCenter);
 }
 // Body response only. Resolve the difference between current velocity and
 // the damped chase velocity in suit space, including an unlocked 180 turn.
@@ -1409,9 +1413,11 @@ function rangePose(p,dt,omega){
    p.y/k-squat+body[1]+.003*Math.sin(2.2*p.time),-.032+.04*drive],
    pelvisAngles:[body[4],body[2],body[3]],walk:{jump,boost,travel:0,speed:p.v/k,dir:1,total:0,stepLength:0,inAir:air||slide>.01}};
  applyStrike(p,pose);
+ if(p.duel)pilotFlinch(p,pose);
  return pose;
 }
 function rangeAdvance(p,input,dt){
+ if(p.duel?.down>=0)input={};
  if(input.focus!==undefined)selectKite(p,input.focus,input.snap);
  if(input.jump)p.jumpBuffer=.26;
  attackEdge(p,input);

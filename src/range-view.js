@@ -10,6 +10,7 @@ function syncTrail(p){
  }
 }
 function setRange(field){
+ uniforms.guardPulse.value.x=0;
  if(field){
   cockpit.yard??=buildRange();
   cockpit.yard.yard.add(model.root,pack.root,flightKit.root,flightSkin.root,slimSkin.root);
@@ -70,6 +71,11 @@ function rangeCamera(p,film){
   const beat=Math.sin(54*age)*Math.exp(-age*21);
   cam.rotateX(.008*brake-.013*land-.0044*beat);
   cam.rotateZ(.002*beat);
+  if(p.duel){
+   const t=p.time-p.duel.lastHit;
+   const a=(p.duel.lastHull===p.duel.lastHit?.014:.007)*Math.exp(-t*11);
+   cam.rotateX(a*Math.sin(39*t));cam.rotateZ(a*.8*p.duel.hitDir*Math.sin(32*t));
+  }
   if(p.arena){
    const t=p.time-p.arena.lastBlast;
    cam.rotateX(.013*Math.sin(36*t)*Math.exp(-t*9));

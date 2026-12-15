@@ -124,6 +124,9 @@ function motionSound(ctx,master,reverb,noise){
  const cutBass=voice('sine',84,.72,0,.42),cutPop=voice('air',2230,1.13,.25,.51);
  const breach=voice('triangle',903,1.8,-.14,.42),fracture=voice('air',3120,.57,.1,.5);
  const boom=voice('sine',82,.78,0,.74),debris=voice('air',530,.53,.1,.84);
+ const radar=voice('sine',770,1.1,0,.44),splitTone=voice('triangle',1320,.8,.06,.45);
+ const hullTone=voice('air',820,.9,.04,.42),screenTone=voice('sine',460,.72,-.06,.51);
+ let notice={};
  let lastFracture=-10,lastDetonation=-10,lastDeck=-10;
  let lastCut=null,cutAt=-10;
  let firing=null,lastShot=0,lastHit=0,previousBeam=null,readyTone=-10;
@@ -159,9 +162,34 @@ function motionSound(ctx,master,reverb,noise){
   if(firing!==volley){
    firing=volley;lastShot=lastHit=0;readyTone=cutAt=-10;lastCut=null;lastAux=-10;
    lastFracture=lastDetonation=lastDeck=-10;
-   for(const v of [breach,fracture,boom,debris,...shuttle,wingRush,wingChirp,pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir,sweepAir,edgeTone,cutBass,cutPop]){
+   notice={};
+   for(const v of [radar,splitTone,hullTone,screenTone,breach,fracture,boom,debris,...shuttle,wingRush,wingChirp,pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir,sweepAir,edgeTone,cutBass,cutPop]){
     v.volume.cancelScheduledValues(now);v.volume.setTargetAtTime(0,now,.006);
    }
+  }
+  if(flight?.duel){
+   const d=flight.duel;
+   const fresh=k=>{
+    const prev=notice[k];notice[k]=d[k];
+    return d[k]!==prev&&flight.time-d[k]<.12;
+   };
+   if(fresh('lastCue')){
+    edge(radar,now,625,880,.132,.148);edge(radar,now+.157,810,1130,.125,.159);
+   }
+   if(fresh('lastLaunch'))edge(hullTone,now,1240,490,.32,.33);
+   if(fresh('lastCut')){
+    edge(splitTone,now,1440,370,.18,.18);
+    edge(hullTone,now,5300,840,.2,.24);
+   }
+   if(fresh('lastHit')){
+    if(d.lastHull===d.lastHit){
+     edge(hullTone,now,1630,146,.76,.35);edge(screenTone,now,166,51,.59,.32);
+    }else{
+     edge(hullTone,now,4310,920,.45,.22);edge(screenTone,now,710,179,.34,.26);
+    }
+   }
+   if(fresh('lastOff'))edge(splitTone,now,690,86,.28,.57);
+   if(fresh('lastFull'))edge(screenTone,now,540,1110,.14,.38);
   }
   if(flight?.arena){
    const a=flight.arena;

@@ -12,7 +12,7 @@ with sync_playwright() as pw:
  p.on('console',lambda m:errors.append(m.text[:390]) if m.type=='error' else None)
  p.route('https://**',lambda r:r.abort())
  url=P(os.getenv('APP','motion.html')).resolve().as_uri()
- p.goto(url+'?test=1')
+ p.goto(url+'?test=1&ai=0')
  run=p.evaluate
  run('meridian.pilot.enter()')
  def step(dt=0):return run('dt=>pilotStep(dt)',dt)

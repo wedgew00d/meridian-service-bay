@@ -36,7 +36,20 @@ src='''async ()=>{
 }'''
 travel=os.getenv('TAPE')=='inertia'
 tape=os.getenv('TAPE','action')
-assert tape in ('break','burn','inertia','action','relay','fan','lift','cross')
+assert tape in ('dodge','guard','break','burn','inertia','action','relay','fan','lift','cross')
+if tape in ('dodge','guard'):
+ # Use the same instrumented AT-12 rig as the interactive game for contact timing.
+ ticks=60 if tape=='dodge' else 82
+ src=src.replace('[(0,0,48)]','[(0,0,'+str(ticks)+')]').replace('rate*4.8','rate*'+str(ticks/10))
+ parts='\n'.join(P('src/'+name+'.js').read_text() for name in ['arms','legs','encounter','sparring','rig-at12','kit'])
+ parts+='\n'+P('src/pulse-view.js').read_text().split('// One instanced HDR pass')[0]
+ src=src.replace('const pil=rangeState()',"""
+ const T=window.THREE,tau=Math.PI*2,V=(...v)=>new T.Vector3(...v);
+ """+parts+"""
+ lab.rig=createBiped(T,at12Profile(1.16,true));
+ const pil=rangeState(lab.rig.profile.scale,0,true);
+ pil.socket=pulseSocket;pil.backSocket=dorsalSocket;pil.auxSocket=shoulderSocket;
+ attachKit(pil);openDuel(pil);pil.autoFocus=true""")
 if tape in ('break','burn'):
  src=src.replace('const pil=rangeState()',P('src/encounter.js').read_text()+'\n const pil=rangeState(6.4,0,true);openDrill(pil);pil.autoFocus=true')
 if tape in ('lift','cross'):
@@ -47,6 +60,8 @@ with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv("CHROME","/tmp/chromium"),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
  page=b.new_page(viewport={'width':400,'height':225})
  page.goto('about:blank')
+ if tape in ('dodge','guard'):
+  page.add_script_tag(content='window.THREE={}; (function(exports){'+P('node_modules/three/build/three.cjs').read_text()+'})(window.THREE)')
  pcm=base64.b64decode(page.evaluate(src))
  out=P(os.getenv('OUT','../inertia30' if travel else '../cuts30'));out.mkdir(exist_ok=True,parents=True)
  with wave.open(str(out/'servo.wav'),'wb') as w:

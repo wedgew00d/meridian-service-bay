@@ -3,7 +3,7 @@
 function buildKites(horizon,material){
  const paint=0xf45b16,flank=0xf1a348,hull=0x252e39;
  uniforms.kiteHeat={value:kiteNames.map(()=>new T.Vector4())};
- const mat=material(`
+ const bodyPaint=alpha=>`
  uniform vec3 kiteSpots[3];
  uniform vec4 kiteHeat[3];
  void main(){
@@ -32,8 +32,9 @@ function buildKites(horizon,material){
   }
   if(pulseContact.w>.001)c+=vec3(1.46,.40,.05)*pulseLight(pulseContact,pos,n,.105)*(.5+1.55*rim);
   float fog=1.-exp(-.004*max(0.,length(cameraPosition-pos)-27.));
-  gl_FragColor=vec4(mix(c,vec3(.095,.16,.23),fog),1.);
- }`);
+  gl_FragColor=vec4(mix(c,vec3(.095,.16,.23),fog),${alpha});
+ }`;
+ const mat=material(bodyPaint('1.'));
  const cuts=[],split=()=>cuts.push(geo.i.length);
  begin();split();
  // Suspended optical drum with a recessed luminous iris.
@@ -96,6 +97,14 @@ function buildKites(horizon,material){
   mesh.name=name;
   return mesh;
  });
+ for(const mesh of kites){
+  // Only a hull crossing the chase camera needs a transparent pass.
+  // Keep the shared opaque material for every other view.
+  const ghost=material('uniform float sight;\n'+bodyPaint('sight'));
+  ghost.uniforms={...uniforms,sight:{value:1}};
+  ghost.transparent=true;ghost.depthWrite=false;ghost.side=T.FrontSide;
+  mesh.userData.sight={opaque:mat,ghost};
+ }
  kites.wrecks=makeWrecks(horizon,first.geometry,cuts,material);
  return kites;
 }
@@ -136,12 +145,17 @@ function projectKites(p){
  cockpit.spots=cockpit.yard.kites.map((hull,id)=>{
   const a=hull.position,q=V(a.x-p.x,a.y,a.z-p.z).applyMatrix4(cam.matrixWorldInverse);
   const depth=-q.z,dir=q.x<0?-1:1;
+  const {opaque,ghost}=hull.userData.sight;
+  const fade=p.duel&&p.focus!==id?gaitEase((q.length()-11)/6):1;
+  ghost.uniforms.sight.value=fade;
+  hull.material=fade<.999?ghost:opaque;
+  hull.visible=fade>.001&&!p.arena?.units[id].dead?.burst;
   q.applyMatrix4(cam.projectionMatrix);
   const x=depth>0?(1+q.x)*innerWidth/2:innerWidth*(.5+.52*dir);
   const y=depth>0?(1-q.y)*innerHeight/2:innerHeight*.44;
   const scale=focal/Math.max(1,depth);
   const w=Math.min(innerWidth*.22,4.75*scale+15),h=Math.min(innerHeight*.22,2.6*scale+16);
-  const visible=kiteLive(p,id)&&depth>1&&x>=0&&x<innerWidth&&y>=0&&y<innerHeight;
+  const visible=fade>.55&&kiteLive(p,id)&&depth>1&&x>=0&&x<innerWidth&&y>=0&&y<innerHeight;
   return {id,x,y,depth,dir,scale,w,h,visible};
  });
 }
