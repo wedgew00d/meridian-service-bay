@@ -72,7 +72,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck light plume air finish optics service propulsion range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view range-view kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
+           'illumination deck light plume air finish optics service propulsion range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival mission kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view mission-view range-view kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -88,7 +88,7 @@ js = subprocess.check_output([cmd, '--bundle', '--minify', '--target=es2020', '-
                              input=build.encode()).decode()
 licenses = text('node_modules/three/LICENSE') + '\nfflate 0.8.2\n' + text('FFLATE-LICENSE.txt')
 page = text('src/page.html').replace('/*PREVIEW_CSS*/', preview_css).replace('<!-- PREVIEW -->', preview_body)
-page = page.replace('<div id="stick"', text('src/lab.html') + text('src/pilot.html') + text('src/fitting.html') + '<div id="stick"')
+page = page.replace('<div id="stick"', text('src/lab.html') + text('src/pilot.html').replace('<!-- MISSION -->', text('src/mission.html')) + text('src/fitting.html') + '<div id="stick"')
 page = page.replace('/*BOOT*/', text('src/boot.js'))
 page = page.replace('REFIMAGE', image(P('ref/Meridian-01_Hangar.png' if args.png else 'ref/Meridian-01_Hangar.webp')))
 page = page.replace('/*BUNDLE*/', '\n/*\n' + licenses + '\n*/\n' + js.replace('</script', r'<\/script'))
@@ -128,15 +128,23 @@ def flight_gallery(directory, stills, subject):
     return lab_body
 
 
-lab_body = flight_gallery('air', air_stills, '一騎打ち')
+mission_stills = [(0, '迎撃', '薄明の迎撃線　／　KITE を迎撃'),
+                  (1, '出撃', 'AT–12 S　／　第七甲板に出撃'),
+                  (2, '上空', '第二波　／　上空から増援'),
+                  (3, '低空', '第三波　／　低空から迫る編隊'),
+                  (4, '乱入', 'CARMINE　／　高機動機と交戦'),
+                  (5, '駆動', 'CARMINE II　／　限界駆動'),
+                  (6, '決着', 'CARMINE 撃破　／　作戦完了')]
+lab_body = flight_gallery('mission', mission_stills, '作戦 01')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.23.0', 'AT-12 FLIGHT DECK · v1.23.0', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.24.1', 'AT-12 FLIGHT DECK · v1.24.1', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
-assert 'AT–12 S　一騎打ち' in motion
+assert '薄明の迎撃線　／　KITE を迎撃' in motion
 output('motion.html', motion)
 replay = motion.replace('data-lab="1"', 'data-lab="1" data-beam-demo="1"', 1)
-assert replay != motion
+replay = replay.replace(lab_body, flight_gallery('air', air_stills, '一騎打ち'), 1)
+assert 'AT–12 S　一騎打ち' in replay
 output('replay.html', replay)
 
 fitting = motion.replace('data-lab="1"', 'data-lab="1" data-fit="1"', 1)

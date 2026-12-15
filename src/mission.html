@@ -1,0 +1,166 @@
+<style>
+#cockpit.briefing>:not(#sortieMenu){display:none!important}
+#cockpit #sortieMenu [hidden],#sortieMenu[hidden],#sortieCall[hidden]{display:none!important}
+#sortieMenu{--accent:#8dffed;--dim:#a6becc;--mx:max(5.6vw,env(safe-area-inset-left),24px);--my:max(5vh,env(safe-area-inset-top),18px);--fs:clamp(10px,1.12vw,16px);position:absolute;inset:0;z-index:12;display:flex;align-items:center;isolation:isolate;line-height:1.5;color:#f2fbff;font:var(--fs) system-ui,sans-serif;
+ background:linear-gradient(90deg,#030d18f7 0%,#04121fe6 24%,#051322bc 38%,#0213202e 62%,transparent 78%),linear-gradient(0deg,#020b17c9,transparent 24%,transparent 77%,#03101ea6)}
+#sortieMenu:before{content:'';position:absolute;inset:0;z-index:-1;background-image:linear-gradient(#a5edff0d 1px,transparent 1px),linear-gradient(90deg,#a5edff0d 1px,transparent 1px);background-size:48px 48px;mask-image:linear-gradient(90deg,#000,transparent 58%)}
+#sortieMenu header,#sortieMenu footer{position:absolute;left:var(--mx);right:var(--mx);display:flex;align-items:center;gap:1em;font:600 .82em/1.3 monospace;letter-spacing:.16em}
+#sortieMenu header{top:var(--my)}
+#sortieMenu footer{bottom:var(--my);color:#b2c8d6;text-shadow:0 1px 4px #010919;letter-spacing:.12em}
+#sortieMenu footer i{height:1px;background:#c6f5ff40;flex:1}
+#sortieMenu footer b{color:#fff;font-size:1.2em}
+#sortieMenu header svg{width:2.35em;height:2.6em;fill:var(--accent)}
+#sortieMenu header strong{font:900 1.6em/1 Arial,sans-serif;letter-spacing:.27em}
+#sortieMenu header small{font:1em monospace;letter-spacing:.04em;color:#b1c5cf}
+#sortieMenu .commands{display:flex;gap:8px;margin-left:auto}
+#cockpit #sortieMenu button,#sortieMenu select{appearance:none;background:#041625cb;border:1px solid #b6deef59;border-radius:1px;box-shadow:none;backdrop-filter:none;color:#e9f9ff;font:700 1em/1.2 system-ui,sans-serif;padding:0 1.2em;min-height:32px;height:3.3em;cursor:pointer}
+#sortieMenu select{width:100%;position:absolute;inset:0;opacity:0}
+#sortieMenu .pick{position:relative;display:flex;align-items:center;padding:0 1.1em;border:1px solid #b6deef59;background:#041625cb;letter-spacing:.07em}
+#sortieMenu .pick:after{content:'';width:.52em;height:.52em;transform:rotate(45deg) translateY(-.15em);border-right:1px solid currentColor;border-bottom:1px solid currentColor;margin-left:1em}
+#sortieMenu .pick:focus-within,#cockpit #sortieMenu button:hover{border-color:var(--accent);color:var(--accent)}
+#sortieMenu article{margin-left:var(--mx);width:min(48vw,680px);animation:briefIn .48s ease-out}
+#sortieMenu .op{display:flex;align-items:center;gap:1em;color:var(--accent);font:700 .94em/1.2 monospace;letter-spacing:.14em}
+#sortieMenu .op:before{content:'';width:3em;height:.82em;transform:skew(-28deg);margin:0 .2em;background:repeating-linear-gradient(90deg,currentColor 0 24%,transparent 24% 36%)}
+#sortieMenu h1{font:900 clamp(40px,min(6.5vw,12.5vh),106px)/1 Arial,sans-serif;letter-spacing:-.045em;margin:.22em 0 0 -.04em;transform:scaleX(.93);transform-origin:left;white-space:nowrap}
+#sortieMenu h2{font:800 1.73em/1.4 system-ui,sans-serif;margin:.21em 0 .75em;letter-spacing:.2em}
+#sortieMenu .opPlan{display:flex;align-items:center;gap:1.1em;border-top:1px solid #a4dbe847;border-bottom:1px solid #a4dbe847;padding:1.05em 0;max-width:34em}
+#sortieMenu .opPlan svg{width:6em;height:5em;flex-shrink:0}
+#sortieMenu p{line-height:1.95;font-weight:500;margin:0;color:#dbeaf3;letter-spacing:.035em}
+#sortieMenu .opPlan b{color:#ffcf84}
+#sortieMenu .launch{display:flex;gap:.8em;margin-top:1.8em}
+#cockpit #sortieMenu .launch button{font-size:1.07em;letter-spacing:.1em;justify-content:space-between;min-width:10.6em;gap:1em;height:3.25em}
+#cockpit #sortieMenu .launch button:first-child{background:var(--accent);color:#021923;border-color:transparent;font-weight:800;min-width:13.25em;clip-path:polygon(0 0,100% 0,100% 71%,94% 100%,0 100%)}
+#cockpit #sortieMenu .launch button:first-child:hover{background:#d9fffe}
+#cockpit #sortieMenu kbd{color:inherit;font-size:.8em;opacity:.82}
+#sortieMenu .tip{font-size:.85em;margin:1.3em 0 0;color:var(--dim);letter-spacing:.05em}
+#sortieMenu.summary{background:linear-gradient(90deg,#030d18f5,#03111ede 40%,#030f1c47 78%),linear-gradient(0deg,#03101a99,transparent)}
+#sortieMenu.failed{--accent:#ff9c79}
+#sortieMenu #debriefTitle{font-size:min(5vw,9vh,87px)}
+#sortieMenu .tally{margin-top:1.7em;display:flex;align-items:center;gap:2em;border-block:1px solid #95dcee55;padding:.9em 0}
+#sortieMenu .rank{display:grid;gap:.3em;text-align:center;font:700 .84em monospace;color:var(--accent);letter-spacing:.13em;min-width:6em}
+#sortieMenu .rank b{font:italic 900 7.7em/.86 Arial,sans-serif;letter-spacing:0}
+#sortieMenu dl{display:grid;grid-template-columns:auto auto;gap:.35em 2em;flex:1;margin:0 .5em 0 0;font-weight:600}
+#sortieMenu dt{color:#c3d7e4}#sortieMenu dd{margin:0;text-align:right;font:700 1.1em monospace}
+#sortieCall{position:absolute;left:50%;top:27%;transform:translate(-50%,-50%);min-width:min(40vw,550px);display:grid;gap:.35em;text-align:center;color:#98ffed;font:700 clamp(10px,1vw,16px) monospace;letter-spacing:.23em;padding:1em 3em;pointer-events:none;text-shadow:0 0 13px #62dbff52;z-index:5;white-space:nowrap;background:linear-gradient(90deg,transparent,#02121dd6 25% 75%,transparent)}
+#sortieCall strong{font:900 italic 1.6em Arial,sans-serif;letter-spacing:.16em}
+#sortieCall.warning{top:36%;color:#ff9a83;text-shadow:0 0 12px #ff433488;background:linear-gradient(90deg,transparent,#220913e5 22% 78%,transparent)}
+#sortieCall.warning strong{font-size:2.5em}
+#sortieCall span{color:white}
+#sortieCall:after{content:'';height:2px;background:currentColor;transform:scaleX(var(--progress));margin-top:.35em}
+#cockpit.squad #aceHud{border-color:#9dffe9;box-shadow:inset 2px 0 var(--ice);color:var(--ice)}
+#cockpit.squad #aceHud :is(.aceName,#aceState){color:var(--ice)}
+#cockpit.squad #aceHud .aceName svg{fill:var(--ice)}
+#cockpit.squad #aceHud>div:not(.aceName){display:block;grid-column:auto}
+#cockpit.squad #aceHud :is(b,span):not(#aceCall,#aceState){display:none}
+#cockpit.squad #aceHud i{height:4px;color:#90f7ff}
+#cockpit.squad #aceHud{grid-template-columns:repeat(3,1fr)}
+#cockpit.squad #aceHud .aceName{grid-column:1/-1}
+#cockpit.squad #kiteRack:not(.expanded){grid-template-columns:repeat(4,max-content)}
+#cockpit.field.ace.squad #kiteRack:not(.expanded){grid-template-columns:repeat(4,max-content)}
+#cockpit.field.ace.squad #kiteRack:not(.expanded) #kiteCycle,
+#cockpit.field.ace.squad #kiteRack.expanded #kiteCycle{display:flex;order:0}
+#cockpit.field.ace.squad #integrity{display:none}
+#cockpit.field.ace.squad #aceHud:not([hidden]){border-color:#84fff3;grid-template-columns:repeat(3,minmax(0,1fr))}
+#cockpit.field.ace.squad #aceHud .aceName{grid-column:1/-1}
+#cockpit.field.ace.squad #aceHud #aceEN{grid-column:auto}
+#cockpit.field.ace.squad #kiteRack #kiteCycle .fullCycle{display:none}
+#cockpit.field.ace.squad #kiteRack #kiteCycle .smallCycle{display:block}
+#cockpit.squad #kiteScope #pulseHit{top:auto;bottom:16%;left:50%;transform:translateX(-50%);font-size:10px;padding:2px 6px}
+#cockpit.squad #kiteScope:not(.edge) .readout{bottom:-8px}
+#cockpit.squad #aceHud .aceName svg{display:none}
+#cockpit.field.ace.squad #courseHint:after{content:none}
+#cockpit.field.ace.squad #courseHint{white-space:normal}
+#cockpit.squad #kiteScope .readout:after{content:'';position:absolute;height:2px;left:0;bottom:-3px;width:var(--mob-health,0%);background:#ffbc69}
+#cockpit #sortieMenu .launch button kbd:not(:empty){display:inline-block}
+#cockpit #sortieMenu .launch button kbd:empty{display:none}
+#cockpit #sortieMenu .launch button:has(kbd:empty){justify-content:center}
+@media(max-width:660px){
+ #cockpit.field.ace.squad #kiteRack:not(.expanded) button{min-width:28px;padding:0 5px;font-size:10px;gap:3px}
+ #cockpit.field.ace.squad #kiteRack:not(.expanded) button svg,#cockpit.field.ace.squad #kiteRack:not(.expanded) kbd{display:none}
+}
+@media(max-height:354px){#cockpit #sortieMenu.summary footer{display:none}#sortieMenu.summary article{margin-top:24px}}
+#cockpit.squad #killNote:not([hidden]){font-size:11px;top:25%;pointer-events:none}
+@keyframes briefIn{from{opacity:0;transform:translateY(9px)}}
+@media(max-height:560px){
+ #sortieMenu{--fs:clamp(10px,2.48vh,13px);--my:max(3.6vh,env(safe-area-inset-top),10px)}
+ #sortieMenu .opPlan{padding:.6em 0}#sortieMenu .launch{margin-top:1.1em}
+ #sortieMenu h1{font-size:min(6.6vw,11vh)}#sortieMenu h2{font-size:1.44em;margin-bottom:.4em}
+ #sortieMenu .tip{margin-top:.65em}#sortieMenu .tally{margin-top:.6em;padding:.5em 0}
+ #sortieMenu dl{gap:.12em}#sortieMenu .opPlan svg{height:4em;width:4.6em}
+ #sortieCall{top:39%}
+ #cockpit.squad #killNote:not([hidden]){top:40%;padding:3px 9px}
+}
+@media(max-width:700px) and (orientation:landscape){
+ #sortieMenu article{width:54vw}#sortieMenu .opPlan svg{display:none}
+ #sortieMenu header small,#sortieMenu .tip:not(#rankNote){display:none}
+ #sortieMenu .opPlan{padding:.6em 0}
+ #sortieMenu .launch{gap:.5em}
+ #cockpit #sortieMenu .launch button{min-width:9em;font-size:1em}
+ #cockpit.squad #kiteRack #kiteCycle{padding:0 4px}
+}
+@media(max-width:600px) and (min-height:491px){
+ #cockpit.field.ace.squad #kiteRack:not(.expanded) button{min-width:0;flex:1;padding:0 3px}
+ #cockpit.field.ace.squad #kiteRack:not(.expanded){display:flex;width:calc(100vw - var(--x)*2 - 160px);max-width:220px}
+ #cockpit.field.ace.squad #kiteRack:not(.expanded) #pilotDemo{flex:1.4}
+}
+@media(max-width:360px) and (min-height:491px){
+ #cockpit.field.ace.squad #kiteRack:not(.expanded){display:grid;grid-template-columns:1fr 1fr;width:134px}
+ #cockpit.field.ace.squad #aceHud:not([hidden]){top:calc(var(--top) + 166px)}
+ #cockpit.field.ace.squad:has(.expanded) #aceHud:not([hidden]){top:calc(var(--top) + 221px)}
+}
+@media(orientation:portrait){
+ #sortieMenu{--mx:6vw;--my:max(3.5vh,env(safe-area-inset-top),14px);--fs:clamp(11px,2.55vw,16px);align-items:end;background:linear-gradient(0deg,#04101c 12%,#05121ef5 30%,#04101c77 54%,transparent 72%,#04101bbf)}
+ #sortieMenu article{width:88vw;margin:0 var(--mx) max(9vh,38px)}
+ #sortieMenu h1{font-size:min(12vw,7.3vh)}#sortieMenu #debriefTitle{font-size:8.4vw}
+ #sortieMenu .tip{margin-top:1em;font-size:.83em}
+ #sortieMenu .opPlan{padding:.8em 0}
+ #sortieMenu header small,#sortieMenu .opPlan svg,#sortieMenu footer span{display:none}
+ #sortieMenu .launch{margin-top:1.2em}
+ #cockpit #sortieMenu .launch button{min-width:0;flex:1;gap:.2em;font-size:1em}
+ #sortieMenu .tally{gap:1em}
+ #sortieMenu.summary{background:#030f1c99}
+ #sortieMenu.summary article{align-self:center;margin-bottom:0}
+ #sortieMenu header{gap:.5em;font-size:.76em}#sortieMenu header strong{font-size:1.37em}
+ #sortieMenu .commands{gap:4px}#sortieMenu .pick,#cockpit #sortieMenu header button{padding:0 .7em}
+ #sortieCall{top:37%}
+}
+@media(prefers-reduced-motion:reduce){#sortieMenu article{animation:none}}
+</style>
+<section id="sortieMenu" hidden aria-label="実戦ミッション">
+ <header>
+  <svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg>
+  <strong>MERIDIAN</strong><small>v1.24.1</small>
+  <div class="commands"><button id="sortieSound" data-action="sound">音声 OFF</button>
+   <label class="pick">モード選択<select id="sortieSelect" aria-label="別のモードを選ぶ"><option value="" disabled selected>モード選択</option></select></label>
+  </div>
+ </header>
+ <article id="sortieBrief">
+  <div class="op">MISSION　01　 /　 ORBITAL DEFENSE</div>
+  <h1>BREAKWATER</h1>
+  <h2>薄明の迎撃線</h2>
+  <div class="opPlan">
+   <svg viewBox="0 0 96 80" fill="none" aria-hidden="true">
+    <g stroke="#abeaff" opacity=".35"><path d="M10 4H86V76H10Z M48 4V76M10 40H86"/><circle cx="48" cy="40" r="25"/><circle cx="48" cy="40" r="14"/></g>
+    <path d="M41 68L48 53L55 68L48 65Z" fill="#87ffef"/>
+    <path d="M30 14L34 18L30 22L26 18ZM48 22L52 26L48 30L44 26ZM66 14L70 18L66 22L62 18Z" fill="#ffae74"/>
+    <path d="M31 25L41 42M48 34V46M65 25L55 42" stroke="#ffae74" stroke-dasharray="3 3"/>
+   </svg>
+   <p>第七甲板に敵編隊が接近中。<br>増援を含む <b>KITE 9機</b> を迎撃し、甲板を守れ。</p>
+  </div>
+  <div class="launch"><button data-action="deploy" id="sortieLaunch">出撃する <kbd id="briefKey">ENTER</kbd></button>
+   <button data-action="missionDemo" id="sortieWatch">作戦実演 <kbd id="watchKey">I</kbd></button></div>
+  <div class="tip" id="sortieHelp">WASD 移動　／　左長押し 連射　／　Z ステップ</div>
+ </article>
+ <article id="sortieResult" hidden aria-live="polite">
+  <div class="op" id="debriefCode"></div><h1 id="debriefTitle"></h1>
+  <div class="tally">
+   <div class="rank">RANK<b id="finalRank"></b></div>
+   <dl><dt>KITE 撃破</dt><dd id="finalKills"></dd><dt>CARMINE</dt><dd id="finalAce"></dd><dt>作戦時間</dt><dd id="finalTime"></dd><dt>残り HP</dt><dd id="finalHealth"></dd><dt>誘導切断</dt><dd id="finalCuts"></dd><dt>最大連続撃破</dt><dd id="finalChain"></dd></dl>
+  </div>
+  <div class="tip" id="rankNote"></div>
+  <div class="launch"><button id="sortieAgain" data-action="retry">再出撃 <kbd id="retryKey">R</kbd></button>
+   <button data-action="brief" id="sortieBack">作戦概要へ</button></div>
+ </article>
+ <footer><span>MERIDIAN　 /　 DECK 07</span><i></i>320 × 320 M<i></i><b>AT–12 S</b></footer>
+</section>
+<div id="sortieCall" hidden><strong id="sortieNotice"></strong><span id="sortieMsg"></span></div>

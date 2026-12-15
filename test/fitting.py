@@ -13,7 +13,7 @@ with sync_playwright() as pw:
  p.route('https://**',lambda r:r.abort())
  run=p.evaluate
  k=p.keyboard
- p.goto(Path('motion.html').resolve().as_uri()+'?test=1')
+ p.goto(Path('motion.html').resolve().as_uri()+'?test=1&course=rival')
  run('meridian.pilot.enter()')
  def info():return run('meridian.pilot.info()')
  def step(dt):return run('dt=>pilotStep(dt)',dt)
@@ -92,7 +92,7 @@ with sync_playwright() as pw:
  for filename,start in [('motion',None),('fitting',0)]:
   p.goto(Path(filename+'.html').resolve().as_uri())
   p.wait_for_function("window.meridian?.pilot.info().active")
-  assert info()['fit']==start and run("meridian.version")=='1.23.0'
+  assert info()['fit']==start and run("meridian.version")=='1.24.1'
   assert info()['skin']==118 and info()['rig']=='AT-12 S',filename
   if start is None:k.press('3')
   assert info()['fit']==0

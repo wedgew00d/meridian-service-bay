@@ -187,7 +187,7 @@ function kiteHover(p){
  $('cockpit').classList.toggle('pointing',target>=0);
  for(const a of cockpit.spots){
   const marker=$('pick'+a.id);
-  const tag=marker.querySelector('b'),name=p.ace?rivalName:kiteNames[a.id];
+  const tag=marker.querySelector('b'),name=p.ace?rivalName:contactName(p,a.id);
   if(tag.textContent!==name)tag.textContent=name;
   const hover=target===a.id;
   marker.hidden=!a.visible||a.id===p.focus||a.y<58||a.y>innerHeight-25;
@@ -210,7 +210,7 @@ function syncKiteHUD(p){
  for(let i=0;i<3;i++){
   const a=kiteGuide(p,i),marker=$('blip'+i);
   marker.hidden=!kiteLive(p,i);
-  marker.style.left=(50+a.x/fieldLimit*41)+'%';marker.style.top=(50+a.z/fieldLimit*41)+'%';
+  marker.style.left=(50+a.x/p.bound*41)+'%';marker.style.top=(50+a.z/p.bound*41)+'%';
   marker.classList.toggle('chosen',i===p.focus);
  }
  projectKites(p);kiteHover(p);syncDrillHUD(p);
@@ -227,7 +227,8 @@ function syncKiteHUD(p){
  scope.style.top=y+'px';
  if(p.ace)scope.style.setProperty('--scope-foot',(y+size*.5)+'px');
  scope.style.width=size+'px';
- label($('kiteName'),p.ace?rivalName:kiteNames[p.focus]);
+ if(p.mission&&!p.ace){const u=p.arena.units[p.focus];scope.style.setProperty('--mob-health',100*u.hp/u.cap+'%')}
+ label($('kiteName'),p.ace?rivalName:contactName(p,p.focus));
  label($('kiteMeters'),kiteRange(p).toFixed(1)+' m');
 }
 function syncDrillHUD(p){
@@ -246,12 +247,12 @@ function syncDrillHUD(p){
  write('drillScore',a?'撃破 / '+String(a.kills).padStart(2,'0'):'FD / 208 M');
  note.hidden=dt>1.14;
  if(!note.hidden){
-  write('victim',kiteNames[a.victim]);
+  write('victim',contactName(p,a.victim));
   note.style.opacity=gaitEase(dt/.07)*gaitEase((1.14-dt)/.32);
  }
  if(!u)return;
  const stability=broken?(u.until-p.time)/breakWindow:u.strain/kiteLimit;
- $('integrityHP').style.setProperty('--fill',100*u.hp/kiteHP+'%');
+ $('integrityHP').style.setProperty('--fill',100*u.hp/(u.cap||kiteHP)+'%');
  $('strain').style.setProperty('--fill',100*stability+'%');
  write('hpValue',String(u.hp));
  write('strainValue',broken?(u.until-p.time).toFixed(1)+'s':Math.floor(100*stability)+'%');

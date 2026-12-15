@@ -40,7 +40,7 @@ function rangeCamera(p,film){
  // Frame the pilot left and the contact right. The shoulder offset is
  // world-space, not an asymmetric crop, so the reflected camera matches.
  const gunView=fx*gaitEase(p.combat.frame)*gaitEase((cam.aspect-.55)/.96);
- const maxYaw=p.focus>=0?1-gaitEase((kiteRange(p)-48)/55):0;
+ const maxYaw=p.mission?.gunNear??(p.focus>=0?1-gaitEase((kiteRange(p)-48)/55):0);
  const finishView=fx&&p.ace&&fullBurst(p)?gaitEase((t-p.ace.finish-.24)/.48):0;
  const yaw=y+finishView*blend*(.197-.117*portrait)+blend*gunView*(.13+.21*maxYaw)+cockpit.az*(1-blend)+blend*(.505-.19*portrait+.27*p.nearFocus+p.panBias)+crossView;
  const az=yaw+Math.PI;
@@ -103,6 +103,7 @@ function rangeCamera(p,film){
  const room=1+.27*gaitEase((.9-cam.aspect)/.4)*gaitEase(p.combat.fanView);
  cam.fov=2*Math.atan((size*room+lift*.77+bump+cutKick+raised*2.95)/(2*distance))*180/Math.PI;
  if(fx&&p.ace&&fullBurst(p))burstCamera(p,cam);
+ if(p.mission)launchCamera(p);
  cam.updateProjectionMatrix();uniforms.shotFocus.value=distance;dirty=true;
 }
 function queueQuick(){
@@ -158,7 +159,7 @@ function setupRange(){
  stick.onpointerup=stick.onpointercancel=stick.onlostpointercapture=e=>{
   if(e.pointerId===cockpit.stickId)releaseRangeStick();
  };
- const canAim=e=>cockpit.active&&cockpit.field&&!paused&&
+ const canAim=e=>!missionMenu(lab.pilot)&&cockpit.active&&cockpit.field&&!paused&&
   !e.target.closest('button,select,#rangeStick,.pbrand,#courseBox,.track,.pnav');
  const unlock=ptr=>{
   if(ptr.held)return;

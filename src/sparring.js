@@ -24,7 +24,7 @@ function rivalPoint(p,id,t){
 function moveRivals(p,dt){
  if(p.cpu)return;
  if(p.ace)return moveAce(p,dt);
- const d=p.duel,t=p.time;
+ const d=p.duel,t=p.time,bound=p.bound-5;
  if(d.down>=0)return;
  // A single attacker owns the warning. Other units stay in motion on the flanks.
  let next=-1,best=Infinity;
@@ -49,11 +49,11 @@ function moveRivals(p,dt){
   if(!disabled&&!charging&&t>=r.ready&&dist>16&&u.strain>=4&&t-u.hit<.14){
    // Break away after sustained pressure, never read a player's pending input.
    r.jink=t;r.ready=t+3.45;r.sign=-r.sign;d.evades++;
-   if(Math.max(Math.abs(r.x+nz*r.sign*12),Math.abs(r.z-nx*r.sign*12))>99)r.sign*=-1;
+   if(Math.max(Math.abs(r.x+nz*r.sign*12),Math.abs(r.z-nx*r.sign*12))>bound)r.sign*=-1;
   }
   const age=t-r.jink,surge=age<.37&&!disabled&&!charging?Math.sin(Math.PI*age/.37):0;
   const gap=lead?32+3*Math.sin(phase*.58):48+i*3;
-  const radial=Math.min(lead?6.8:10,Math.max(-17,(gap-dist)*.87));
+  const radial=Math.min(lead?6.8:10,Math.max(p.mission&&dist>68?-39:-17,(gap-dist)*.87));
   const orbit=(lead?4.3:8.4)*Math.sin(.93*t+i*1.7+.7);
   const side=orbit*(charging?.29:1)+surge*r.sign*44;
   // Lift on a lateral jink, settle while gathering light. Ascend to follow a high pilot.
@@ -68,11 +68,11 @@ function moveRivals(p,dt){
   const blend=1-Math.exp(-dt*(disabled?18:surge?25:5.7));
   const load=disabled?.032:charging?.47:1;
   r.vx+=(vx*load-r.vx)*blend;r.vz+=(vz*load-r.vz)*blend;r.vy+=(vy*load-r.vy)*blend;
-  r.x=Math.max(-99,Math.min(99,r.x+r.vx*dt));r.z=Math.max(-99,Math.min(99,r.z+r.vz*dt));
+  r.x=Math.max(-bound,Math.min(bound,r.x+r.vx*dt));r.z=Math.max(-bound,Math.min(bound,r.z+r.vz*dt));
   r.y=Math.max(5.6,Math.min(31,r.y+r.vy*dt));
   r.bank+=((disabled?0:.025*side+.045*Math.sin(phase))-r.bank)*(1-Math.exp(-dt*9));
   r.stage=disabled?'reel':charging?'charge':surge?'evade':radial< -6?'close':radial>3?'retreat':'orbit';
-  if(surge>0)r.tail.push({x:r.x,y:r.y,z:r.z,t});
+  if(surge>0||p.mission&&t-r.entry<.69)r.tail.push({x:r.x,y:r.y,z:r.z,t});
   while(r.tail.length&&t-r.tail[0].t>.34)r.tail.shift();
  }
 }

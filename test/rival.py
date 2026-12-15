@@ -36,7 +36,7 @@ with sync_playwright() as pw:
    }
    return bad;
   }""")
- assert js('meridian.version')=='1.23.0'
+ assert js('meridian.version')=='1.24.1'
  a=step()
  assert a['rival']['name']=='CARMINE' and a['skin']==118 and a['focus']==0
  assert a['duel']['hp']==a['rival']['hp']==120 and a['rival']['shield']==60
@@ -145,7 +145,7 @@ with sync_playwright() as pw:
  assert not failed,failed
  tell('DS4 simulated L1, Square, Cross rematch OK')
  # Exercise the default, including the same-input replay and touch menu.
- p.goto(url+'?test=1')
+ p.goto(url+'?test=1&course=rival')
  js('meridian.pilot.enter()')
  assert step()['rival']['ai']=='tactical'
  assert p.input_value('#pilotCourse')=='rival'

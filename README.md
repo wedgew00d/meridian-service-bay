@@ -1,14 +1,44 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.23.0　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
+**v1.24.1　2026-12-16**　WebGL 2、Three.js r170。軌道ステーションを舞台にしたメカアクションと整備格納庫。
 
-同梱の `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
+戦闘は `motion.html`、整備格納庫は `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
 
+## v1.24.1　警報中とロック切り替え時のカメラを修正
+
+[作戦 01 をプレイ](motion.html)　·　[モバイル・LINE 共有用](motion.html?openExternalBrowser=1)　·　[同一入力で新旧を比較](media/Meridian-Camera-v1240-v1241.mp4)
+
+KITE の最後の 1 機を撃破したら、そのまま横ブーストしてみてください。警報中は移動方向を自分で調整でき、次の敵が来たら通常の追従に戻ります。手動でロックを切った場合は解除を維持します。
+
+- 撃破後に残骸へ向き直る揺れを解消。編隊の途中でも、射撃中のカメラの寄りが滑らかに変わります。
+- CARMINE と戦闘エフェクトの初回描画を出撃前に準備。機動性能、増援のタイミング、攻撃の入力判定は従来どおりです。
+- 比較動画は左が v1.24.0、右が v1.24.1。9 機目の撃破直後から右へブーストし、後半は乱入前後 1 秒を 4 分の 1 倍速で再生します。
+
+## v1.24.0　実戦ミッション 01　BREAKWATER ／ 薄明の迎撃線
+
+[第七甲板に出撃](motion.html)　·　[モバイル・LINE 共有用](motion.html?openExternalBrowser=1)　·　[作戦実演](replay.html?demo=mission)　·　[20 秒のハイライト](media/Meridian-v1240.mp4)
+
+[![第七甲板で KITE の第一波を迎撃](media/mission/000.webp)](motion.html)
+
+**320 m 四方の第七甲板を守れ。** 正面の KITE 3 機に続いて、上空と低空から各 3 機が増援に来る。9 機目の撃破で甲板の誘導灯が赤く変わったら、CARMINE が割り込んでくる。自機の位置、速度、残り HP やシールド、チャージはそのまま。最後の増援をどこで倒すかで、一騎打ちの始まり方が変わる。
+
+| やりたいこと | 操作 |
+| --- | --- |
+| 出撃 | 「出撃する」、Enter、DS4 の × |
+| 実演を見る | 「作戦実演」、I、出撃前の △。途中で「操縦へ」を選ぶとその時点から自分で動かせる |
+| 編隊を一掃 | 左クリック、□、画面の射撃を長押し。撃破後は自動で次へロックが移る。手動で解除した時は自動で戻らない |
+| 敵の誘導を切る | 予告に合わせて方向を 2 回入力するか、方向と Z または L1。タッチはステップボタン |
+| 再出撃 | R、結果画面の「再出撃」、決着後の × |
+
+撃破数、最大連続撃破、作戦時間、残り HP、誘導切断回数とランクを表示。勝利時に **45 秒以内・残り HP 90 以上・誘導切断 2 回以上** をすべて満たせば S。満たした数が 2 なら A、1 なら B、0 なら C。
+
+右上の「モード選択」から [一騎打ち 320 m](motion.html?course=rival)、[一騎打ち 208 m](motion.html?course=compact)、[無限訓練 208 m](motion.html?training=1) へ。戦闘中は左上のコース名から切り替えられる。3 で装備ビュー、M で音声の切り替え。
+
 ## v1.23.0　CARMINE の戦術 AI と空中戦
 
-[一騎打ちを始める](motion.html)　·　[対戦実演](replay.html?demo=rival)　·　[空中戦の動画](media/Meridian-v1230.mp4)　·　[従来 AI に挑む](motion.html?ai=base)
+[一騎打ちを始める](motion.html?course=compact)　·　[対戦実演](replay.html?demo=rival)　·　[空中戦の動画](media/Meridian-v1230.mp4)　·　[従来 AI に挑む](motion.html?ai=base)
 
 [![第二波が届く直前、甲板の上空で CARMINE に斬り込む](media/air/000.webp)](replay.html?demo=rival)
 

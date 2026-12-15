@@ -153,8 +153,8 @@ const rivalStage={
 };
 function syncRivalHUD(p,label){
  const a=p.ace,bar=$('aceHud'),end=$('aceEnd');
- $('cockpit').classList.toggle('ace',!!a);
- bar.hidden=!a;end.hidden=!a?.result||p.time-a.finish<rivalResultDelay(p);
+ $('cockpit').classList.toggle('ace',!!a||!!p.mission);
+ bar.hidden=!a;end.hidden=!!p.mission||!a?.result||p.time-a.finish<rivalResultDelay(p);
  if(!a)return;
  const e=a.unit,d=e.duel;
  for(const [name,val,cap] of [['aceSH',d.shield,screenCap],['aceHP',d.hp,hullCap],['aceEN',e.fuel*100,100]]){

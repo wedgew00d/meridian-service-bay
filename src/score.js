@@ -178,6 +178,19 @@ function motionSound(ctx,master,reverb,noise){
     const prev=notice[k];notice[k]=d[k];
     return d[k]!==prev&&flight.time-d[k]<.12;
    };
+   const m=flight.mission;
+   if(m&&notice.phase!==m.phase&&!m.brief){
+    notice.phase=m.phase;
+    if(m.phase==='alarm'){
+     for(const shift of [0,.42,.84])edge(radar,now+shift,870,425,.20,.27);
+     edge(hullTone,now,122,40,.85,.31);
+    }else if(m.phase==='inbound'){
+     edge(screenTone,now,545,770,.116,.19);
+     edge(screenTone,now+.145,770,1080,.129,.2);
+    }else if(m.phase==='boss'){
+     edge(breach,now,285,62,.42,.31);
+    }
+   }
    if(fresh('lastHot')){
     edge(screenTone,now,114,542,.20,.41);edge(hullTone,now+.13,1760,231,.26,.43);
    }

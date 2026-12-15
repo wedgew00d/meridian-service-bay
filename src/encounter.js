@@ -75,7 +75,11 @@ function strikeKite(p,id,kind,power,side=1){
   // Don't select a new opponent in the middle of a finishing stroke.
   if(p.focus===id){
    selectKite(p,-1);
-   if(p.autoFocus){a.transfer=d.blast+.41;a.watch=id}
+   if(p.autoFocus){
+    a.transfer=p.mission?t+(finisher?.31:.135):d.blast+.41;
+    // Short mission hand-offs keep the current bearing instead of orbiting debris.
+    a.watch=p.mission?-1:id;
+   }
    p.farPick=false;
   }
   const f=p.combat;
@@ -113,7 +117,7 @@ function tickDrill(p,dt){
     d.burst=true;a.lastBlast=t;
     drillEvent(a,'blast',d.blast,id,throwPoint(d,d.blast),d.seed);
    }
-   if(t>=d.blast+rebuildTime){
+   if(!p.mission&&t>=d.blast+rebuildTime){
     a.units[id]=newKite(u.life+1);
     drillEvent(a,'return',t,id,kiteAt(id,t),d.seed);
     p.combat.stops[id]=p.combat.flash[id]=-10;
@@ -149,11 +153,11 @@ function tickDrill(p,dt){
    const q=drillPoint(p,j,t),range=Math.hypot(q.x-p.x,q.z-p.z);
    const angle=Math.abs(arcDelta(Math.atan2(q.x-p.x,q.z-p.z)-p.yaw));
    const score=range+24*angle;
-   if(range<110&&score<cost){best=j;cost=score}
+   if((range<110||p.mission)&&score<cost){best=j;cost=score}
   }
   if(best>=0){
    selectKite(p,best);p.farPick=kiteRange(p,best)>92;
-  }else if(!a.units.some(u=>!u.dead))a.transfer=t+.1;
+  }else if(!p.mission&&!a.units.some(u=>!u.dead))a.transfer=t+.1;
  }
 }
 function drillInfo(p){

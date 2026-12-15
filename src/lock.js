@@ -36,7 +36,8 @@ function selectKite(p,id,snap=false){
  if(p.arena)p.arena.transfer=-1;
  // Let the pilot read a new contact before turning back into a long dash.
  if(id!==p.focus)p.faceHold=(id>=0&&!snap) ? .42 : 0;
- p.focus=id;p.steer=p.turn=p.panBias=0;
+ p.focus=id;p.steer=p.turn=0;
+ if(!p.mission||snap)p.panBias=0;
  p.lostTime=p.searchTime=0;p.contact=-1;
  if(id<0)return;
  p.lastFocus=id;
@@ -116,7 +117,7 @@ function kiteDirection(p,sign){
 // Acquisition is intentionally sticky. Crossing a closer drone at speed
 // cannot steal a valid lock. Use separate loss and reacquisition thresholds.
 function assistKite(p,dt){
- if(p.arena?.transfer>=0)return;
+ if(p.arena?.transfer>=0||p.mission?.deadline)return;
  if(p.focus>=0){
   const far=kiteRange(p)>92;
   if(!far)p.farPick=false;

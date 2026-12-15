@@ -1,6 +1,6 @@
 // yaw is the movement and lock reference. The visual hull adds faceOffset.
 // +strafe goes screen right. Positions, event origins and velocities are in metres.
-const fieldLimit=104,rangeStep=1/120;
+const fieldLimit=104,arenaLimit=160,rangeStep=1/120;
 // Scale the launch and gravity together to keep the original cancel rhythm.
 // Velocities are in m/s, acceleration and braking in m/s².
 const flightCeiling=28,launchSpeed=23.8,fallLimit=38;
@@ -294,9 +294,9 @@ function moveInField(p,target,dt){
  // A soft fence kills only the normal component. Tangential speed survives.
  for(const axis of ['x','z']){
   const key='v'+axis;
-  const safe=Math.sqrt(2*86*Math.max(0,fieldLimit-Math.sign(p[key])*p[axis]));
+  const safe=Math.sqrt(2*86*Math.max(0,p.bound-Math.sign(p[key])*p[axis]));
   p[key]=Math.sign(p[key])*Math.min(safe,Math.abs(p[key]));
-  p[axis]=Math.max(-fieldLimit,Math.min(fieldLimit,p[axis]+p[key]*dt));
+  p[axis]=Math.max(-p.bound,Math.min(p.bound,p[axis]+p[key]*dt));
  }
  p.v=Math.hypot(p.vx,p.vz);
 }
@@ -485,6 +485,7 @@ function stageEcho(p,id){
 function wingContact(p,b,q){
  const f=p.combat;
  b.hit=true;
+ if(b.retired)return;
  if(b.lost){
   const a=dronePoint(p,b.target);
   if(Math.hypot(a.x-q.x,(a.y-q.y)*.57,a.z-q.z)>2.82)return;
@@ -620,7 +621,7 @@ function firingPose(p,cmd){
 }
 function rangeState(scale=5.624,focus=-1,slim=false){
  const p=pilotState(scale);
- Object.assign(p,{slim,field:true,fastAir:true,dynamicPose:true,actionPose:true,fullMotion:true,verticalPose:true,dynamics:{alt:0,id:-1,framing:0},form:{},lagSide:0,lagThrust:0,kneeLead:0,legLift:0,legDrop:0,legJet:0,flex:1,legSweep:0,poseMix:1,combat:combatState(),autoFocus:false,farPick:false,searchTime:0,contact:-1,lostTime:0,focus:-1,lastFocus:0,lockMix:0,nearFocus:0,panBias:0,aimPitch:0,x:0,z:43,y:0,vx:0,vz:0,vy:0,yaw:Math.PI,turn:0,steer:0,
+ Object.assign(p,{slim,bound:fieldLimit,field:true,fastAir:true,dynamicPose:true,actionPose:true,fullMotion:true,verticalPose:true,dynamics:{alt:0,id:-1,framing:0},form:{},lagSide:0,lagThrust:0,kneeLead:0,legLift:0,legDrop:0,legJet:0,flex:1,legSweep:0,poseMix:1,combat:combatState(),autoFocus:false,farPick:false,searchTime:0,contact:-1,lostTime:0,focus:-1,lastFocus:0,lockMix:0,nearFocus:0,panBias:0,aimPitch:0,x:0,z:43,y:0,vx:0,vz:0,vy:0,yaw:Math.PI,turn:0,steer:0,
   quickAge:1,quickCount:0,quickDir:[0,-1],quickRequest:null,
   fuel:1,refill:0,boost:0,linked:false,sustain:false,needsRelease:false,boostDir:[0,-1],boostAge:5,jumpAge:4,
   pending:-1,air:false,lift:false,
@@ -748,6 +749,7 @@ function faceTravel(p,quick,dt){
 }
 function rangeTick(p,i){
  const dt=rangeStep,priorCenter=p.duel?cockpitCenter(p):null;
+ if(p.mission?.report)return;
  if(p.ace?.result&&p.time-p.ace.finish>(fullBurst(p)?2.86:1.85))return;
  if(p.duel?.down>=0||p.ace?.result)i={};
  p.time+=dt;p.footAge+=dt;p.land+=dt;p.jetCool-=dt;p.jumpBuffer-=dt;p.jetBuffer-=dt;
@@ -758,7 +760,9 @@ function rangeTick(p,i){
  if(p.duel)moveRivals(p,dt);
  if(p.autoFocus&&i.assist!==false)assistKite(p,dt);
  const yaw0=p.yaw;
- p.lockMix=slew(p.lockMix,p.focus>=0||p.arena?.transfer>=0?1:0,dt*2.9);
+ // Stay over the same shoulder during a wave break, without a live target.
+ const framing=p.focus>=0||p.arena?.transfer>=0||(p.autoFocus&&p.mission?.deadline);
+ p.lockMix=slew(p.lockMix,framing?1:0,dt*2.9);
  const target=p.focus>=0?trackKite(p,i,dt):null;
  if(!target){
   p.turn=slew(p.turn,(i.turn||0)*2.38,dt*19);
@@ -944,6 +948,7 @@ function rangeTick(p,i){
  if(firing)emitBeam(p);
  resolvePulses(p,i,dt);
  if(p.duel)resolveDuel(p,dt,priorCenter);
+ if(p.mission)missionTick(p);
 }
 // Body response only. Resolve the difference between current velocity and
 // the damped chase velocity in suit space, including an unlocked 180 turn.
@@ -1427,6 +1432,7 @@ function rangePose(p,dt,omega){
  return pose;
 }
 function rangeAdvance(p,input,dt){
+ if(p.mission&&(p.mission.brief||p.mission.report))return p.pose;
  if(p.duel?.down>=0||p.ace?.result)input={};
  if(input.focus!==undefined)selectKite(p,input.focus,input.snap);
  if(input.jump)p.jumpBuffer=.26;

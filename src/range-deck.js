@@ -43,7 +43,10 @@ function buildRange(){
  }`);
  const beacons=kiteNames.map(()=>V());
  uniforms.kiteSpots={value:beacons};
+ uniforms.apronEdge={value:fieldLimit};
+ uniforms.apronSignal={value:0};
  const floorMat=material(`
+ uniform float apronEdge,apronSignal;
  uniform vec3 kiteSpots[3];
 
  float lineAA(float d,float w){float a=max(fwidth(d)*.62,.004);return 1.-smoothstep(w-a,w+a,abs(d));}
@@ -72,8 +75,9 @@ function buildRange(){
   float dash=lineAA(mod(p.y+3.,6.)-3.,1.52)*lineAA(p.x,.21);
   dash=max(dash,lineAA(mod(p.x+3.,6.)-3.,1.52)*lineAA(p.y,.21));
   mark=max(mark,dash);
-  float amber=lineAA(m-102.,.19)+lineAA(m-103.,.04);
-  amber=max(amber,lineAA(m-105.,1.2)*step(.49,fract((p.x+p.y)*.39)));
+  float rim=m-apronEdge;
+  float amber=lineAA(rim+2.,.19)+lineAA(rim+1.,.04);
+  amber=max(amber,lineAA(rim-1.,1.2)*step(.49,fract((p.x+p.y)*.39)));
   amber=max(amber,lineAA(r-32.,.58)*step(.69,fract(atan(p.y,p.x)*15.2789)));
   float inset=lineAA(abs(mod(p.x+24.,48.)-24.)-14.,.33);
   c*=1.-inset*.66;
@@ -93,7 +97,17 @@ function buildRange(){
   }
   c*=1.-.69*max(foot(padA,padHeights.x),foot(padB,padHeights.y));
   c+=vec3(.11,.68,1.22)*inset*lineAA(mod(p.y+3.,6.)-3.,.61)*1.85;
-  c+=vec3(.97,.34,.037)*lineAA(m-103.75,.065)*2.35;
+  c+=vec3(.97,.34,.037)*lineAA(rim+.25,.065)*2.35;
+  if(apronEdge>110.){
+   float arc=lineAA(r-90.,.14)+.54*lineAA(r-91.,.055);
+   float seg=fract(atan(p.y,p.x)*20.37183);
+   float border=lineAA(rim+5.,.31)*step(.48,fract((p.x+p.y)*.125));
+   float travel=smoothstep(.06,.91,fract((abs(p.y)-abs(p.x))*.08));
+   vec3 beacon=mix(vec3(.035,.71,1.25),vec3(2.,.065,.044),apronSignal);
+   c+=beacon*(arc*(.34+.84*step(.18,seg))+border*(.5+travel)+
+    .68*lineAA(abs(p.x)-9.,.12)*lineAA(mod(p.y+4.,8.)-4.,1.43));
+   c+=vec3(1.,.17,.015)*smoothstep(-17.,0.,rim)*.25;
+  }
   c+=boostLight(pos)*(.31+wet*.37);
   float grainBounce=(.25+wet*.4)*plate;
   if(pulseContact.w>.001)c+=vec3(.9,.23,.025)*pulseLight(pulseContact,pos,n,.022)*grainBounce;
@@ -177,6 +191,12 @@ function buildRange(){
   }
   if(j%3===0)box(...arc(j,246,21),8,8,8,ink);
  }
- finish('mooring towers',horizon,worksMat);
- return {yard,horizon,floor,sky,kites:buildKites(horizon,material),beacons,pulses:makePulses(horizon)};
+ const perimeter=finish('mooring towers',horizon,worksMat);
+ // Only the static meshes change footprint. KITE, debris and trails stay in metres.
+ function resize(bound,signal){
+  const f=(bound+6)/(fieldLimit+6);
+  floor.scale.set(f,1,f);perimeter.scale.set(f,1,f);
+  uniforms.apronEdge.value=bound;uniforms.apronSignal.value=signal;
+ }
+ return {yard,horizon,resize,floor,sky,kites:buildKites(horizon,material),beacons,pulses:makePulses(horizon)};
 }

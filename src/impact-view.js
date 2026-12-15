@@ -132,6 +132,8 @@ function makeSpall(parent){
    void main(){gl_FragColor=vec4(paint,1.);}`
  });
  const chips=new T.InstancedMesh(g,m,144),o=new T.Object3D(),tint=new T.Color();
+ // Declare the instance colour stream before the first visible impact.
+ chips.setColorAt(0,tint);
  chips.frustumCulled=false;chips.name='Duel / torn plates';parent.add(chips);
  return p=>{
   let n=0;
