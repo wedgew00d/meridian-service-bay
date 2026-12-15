@@ -133,8 +133,9 @@ function sampleCut(p){
  const target=dronePoint(p,b.target),dx=target.x-base.x,dy=target.y-base.y,dz=target.z-base.z;
  const d=Math.hypot(dx,dy,dz)||1,h=Math.hypot(dx,dz)||1;
  const fx=dx/d,fy=dy/d,fz=dz/d;
- const tilt=b.heavy?-.42:b.stage===1?-.62:b.stage===2?2.45:-1.32;
- const angle=(stroke-.5)*(b.heavy?3.5:2.78);
+ const bold=p.actionPose&&p.dynamicPose;
+ const tilt=bold?(b.heavy?.73:b.stage===1?-.72:b.stage===2?2.84:-1.36):b.heavy?-.42:b.stage===1?-.62:b.stage===2?2.45:-1.32;
+ const angle=(stroke-.5)*(bold?(b.heavy?4.18:b.stage===3?3.18:3.7):b.heavy?3.5:2.78);
  const c=Math.cos(angle),s=Math.sin(angle),u=Math.cos(tilt),v=Math.sin(tilt);
  const sx=dz/h,sz=-dx/h;
  const vx=fx*c+s*(sx*u+sz*fy*v),vy=fy*c+s*h/d*v,vz=fz*c+s*(sz*u-sx*fy*v);
@@ -579,7 +580,7 @@ function firingPose(p,cmd){
 }
 function rangeState(scale=5.624,focus=-1){
  const p=pilotState(scale);
- Object.assign(p,{field:true,fastAir:true,dynamicPose:true,lagSide:0,lagThrust:0,kneeLead:0,legLift:0,legDrop:0,legJet:0,flex:1,legSweep:0,poseMix:1,combat:combatState(),autoFocus:false,farPick:false,searchTime:0,contact:-1,lostTime:0,focus:-1,lastFocus:0,lockMix:0,nearFocus:0,panBias:0,aimPitch:0,x:0,z:43,y:0,vx:0,vz:0,vy:0,yaw:Math.PI,turn:0,steer:0,
+ Object.assign(p,{field:true,fastAir:true,dynamicPose:true,actionPose:true,form:{},lagSide:0,lagThrust:0,kneeLead:0,legLift:0,legDrop:0,legJet:0,flex:1,legSweep:0,poseMix:1,combat:combatState(),autoFocus:false,farPick:false,searchTime:0,contact:-1,lostTime:0,focus:-1,lastFocus:0,lockMix:0,nearFocus:0,panBias:0,aimPitch:0,x:0,z:43,y:0,vx:0,vz:0,vy:0,yaw:Math.PI,turn:0,steer:0,
   quickAge:1,quickCount:0,quickDir:[0,-1],quickRequest:null,
   fuel:1,refill:0,boost:0,linked:false,sustain:false,needsRelease:false,boostDir:[0,-1],boostAge:5,jumpAge:4,
   pending:-1,air:false,lift:false,
@@ -710,7 +711,7 @@ function rangeTick(p,i){
  p.quickAge+=dt;p.refill-=dt;p.airJet+=dt;p.boostAge+=dt;p.jumpAge+=dt;p.smokeClock-=dt;
  p.history=p.history.filter(e=>p.time-e.birth<e.life);
  while(p.combat.ribbon.length&&p.time-p.combat.ribbon[0].t>.235)p.combat.ribbon.shift();
- if(p.autoFocus)assistKite(p,dt);
+ if(p.autoFocus&&i.assist!==false)assistKite(p,dt);
  const yaw0=p.yaw;
  p.lockMix=slew(p.lockMix,p.focus>=0?1:0,dt*2.9);
  const target=p.focus>=0?trackKite(p,i,dt):null;
@@ -950,6 +951,128 @@ function flightResponse(p,dt,cmd,feet,free,lift,sink,squat){
  const rebound=p.hit*gaitSat(1-p.y/2)*Math.sin(Math.PI*gaitSat((p.land-.14)/.29));
  return [-.044*snap, w*(.023*rebound-.014*sink-.014*brace+.016*launch),-twist,3.6*snap+1.8*w*lead*jet];
 }
+// Direction and timing stay on the 120 Hz simulation clock. The shoulders
+// lead the pelvis and the boots trail both. No offsets feed back into travel.
+function actionForm(p,dt,cmd,feet,body,lift,sink){
+ const m=p.form, b=p.combat.blade, aim=gaitEase(p.combat.raise);
+ const mix=(a,b,w)=>a+(b-a)*w;
+ const smooth=(key,x,hz,rate=Infinity)=>{
+  const old=m[key]??x;
+  return m[key]=dt?slew(old,mix(old,x,1-Math.exp(-dt*hz)),rate*dt):x;
+ };
+ const blend=smooth('mode',+(p.actionPose&&p.dynamicPose),16);
+ if(blend<.0001){p.form={mode:0};return}
+ const air=smooth('air',gaitEase(lift),23),idle=1-gaitEase(p.glide),rear=1-p.lockMix;
+ const burst=1-gaitEase((Math.min(p.quickAge,p.stepAge,p.boostAge)-.09)/.21);
+ const jet=smooth('lead',Math.max(p.legJet*.68,burst),19,11),bank=p.hullBank;
+ const rush=smooth('jet',jet,22),side=bank*jet,flight=Math.max(air,rush);
+ const stand=idle*(1-air),guard=stand*(1-aim),off=guard*(.68+.32*rear);
+ const chest=jet*(1-.73*aim);
+ const set=(key,x,w=1)=>cmd[key]=mix(cmd[key]||0,x,blend*w);
+ // Low guard. The forward pad and the firing shoulder oppose each other.
+ set('waist',-13,off);set('neck',27,off);set('pitch',6,guard);
+ set('lean',-5,off);set('nod',-4,off);
+ set('shoulder-1',5,off);set('elbow-1',65,off);set('spread-1',5,off);
+ set('shoulder1',-15,off);set('elbow1',26,off);set('spread1',9,off);
+ set('twist-1',-21,off);set('grip-1',88,off);
+ set('pitch',19,chest);set('nod',-15,chest);
+ set('lean',13*bank,chest);
+ set('waist',-16+19*bank,chest);
+ set('neck',13-20*bank-(p.focus>=0?42*Math.sin(p.faceOffset):0),chest);
+ set('shoulder1',-34+17*bank,flight);
+ set('spread1',23+14*Math.abs(side),flight);set('elbow1',27+18*air,flight);
+ set('shoulder-1',11+21*air-18*bank,flight*(1-aim));
+ set('elbow-1',78,flight*(1-aim));set('spread-1',21,flight*(1-aim));
+ let yaw=-15*stand+jet*(11-21*bank)+8*air*(1-jet);
+ let roll=2*stand+jet*(5+10*bank)-5*air*(1-jet);
+ let pitch=chest*(15+7*p.hullDrive)+4*air*p.legDrop;
+ let shift=-.074*stand-.066*side,drop=-.041*stand+.056*jet+.037*sink;
+ // The third tap can stay held. Coil into the charged return as the
+ // last downward stroke recovers, so there is no idle pose in the combo.
+ const coil=p.combat.kind==='blade'&&p.combat.wasHeld?gaitEase((p.combat.chargeTicks-52)/125):0;
+ let swing=0,wind=0,power=0,down=0;
+ cmd['arc-1']=cmd.overhead=0;
+ if(coil){
+  set('arc-1',-31,coil);set('shoulder-1',-24,coil);set('spread-1',32,coil);
+  set('elbow-1',27,coil);set('grip-1',100,coil);set('waist',-22,coil);
+  set('pitch',16,coil);set('neck',37,coil);set('lean',9,coil);
+  set('shoulder1',46,coil);set('elbow1',27,coil);
+  yaw=mix(yaw,-22,coil);drop=mix(drop,.081,coil);
+ }
+ if(b){
+  // Each following windup starts at the preceding finish. Overshoot the
+  // strike, then let the elbow fold during the return. Keep contact at t=.5.
+  const {stroke:t,weight,release}=cutPhase(b);
+  const finish=b.heavy||b.stage===3,back=b.stage===2;
+  wind=b.stage>1?release:weight;
+  const raise=b.heavy?t:back?t:1-t;
+  swing=(back?-1:1)*(2*t-1);
+  power=finish?1:0;down=finish?t:0;
+  const arc=Math.sin(t*Math.PI);
+  set('waist',27*swing,wind);set('neck',-41*swing,wind);
+  set('pitch',-7+24*(1-raise)+9*arc,wind);set('nod',11*raise-10*t,wind);
+  set('lean',-13*swing,wind);
+  set('arc-1',39*swing,wind);
+  set('shoulder-1',10+67*raise+24*arc-(b.heavy?34*(1-t):0),wind);
+  set('elbow-1',11+46*(1-arc)+12*raise,wind);
+  set('spread-1',27-19*swing-10*arc,wind);
+  set('twist-1',-22*swing,wind);set('wrist-1',-26*swing,wind);
+  set('roll-1',19*swing,wind);set('grip-1',100,wind);
+  set('shoulder1',-8-34*swing,wind);set('spread1',27+13*t,wind);
+  set('elbow1',53-31*swing,wind);set('twist1',22*swing,wind);set('grip1',85,wind);
+  // Retract from the rising return into a vertical guard. Open the
+  // shoulder above the head only for this stroke, clear of the backpack.
+  const high=b.stage===3?1-gaitEase((t-.08)/.49):0;
+  if(high){
+   const w=high*wind;
+   set('overhead',68,w);set('arc-1',5,w);
+   set('elbow-1',31,w);set('spread-1',4,w);set('twist-1',-12,w);
+   set('lean',-6,w);set('waist',-8,w);set('neck',17,w);
+  }
+  yaw=mix(yaw,mix(29*swing,-12,high),wind);
+  roll=mix(roll,mix(-9*swing,-4,high),wind);
+  pitch=mix(pitch,2+10*arc+(finish?16:5)*(1-raise),wind);
+  shift=mix(shift,.105*swing,wind);drop=mix(drop,.052+.049*arc+.054*down,wind);
+ }
+ const free=Math.max(air,rush);
+ for(const s of [-1,1]){
+  const shoe=feet[s];
+  // Swap the tucked knee across a reversal through a continuous split.
+  const lead=gaitEase(1-1.3*p.kneeLead);
+  const knee=s<0?lead:1-lead,tail=1-knee;
+  const moving=p.glide;
+  let step=mix(s*.145,.10*(-s)-.066,moving);
+  let across=s*mix(.071,.062,moving);
+  let up=.066*moving,tip=(s>0?12:3)*moving;
+  step=mix(step,.32*knee-(.42+.13*rush)*tail,free);
+  across=mix(across,s*(.118+.043*knee)+.122*p.lagSide,free);
+  up=mix(up,.021+(.083+.157*air)*knee,free);
+  tip=mix(tip,9*knee+(18+10*air)*tail,free);
+  step=mix(step,-s*(.34*swing+.08*power),wind);
+  across=mix(across,s*(.15+.035*power),wind);
+  up=mix(up,.018+.092*(1-s*swing)*.5*(1-down),wind);
+  tip=mix(tip,9+7*s*swing,wind);
+  // Filter local motion only. Both soles follow the altitude in the same tick.
+  const local=(k,v,rate)=>smooth(k+s,v,24,rate);
+  const pad=local('pad',up,2.8);
+  shoe.step=mix(shoe.step,local('step',step,5.4),blend);
+  shoe.stepX=mix(shoe.stepX,local('x',across,2.6),blend);
+  shoe.pitch=mix(shoe.pitch,local('toe',tip,285),blend);
+  shoe.lift=mix(shoe.lift,p.y/p.scale+pad,blend);
+  shoe.heading=mix(shoe.heading,local('dir',s*.043+.14*side+.19*swing*wind,4),blend);
+  if(!p.air&&!moving&&!b&&pad<.0004&&blend>.99999){
+   shoe.lift=shoe.pitch=0;shoe.step=s*.145;shoe.stepX=s*.071;shoe.heading=s*.043;
+   shoe.stage='flat';
+  }else shoe.stage='swing';
+  shoe.anchorZ=shoe.nextZ=shoe.step;
+  shoe.clearance=Math.max(0,shoe.lift-p.y/p.scale);
+ }
+ body[0]=mix(body[0],smooth('shift',shift,23,1.9),blend);
+ body[1]=mix(body[1],-smooth('drop',drop,25),blend);
+ body[2]=mix(body[2],smooth('yaw',yaw,24,b?325:112),blend);
+ body[3]=mix(body[3],smooth('roll',roll,22,b?185:95),blend);
+ body[4]=smooth('pitch',pitch,25,b?210:125)*blend;
+}
 function rangePose(p,dt,omega){
  const k=p.scale;
  const gait=gaitSat(p.v/4),slide=p.glide||0,air=p.air;
@@ -988,21 +1111,23 @@ function rangePose(p,dt,omega){
  // Bound overlapping landing, braking and takeoff compression before IK.
  const squat=Math.min(.159,.065+.016*gait+.061*pre+.105*sink-.042*slide+.047*brace+.048*skid);
  const [shift,heave,yaw,roll]=flightResponse(p,dt,cmd,targets,free,lift,sink,squat);
- const swing=p.combat.blade?cutPose(p,p.combat.blade,cmd,targets):0;
+ const swing=p.combat.blade&&!(p.actionPose&&p.dynamicPose)?cutPose(p,p.combat.blade,cmd,targets):0;
+ const body=[-.044*strafe+shift,heave,-twist*.52+14*swing+yaw,4*strafe+3*swing+roll,0];
+ actionForm(p,dt,cmd,targets,body,lift,sink);
  // Shape the upper body response independently from the controls.
  if(p.pose?.commands&&dt){
   for(const key of Object.keys(cmd)){
    const prev=p.pose.commands[key];
-   if(Number.isFinite(prev))cmd[key]=prev+(cmd[key]-prev)*(1-Math.exp(-dt*29));
+   if(Number.isFinite(prev))cmd[key]=prev+(cmd[key]-prev)*(1-Math.exp(-dt*(p.actionPose&&p.dynamicPose?(p.combat.blade?48:17):29)));
   }
  }
  const hit=p.hit*Math.exp(-4.5*p.land);
  const boost={drive:p.vent,glide:0,brake:p.braking*.7,impact:hit,heat:Math.max(p.vent,hit),accel:0,wake:0,
   lateral:strafe,forward:drive,climb:p.air?gaitSat(p.vy/18):0};
  const jump={height:p.y,vy:p.vy,age:p.land,bank:strafe,wave:0,radius:0};
- return {commands:cmd,targets,offset:[-.044*strafe+shift,
-   p.y/k-squat+heave+.003*Math.sin(2.2*p.time),-.032+.04*drive],
-   pelvisAngles:[0,-twist*.52+14*swing+yaw,4*strafe+3*swing+roll],walk:{jump,boost,travel:0,speed:p.v/k,dir:1,total:0,stepLength:0,inAir:air||slide>.01}};
+ return {commands:cmd,targets,offset:[body[0],
+   p.y/k-squat+body[1]+.003*Math.sin(2.2*p.time),-.032+.04*drive],
+   pelvisAngles:[body[4],body[2],body[3]],walk:{jump,boost,travel:0,speed:p.v/k,dir:1,total:0,stepLength:0,inAir:air||slide>.01}};
 }
 function rangeAdvance(p,input,dt){
  if(input.focus!==undefined)selectKite(p,input.focus,input.snap);
@@ -1122,4 +1247,12 @@ function fanTape(i){
   quick:i===421,
   evade:i===75||i===192||i===315,jump:i===99||i===380,jumpHeld:i>=99&&i<144||i>=380&&i<404,
   attackHeld:i>=0&&i<206};
+}
+
+// Real inputs, including the brief free camera before reacquisition.
+function actionTape(i){
+ return {focus:i===0?-1:i===72?0:undefined,assist:i>=72,
+  side:i>=77&&i<106?-1:0,evade:i===77,jump:i===98,
+  forward:i>=178&&i<218?1:0,quick:i===178,
+  attackHeld:i>=224&&i<232||i>=265&&i<272||i>=301&&i<491};
 }

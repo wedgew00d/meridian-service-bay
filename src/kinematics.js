@@ -85,7 +85,10 @@ function createBiped(T,profile){
   weigh(top,top,mass.head);
   for(const {s,H,K,A,a,b,axis,normal,minD,maxD,bind,angles,point} of legs){
    const shoulder=point('shoulder'),elbow=point('elbow'),hand=point('wrist');
-   const arm=transforms['shoulder'+s]=trunk.clone().multiply(rotate(shoulder,turn(-command('shoulder',s),0,s*command('spread',s))));
+   const high=s<0?clamp(commands.overhead||0,0,68):0;
+   const arc=clamp(commands['arc'+s]||0,-42,42);
+   const arm=transforms['shoulder'+s]=trunk.clone().multiply(rotate(shoulder,
+     turn(-command('shoulder',s)-high,arc,s*command('spread',s))));
    const fore=transforms['elbow'+s]=arm.clone().multiply(rotate(elbow,turn(-command('elbow',s),s*command('twist',s),0)));
    const wrist=transforms['wrist'+s]=fore.clone().multiply(rotate(hand,turn(command('wrist',s),0,s*command('roll',s))));
    const shoulderP=joints['shoulder'+s]=shoulder.applyMatrix4(arm);

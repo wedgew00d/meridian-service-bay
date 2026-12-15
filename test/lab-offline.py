@@ -8,11 +8,11 @@ with sync_playwright() as pw:
  p.route('https://**',lambda r:r.abort())
  p.goto(Path('motion.html').resolve().as_uri())
  assert 'FLIGHT DECK' in p.title()
- assert '六本の光跡が一機に収束' in p.locator('#start figure:visible').inner_text()
+ assert '片膝を上げてフワステ' in p.locator('#start figure:visible').inner_text()
  for i in range(1,8):
   p.tap(f'label[for=cut{i}]')
   assert p.locator('#start figure:visible img').evaluate('img=>img.naturalWidth===640&&img.naturalHeight===360')
   assert p.locator('#start figure:visible').count()==1
- assert '胴体に遅れて流れる脚' in p.locator('#start figure:visible').inner_text()
+ assert '踏み込んで溜め斬り' in p.locator('#start figure:visible').inner_text()
  print('Seven offline poses OK')
  b.close()

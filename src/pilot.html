@@ -259,6 +259,10 @@
 #cockpit.field #pilotFire.rush kbd{color:#2e1325}
 #cockpit.field #beamSwitch.rush{--t:#ffcb82;background:#27170cef;border-color:#ffbb7399}
 #cockpit.field #kiteScope.close #kiteMeters{color:#ffe0ae}
+#cutCue:empty{display:none}
+#cutCue{padding-left:6px;border-left:1px solid #dcb07080;color:#ffd082;font:600 10px/1.15 system-ui;letter-spacing:.045em}
+#kiteScope:has(#cutCue:not(:empty)) .readout{border-color:#ffd183}
+@media(max-width:550px){#kiteScope:has(#cutCue:not(:empty)) #kiteName{display:none}}
 #cockpit.field #pilotFire.blade .reticle,#cockpit.field #pilotFire:not(.blade) .sabre{display:none}
 #cockpit.field #pilotFire.blade.held,#cockpit.field #pilotFire.blade.held kbd{color:#ffcf8b}
 #cockpit.field #pilotFire.blade.held{background:#65412b}
@@ -314,7 +318,7 @@
 @media(max-width:660px){#cockpit.field #pilotFire[data-link]:not([data-link=""])::before{font-size:9px;bottom:calc(100% + 3px)}}
 </style>
 <section id="cockpit" hidden aria-label="AT-12 操縦">
- <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.14.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
+ <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.15.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="field">試験デッキ　208 m</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
  <div id="courseBox"><div class="map"><div id="radarUnit"></div><i id="blip0"></i><i id="blip1"></i><i id="blip2"></i></div><div><small>FD / 208 M</small><output id="course"></output></div></div>
  <span class="kitePick" id="pick0" hidden aria-hidden="true"><b>KITE 01</b></span>
  <span class="kitePick" id="pick1" hidden aria-hidden="true"><b>KITE 02</b></span>
@@ -326,8 +330,8 @@
   <button id="pilotRate" data-action="rate" title="連射速度の比較　U　最大15発/秒・固定5発/秒" aria-pressed="true">連射<span id="burstLabel">15/s</span><kbd>U</kbd></button>
   <button id="pilotAir" data-action="air" title="空中機動の比較　H　高速 / 従来　自動実演では先頭から再生" aria-pressed="true">空中<span id="airLabel">高速</span><kbd>H</kbd></button>
   <button id="pilotAux" data-action="aux" title="連動弾　O　連射中に自動発射　30 m 以内で肩バルカン、72 m 未満で滞空弾、72 m 以上で誘導レーザー" aria-pressed="true">連動<span id="auxLabel">ON</span><kbd>O</kbd></button>
-  <button id="pilotPose" data-action="pose" title="機動姿勢の比較　K　離陸・横ステップ・着地の動作を切替" aria-pressed="true">姿勢<span id="poseLabel">新</span><kbd>K</kbd></button>
-  <button id="pilotDemo" data-action="demo" title="誘導レーザーと機動の実演　I　操作で操縦に戻る" aria-pressed="false"><span id="demoLabel">実演</span><kbd>I</kbd></button>
+  <button id="pilotPose" data-action="pose" title="機動姿勢の比較　K　新 v1.15 / 前 v1.14　実演中は先頭から再生、C で一時停止中は同じ瞬間で比較" aria-pressed="true">姿勢<span id="poseLabel">新</span><kbd>K</kbd></button>
+  <button id="pilotDemo" data-action="demo" title="背面姿勢・三連斬り・空中急加速の実演　I　操作で操縦に戻る" aria-pressed="false"><span id="demoLabel">実演</span><kbd>I</kbd></button>
  </div>
  <div id="kiteScope" hidden>
   <svg viewBox="0 0 100 100" aria-hidden="true">
@@ -337,7 +341,7 @@
    <path d="M46 16H54L50 21Z" fill="currentColor" stroke="none"/>
   </svg>
   <span id="pulseHit" hidden></span>
-  <div class="readout"><b id="kiteName"></b><span id="kiteMeters"></span></div>
+  <div class="readout"><b id="kiteName"></b><span id="kiteMeters"></span><span id="cutCue"></span></div>
  </div>
  <div class="pnav">
   <button id="pilotRatio" data-action="ratio" title="脚長切替　L">AT–12</button>
