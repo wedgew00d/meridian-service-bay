@@ -174,9 +174,23 @@ function motionSound(ctx,master,reverb,noise){
     return d[k]!==prev&&flight.time-d[k]<.12;
    };
    if(fresh('lastCue')){
-    edge(radar,now,625,880,.132,.148);edge(radar,now+.157,810,1130,.125,.159);
+    // Warn by ear as well as colour. The rising charge and short
+    // descending slash have different contours from the paired bolts.
+    if(d.warning?.kind==='ray'){
+     edge(radar,now,382,935,.132,.37);edge(radar,now+.38,819,1580,.12,.49);
+    }else if(d.warning?.kind==='slash'){
+     edge(radar,now,1160,654,.142,.137);edge(radar,now+.132,921,474,.143,.176);
+    }else{
+     edge(radar,now,625,880,.132,.148);edge(radar,now+.157,810,1130,.125,.159);
+    }
    }
-   if(fresh('lastLaunch'))edge(hullTone,now,1240,490,.32,.33);
+   if(fresh('lastLaunch')){
+    if(flight.ace?.beam?.birth===d.lastLaunch){
+     edge(hullTone,now,2870,246,.67,.75);edge(screenTone,now,255,60,.29,.61);
+    }else if(flight.ace?.slash?.birth===d.lastLaunch){
+     edge(hullTone,now,295,2340,.53,.32);edge(hullTone,now+.29,2650,373,.43,.36);
+    }else edge(hullTone,now,1240,490,.32,.33);
+   }
    if(fresh('lastCut')){
     edge(splitTone,now,1440,370,.18,.18);
     edge(hullTone,now,5300,840,.2,.24);

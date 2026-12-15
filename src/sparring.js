@@ -8,9 +8,12 @@ function rivalState(id,t,life){
 }
 function openDuel(p){
  if(!p.arena)openDrill(p);
- p.duel={hp:hullCap,shield:screenCap,regen:false,down:-10,
-  pilots:p.arena.units.map((u,i)=>rivalState(i,p.time,u.life)),
-  warning:null,bolts:[],events:[],next:p.time+1.16,serial:0,lead:0,
+ p.duel=defenceState(p.arena.units,p.time);
+}
+function defenceState(units,t){
+ return {hp:hullCap,shield:screenCap,regen:false,down:-10,
+  pilots:units.map((u,i)=>rivalState(i,t,u.life)),
+  warning:null,bolts:[],events:[],next:t+1.16,serial:0,lead:0,
   lastCue:-10,lastLaunch:-10,lastHit:-10,lastOff:-10,lastFull:-10,lastCut:-10,lastStop:-10,
   hitDir:1,cutCount:0,cutBolts:0,contacts:0,evades:0,stops:0,volleys:0,stepSerial:0};
 }
@@ -19,6 +22,8 @@ function rivalPoint(p,id,t){
  return {x:r.x+r.vx*dt,y:r.y+r.vy*dt,z:r.z+r.vz*dt,bank:r.bank};
 }
 function moveRivals(p,dt){
+ if(p.cpu)return;
+ if(p.ace)return moveAce(p,dt);
  const d=p.duel,t=p.time;
  if(d.down>=0)return;
  // A single attacker owns the warning. Other units stay in motion on the flanks.
@@ -99,14 +104,14 @@ function severGuidance(p){
   duelSpark(p,'slip',cockpitCenter(p));
  }
 }
-function flarePair(p,w){
+function flarePair(p,w,muzzle){
  const d=p.duel,t=p.time,q=dronePoint(p,w.id),a=w.aim||cockpitCenter(p);
  const dx=a.x-q.x,dz=a.z-q.z,L=Math.hypot(dx,dz)||1;
  const nx=dz/L,nz=-dx/L;
  const duration=Math.max(.63,Math.min(1.26,.425+L*.0106));
- d.volleys++;d.lastLaunch=t;
+ if(!muzzle){d.volleys++;d.lastLaunch=t}
  for(const side of [-1,1]){
-  const origin={x:q.x+nx*side*2.3+dx/L,y:q.y+.25,z:q.z+nz*side*2.3+dz/L};
+  const origin=muzzle?{...muzzle}:{x:q.x+nx*side*2.3+dx/L,y:q.y+.25,z:q.z+nz*side*2.3+dz/L};
   const arc=side*Math.min(8,3.4+L*.077),rise=side>0?4.55:2.8;
   const b={...origin,origin,goal:{...a},side,nx,nz,arc,rise,birth:t,duration,
    owner:w.id,guided:!w.cut,cut:w.cut?t:-10,end:0,path:[{...origin,t}],
@@ -184,7 +189,9 @@ function resolveDuel(p,dt,prev){
   d.regen=d.shield<screenCap;
   if(!d.regen)d.lastFull=t;
  }
+ if(p.cpu)return;
  advanceFlares(p,dt,prev);
+ if(p.ace)return resolveAce(p,prev);
  if(d.down>=0)return;
  const w=d.warning;
  if(w){

@@ -8,6 +8,22 @@ void main(){
  nrm=normalize(transpose(mat3(viewMatrix))*normalMatrix*form);
  toolNormal=normal;link=position;axis=form;
  base=tint;uvp=panel;code=kind;tag=stock;
+ #ifdef CARMINE
+ float part=kind>=20.?kind-20.:kind;
+ // Black oxide, red leading armour and hot navigation lights. Use part-space
+ // colour and stock wear so the markings stay with the shells in motion.
+ if(part>=3.&&part<=9.)base=vec3(1.28,.014,.036);
+ if(part<.5){
+  float value=clamp(.22+.88*tint.g,0.,1.);
+  float side=abs(position.x);
+  bool wing=kind>=20.&&position.x>1.28;
+  bool redPlate=(kind<20.&&((position.y>8.73&&side>1.89)||
+   (position.y>7.78&&side<1.5&&position.z>.36)||
+   (position.y>1.2&&position.y<4.24&&position.z>.46)))||wing||
+   tint.r>1.65*tint.g;
+  base=redPlate?vec3(.69,.019,.024)*value:vec3(.062,.076,.106)*(.41+.76*value);
+ }
+ #endif
  #ifdef PRINT_MAPS
  gl_Position=vec4(uv*2.-1.,0.,1.);
  #else
@@ -113,6 +129,10 @@ vec3 guardFinish(vec3 c,vec2 st,float paint,float edgeWear){
  float strength=guardPulse.x*max(hit,fill)*mix(.17,1.,paint)*(1.-.48*edgeWear);
  vec3 under=c*vec3(.08,.30,.76)+vec3(.002,.032,.208);
  vec3 glow=mix(vec3(.025,.82,4.6),vec3(.12,1.64,2.3),step(0.001,fill));
+ #ifdef CARMINE
+ under=c*vec3(.81,.24,.32)+vec3(.11,.008,.021);
+ glow=mix(vec3(3.6,.043,.18),vec3(3.3,.58,.06),step(.001,fill));
+ #endif
  return mix(c,under,strength*.78)+strength*glow*(1.18*line+.21*halo+.016)*(.75+.43*cell);
 }
 void main(){
@@ -412,6 +432,11 @@ void main(){
  if(pulseSource.w>.001)c+=vec3(.08,.65,1.65)*pulseLight(pulseSource,P,N,.090);
  if(pulseContact.w>.001)c+=vec3(.91,.28,.047)*pulseLight(pulseContact,P,N,.041);
  if(boostFlux.x+boostFlux.y>.001)c+=boostLight(P)*(.16+.62*abs(N.z));
+ #ifdef CARMINE
+ float sill=pow(1.-abs(dot(N,V)),3.);
+ c+=vec3(.26,.006,.016)*sill*(.35+.65*painted);
+ c+=vec3(.085,.006,.003)*painted*max(.0,base.r-base.g);
+ #endif
  if(guardPulse.x>0.&&!accessory)c=guardFinish(c,st,max(painted,decal),e);
  gl_FragColor=vec4(haze(P,c*(.212+.788*fall),dist),inkOn>.5&&look>.5?.2:1.);
 }`;

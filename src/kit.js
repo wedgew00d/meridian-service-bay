@@ -9,8 +9,9 @@ function partVector(p,v){
 }
 function kitFrame(p){
  const k=p.kit;
- if(k.pose!==p.pose||k.rig!==lab.rig){
-  k.frame=lab.rig.sample(()=>p.pose,p.time);k.pose=p.pose;k.rig=lab.rig;
+ const rig=p.rig||lab.rig;
+ if(k.pose!==p.pose||k.rig!==rig){
+  k.frame=rig.sample(()=>p.pose,p.time);k.pose=p.pose;k.rig=rig;
  }
  return k.frame;
 }
@@ -96,7 +97,7 @@ function edgePoint(p,b,z,release){
 }
 function hipMount(p,s,r){
  const k=p.kit,slide=gaitEase(k.side);
- const pos=V(s*(1.774+1.188*slide),6.739+lab.rig.profile.dy+.135*slide,.19+.43*slide).applyMatrix4(r.transforms.pelvis);
+ const pos=V(s*(1.774+1.188*slide),6.739+(p.rig||lab.rig).profile.dy+.135*slide,.19+.43*slide).applyMatrix4(r.transforms.pelvis);
  const rest=new T.Quaternion().setFromRotationMatrix(r.transforms.pelvis)
   .multiply(new T.Quaternion().setFromEuler(new T.Euler(.364,s*.231,0,'YXZ')));
  const aim=k.waistLock>=0?k.waistLock:p.focus;
@@ -114,7 +115,7 @@ function hipPoint(p,s,r=kitFrame(p)){
  return flyPoint(p,hipMount(p,s,r).tip);
 }
 function upperBase(r,s,x,y,z){
- return V(x*s,y+lab.rig.profile.dy,z).applyMatrix4(r.transforms.waist);
+ return V(x*s,y+(r.profile||lab.rig.profile).dy,z).applyMatrix4(r.transforms.waist);
 }
 function wingMount(p,s,r,lane){
  const fan=gaitEase(p.kit.fan),dir=lane-1;

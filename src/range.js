@@ -189,6 +189,8 @@ function markContact(p,target,b){
 }
 // Keep the unloaded drones' clearance manoeuvre identical to the rendered mesh.
 function dronePoint(p,id,time=p.time){
+ if(p.cpu)return p.cpu.mark;
+ if(p.ace&&id===0)return rivalCentre(p,time);
  const a=p.arena?drillPoint(p,id,time):kiteAt(id,kiteClock(p,id,time));
  if(p.arena?.units[id].dead)return a;
  if(id!==p.focus&&id!==p.combat.blade?.target){
@@ -444,7 +446,7 @@ function emitWings(p,id,serial,near,high,follow,between=false){
 // Controls are frozen in world space. The target affects only the last
 // control and endpoint, so switching locks never sweeps a trail sideways.
 function fanPoint(p,b,v){
- const q=dronePoint(p,b.target);
+ const q=b.lost||dronePoint(p,b.target);
  if(!b.lit){
   const a=bodyYaw(p),c=Math.cos(a),s=Math.sin(a);
   const h=b.start=p.backSocket?p.backSocket(p,b.dir,b.lane):{
@@ -483,6 +485,10 @@ function stageEcho(p,id){
 function wingContact(p,b,q){
  const f=p.combat;
  b.hit=true;
+ if(b.lost){
+  const a=dronePoint(p,b.target);
+  if(Math.hypot(a.x-q.x,(a.y-q.y)*.57,a.z-q.z)>2.82)return;
+ }
  if(!kiteLive(p,b.target))return;
  if(p.arena)strikeKite(p,b.target,'link',b.near?1:b.fan?3:2,b.dir);
  f.auxHits++;f.power[b.target]+=b.near?1:b.fan?3:2;
@@ -538,7 +544,7 @@ function advanceWings(p,first=0){
    if(!b.lit){
     b.lit=true;f.auxBeat=p.time;f.auxSide=b.dir;f.auxTone=b.echo?12:b.near?0:(b.follow?5:1)+b.id%4;
    }
-   const q=dronePoint(p,b.target),v=gaitSat((age-b.wait)/b.flight);
+   const q=b.lost||dronePoint(p,b.target),v=gaitSat((age-b.wait)/b.flight);
    // The low group opens sideways, then curls in below the high fan.
    const u=b.near?v:b.follow?v*(.45+.55*v):v*(.25+.75*v);
    const arc=Math.sin(v*Math.PI),fan=b.follow?arc*(1.35-.70*v):arc;
@@ -742,12 +748,13 @@ function faceTravel(p,quick,dt){
 }
 function rangeTick(p,i){
  const dt=rangeStep,priorCenter=p.duel?cockpitCenter(p):null;
- if(p.duel?.down>=0)i={};
+ if(p.ace?.result&&p.time-p.ace.finish>1.85)return;
+ if(p.duel?.down>=0||p.ace?.result)i={};
  p.time+=dt;p.footAge+=dt;p.land+=dt;p.jetCool-=dt;p.jumpBuffer-=dt;p.jetBuffer-=dt;
  p.quickAge+=dt;p.refill-=dt;p.airJet+=dt;p.boostAge+=dt;p.jumpAge+=dt;p.smokeClock-=dt;
  p.history=p.history.filter(e=>p.time-e.birth<e.life);
  while(p.combat.ribbon.length&&p.time-p.combat.ribbon[0].t>.235)p.combat.ribbon.shift();
- if(p.arena)tickDrill(p,dt);
+ if(p.arena&&!p.ace)tickDrill(p,dt);
  if(p.duel)moveRivals(p,dt);
  if(p.autoFocus&&i.assist!==false)assistKite(p,dt);
  const yaw0=p.yaw;
@@ -1417,7 +1424,7 @@ function rangePose(p,dt,omega){
  return pose;
 }
 function rangeAdvance(p,input,dt){
- if(p.duel?.down>=0)input={};
+ if(p.duel?.down>=0||p.ace?.result)input={};
  if(input.focus!==undefined)selectKite(p,input.focus,input.snap);
  if(input.jump)p.jumpBuffer=.26;
  attackEdge(p,input);

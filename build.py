@@ -72,7 +72,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck light plume air finish optics service propulsion range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view range-view kite wreck duel-view pulse-view gamepad input')
+           'illumination deck light plume air finish optics service propulsion range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring rival kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view range-view kite wreck duel-view rival-view pulse-view gamepad input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -102,13 +102,13 @@ lab_stills = [(0, '全景', 'AT–12 S　飛行装備'), (1, '背面', '上昇�
               (2, '連動', '背部の二波の間に腰部が連動'), (3, '格闘', 'サーベルで斬り上げる'),
               (4, '照射', '装甲を開いてチャージを解放'), (5, '背部', 'S 型の背面と推進部'),
               (6, '展開', '六枚のフィンから誘導レーザーを放つ')]
-duel_stills = [(0, '防御', 'AT–12 S　模擬戦　／　装甲を走るシールド'),
-               (1, '予告', '敵機から赤い誘導弾が接近'),
-               (2, '回避', '横ステップで２発の誘導を切断'),
-               (3, '反撃', 'フワステから空中で撃ち返す'),
-               (4, '接近', '姿勢を崩して格闘圏へ'),
-               (5, '斬撃', '溜め斬りで撃破'),
-               (6, '破砕', '甲板への衝突と機体の分離')]
+rival_stills = [(0, '対峙', 'AT–12 S　一騎打ち　／　CARMINE'),
+                (1, '機動', '横ステップで誘導を切って空中へ'),
+                (2, '回避', '赤い照射を横に抜ける'),
+                (3, '反撃', '照射後の隙にチャージ射撃'),
+                (4, '接近', '跳び込んできたライバル機と交差'),
+                (5, '防御', '斬撃を受けた装甲に青い六角形が走る'),
+                (6, '決着', '溜め斬りから三連斬りで決着')]
 
 
 def flight_gallery(directory, stills, subject):
@@ -128,12 +128,12 @@ def flight_gallery(directory, stills, subject):
     return lab_body
 
 
-lab_body = flight_gallery('duel', duel_stills, '模擬戦')
+lab_body = flight_gallery('rival', rival_stills, '一騎打ち')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.20.1', 'AT-12 FLIGHT DECK · v1.20.1', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.21.0', 'AT-12 FLIGHT DECK · v1.21.0', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
-assert 'AT–12 S　模擬戦' in motion
+assert 'AT–12 S　一騎打ち' in motion
 output('motion.html', motion)
 replay = motion.replace('data-lab="1"', 'data-lab="1" data-beam-demo="1"', 1)
 assert replay != motion

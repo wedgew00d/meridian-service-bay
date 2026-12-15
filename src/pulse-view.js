@@ -24,7 +24,8 @@ function dorsalSocket(p,dir){
 function makePulses(parent){
  const geo=new T.InstancedBufferGeometry(),quad=new T.PlaneGeometry(2,2);
  geo.setIndex(quad.index);geo.setAttribute('position',quad.attributes.position);
- const cap=1536,attributes=['startSize','endKind','tintAlpha'].map(name=>{
+ const emptyTrail={combat:{ribbon:[]}};
+ const cap=1792,attributes=['startSize','endKind','tintAlpha'].map(name=>{
   const a=new T.InstancedBufferAttribute(new Float32Array(cap*4),4);
   geo.setAttribute(name,a);a.setUsage(T.DynamicDrawUsage);return a;
  });
@@ -304,7 +305,7 @@ function makePulses(parent){
    }
   }
  }
- const ribbon=makeBladeRibbon(parent),rose=[4.4,.16,.44],sun=[5.2,1.4,.22];
+ const rivalTrail=makeBladeRibbon(parent),ribbon=makeBladeRibbon(parent),rose=[4.4,.16,.44],sun=[5.2,1.4,.22];
  function drawBlade(p,f,fx,lamp,impact){
   ribbon(p,fx);
   const b=f.blade,e=f.ribbon[f.ribbon.length-1],t=p.time-f.cutAt;
@@ -452,6 +453,7 @@ function makePulses(parent){
   const lamp=uniforms.pulseSource.value,impact=uniforms.pulseContact.value;
   lamp.w=impact.w=0;
   syncGuard(p,fx);
+  rivalTrail(p.ace?.unit||emptyTrail,fx);
   if(p.duel)drawDuel(p,add,fx);
   const tip=f.raise>.02?(p.fireSocket||pulseSocket)(p,lab.frame):null;
   if(tip){

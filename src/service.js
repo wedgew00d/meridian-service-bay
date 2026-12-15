@@ -172,7 +172,7 @@ function makeService(){
   }
   return {error,assembled,whole,fixed:[fixed,plates].every(m=>m.visible&&m.matrix.equals(I))};
  }
- return {fx,info,update,rigTest};
+ return {fx,info,update,rigTest,links,axes};
 }
 // Telescopic twin rails on a two-link gimbal. Endpoints are solved in bay space.
 function precisionRig(s,gondola,root){

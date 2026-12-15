@@ -110,8 +110,18 @@ function buildKites(horizon,material){
 }
 function flyKites(p){
  const deck=cockpit.yard;
+ if(p.ace){
+  deck.rival??=buildRival(deck.horizon);
+  deck.rival.sync(p);
+ }else if(deck.rival)deck.rival.root.visible=false;
  for(const [id,hull] of deck.kites.entries()){
   const u=p.arena?.units[id],dead=u?.dead;
+  if(p.ace){
+   const q=cockpitCenter(p.ace.unit);
+   hull.position.set(q.x,q.y,q.z);hull.visible=false;
+   deck.beacons[id].set(q.x,q.z,id===0&&!p.ace.result?1:-1);
+   uniforms.kiteHeat.value[id].set(0,0,0,0);continue;
+  }
   hull.visible=!dead?.burst;
   const a=dronePoint(p,id),dx=p.x-a.x,dz=p.z-a.z;
   const t=kiteClock(p,id,p.time),dt=t-p.combat.stops[id];
@@ -149,13 +159,13 @@ function projectKites(p){
   const fade=p.duel&&p.focus!==id?gaitEase((q.length()-11)/6):1;
   ghost.uniforms.sight.value=fade;
   hull.material=fade<.999?ghost:opaque;
-  hull.visible=fade>.001&&!p.arena?.units[id].dead?.burst;
+  hull.visible=!p.ace&&fade>.001&&!p.arena?.units[id].dead?.burst;
   q.applyMatrix4(cam.projectionMatrix);
   const x=depth>0?(1+q.x)*innerWidth/2:innerWidth*(.5+.52*dir);
   const y=depth>0?(1-q.y)*innerHeight/2:innerHeight*.44;
   const scale=focal/Math.max(1,depth);
-  const w=Math.min(innerWidth*.22,4.75*scale+15),h=Math.min(innerHeight*.22,2.6*scale+16);
-  const visible=fade>.55&&kiteLive(p,id)&&depth>1&&x>=0&&x<innerWidth&&y>=0&&y<innerHeight;
+  const w=Math.min(innerWidth*.22,4.75*scale+15),h=Math.min(innerHeight*.22,(p.ace?6.4:2.6)*scale+16);
+  const visible=!p.ace?.result&&fade>.55&&kiteLive(p,id)&&depth>1&&x>=0&&x<innerWidth&&y>=0&&y<innerHeight;
   return {id,x,y,depth,dir,scale,w,h,visible};
  });
 }
@@ -177,6 +187,8 @@ function kiteHover(p){
  $('cockpit').classList.toggle('pointing',target>=0);
  for(const a of cockpit.spots){
   const marker=$('pick'+a.id);
+  const tag=marker.querySelector('b'),name=p.ace?rivalName:kiteNames[a.id];
+  if(tag.textContent!==name)tag.textContent=name;
   const hover=target===a.id;
   marker.hidden=!a.visible||a.id===p.focus||a.y<58||a.y>innerHeight-25;
   if(marker.hidden)continue;
@@ -193,8 +205,8 @@ function syncKiteHUD(p){
  label(toggle.querySelector('span'),active?'解除':p.autoFocus?'探索中':'ロック');
  label(toggle.querySelector('kbd'),pad?'R3':'T');
  label(cycle.querySelector('kbd'),pad?'L3':'Y');
- if(!pad)label($('courseHint'),active?'右クリックで指定・送り　右長押しで解除':'右クリックで指定・最寄り　右ドラッグで視点移動');
- cycle.disabled=!active;
+ if(!pad)label($('courseHint'),p.ace?(active?'Z で誘導を切る　右長押しで解除':'右クリックでロック　右ドラッグで視点移動'):active?'右クリックで指定・送り　右長押しで解除':'右クリックで指定・最寄り　右ドラッグで視点移動');
+ cycle.disabled=!active||!!p.ace;
  for(let i=0;i<3;i++){
   const a=kiteGuide(p,i),marker=$('blip'+i);
   marker.hidden=!kiteLive(p,i);
@@ -202,17 +214,18 @@ function syncKiteHUD(p){
   marker.classList.toggle('chosen',i===p.focus);
  }
  projectKites(p);kiteHover(p);syncDrillHUD(p);
- scope.hidden=!active;
+ scope.hidden=!active||!!p.ace?.result;
  if(!active)return;
  const {depth,dir,x:left,y:top,scale}=cockpit.spots[p.focus];
- const size=Math.max(56,Math.min(innerHeight*.48,innerWidth*.42,scale*14.2));
+ const size=Math.max(56,Math.min(innerHeight*.48,innerWidth*.42,scale*(p.ace?18.5:14.2)));
  const edge=depth<=0||left<size*.45||left>innerWidth-size*.45||top<38||top>innerHeight-40;
  scope.classList.toggle('edge',edge);
+ scope.classList.toggle('tight',!!p.ace&&(top-size*.5<136||innerHeight<420));
  scope.style.setProperty('--bearing',dir<0?'180deg':'0deg');
  scope.style.left=Math.max(36,Math.min(innerWidth-36,left))+'px';
  scope.style.top=Math.max(68,Math.min(innerHeight-(p.arena?82:62),top))+'px';
  scope.style.width=size+'px';
- label($('kiteName'),kiteNames[p.focus]);
+ label($('kiteName'),p.ace?rivalName:kiteNames[p.focus]);
  label($('kiteMeters'),kiteRange(p).toFixed(1)+' m');
 }
 function syncDrillHUD(p){
@@ -220,6 +233,12 @@ function syncDrillHUD(p){
  const scope=$('kiteScope'),note=$('killNote'),dt=a?p.time-a.lastKill:99;
  const broken=u&&p.time<u.until;
  const write=(name,s)=>{const el=$(name);if(el.textContent!==s)el.textContent=s};
+ syncRivalHUD(p,write);
+ if(p.ace){
+  $('integrity').hidden=note.hidden=true;
+  scope.classList.toggle('broken',p.ace.breakUntil>p.time);
+  write('drillScore','DUEL / 01');return;
+ }
  $('integrity').hidden=!u;
  scope.classList.toggle('broken',!!broken);
  write('drillScore',a?'撃破 / '+String(a.kills).padStart(2,'0'):'FD / 208 M');

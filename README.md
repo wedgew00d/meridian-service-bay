@@ -1,14 +1,36 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.20.1　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
+**v1.21.0　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
 
 同梱の `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
 
+## v1.21.0　ライバル機との一騎打ち
+
+[一騎打ちを始める](motion.html)　·　[実演を見る](replay.html?demo=rival)　·　[音声付き動画](media/Meridian-v1210.mp4)　·　[KITE 模擬戦](motion.html?course=duel)
+
+[![白い AT–12 S が黒と赤の CARMINE の横を抜ける](media/rival/000.webp)](motion.html)
+
+`motion.html` を開くと、AT–12 S（脚長 +16%、連動 ON）で黒と赤の **CARMINE** に挑める。左上のコース名から KITE 模擬戦、撃破演習、無限訓練に戻れる。装備の比較や連動の切り替えは一騎打ちの「設定」から。
+
+1. 左クリック、DS4 の □、画面の射撃ボタンのいずれかを押し続けてチャージ。途中で間合いが変わっても連射を継続する。
+2. 赤い予告を見たら、方向を 2 回入力するか、方向と一緒に Z、L1、画面のステップを押す。誘導を切った後も弾や斬撃の軌道から離れる必要がある。ステップ直後のジャンプでフワステに移行できる。
+3. 照射や突進斬りをかわしたら、敵の状態欄に出る「反撃の隙」を狙う。満充電で離すと遠くでは照射、格闘圏では溜め斬りが出る。攻撃が当たった時点が隙の最中なら威力が上がる。敵のシールドを割って予告を止めた時もチャンス。
+
+| 操作 | 機能 |
+| --- | --- |
+| 8 / 対戦実演 | 一騎打ちを実演。途中で「操縦へ」を押すとその場から操作できる |
+| R / 再戦 | 初期位置から再戦。決着後は DS4 の × でも再戦できる |
+| C / M | 一時停止 / サウンド。照射は上昇音、斬撃は短い下降音 |
+| 6 / 7 | KITE の回避実演 / 防御実演 |
+| 3 | 装備展示。展示中の K で S 型、飛行型、旧型を切り替える |
+
+双方とも HP 120、SH 60。3 秒間被弾がなければ毎秒 15 ずつ SH が回復する。片方の HP が尽きると時間・誘導切断の回数・残り HP を表示して終了。実演は繰り返し再生。
+
 ## v1.20.1　模擬戦　／　誘導切りと装甲表面のシールド
 
-[模擬戦を始める](motion.html)　·　[回避と反撃の実演](replay.html?demo=dodge)　·　[シールドの実演](replay.html?demo=guard)　·　[両方を動画で見る](media/Meridian-v1201.mp4)
+[模擬戦を始める](motion.html?course=duel)　·　[回避と反撃の実演](replay.html?demo=dodge)　·　[シールドの実演](replay.html?demo=guard)　·　[両方を動画で見る](media/Meridian-v1201.mp4)
 
 [![KITE の光弾を受けた AT–12 S のシールド](media/duel/000.webp)](replay.html?demo=guard)
 

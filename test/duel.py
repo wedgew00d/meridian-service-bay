@@ -12,7 +12,7 @@ with sync_playwright() as pw:
  p.on('console',lambda m:errors.append(m.text[:512]) if m.type=='error' else None)
  p.route('https://**',lambda r:r.abort())
  url=P(os.getenv('APP','motion.html')).resolve().as_uri()
- p.goto(url+'?test=1')
+ p.goto(url+'?test=1&course=duel')
  js=p.evaluate
  js('meridian.pilot.enter()')
  def step(t=0):return js('x=>pilotStep(x)',t)
@@ -26,7 +26,7 @@ with sync_playwright() as pw:
    return list.filter(x=>['#guardHud','#cueBand'].some(z=>hit(get(z),get(x))));
   }""")
  k=p.keyboard
- assert js('meridian.version')=='1.20.1'
+ assert js('meridian.version')=='1.21.0'
  assert step()['rig']=='AT-12 S' and p.input_value('#pilotCourse')=='duel'
  assert duel()['shield']==60 and duel()['hp']==120
  d=duel(2.26)

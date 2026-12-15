@@ -146,7 +146,7 @@ function createBiped(T,profile){
   const left=clamp((centroid.x-a.centre.x)/(b.centre.x-a.centre.x),0,1);
   const support=!lock||walk?.inAir?null:a.low>.005?(b.low>.005?null:1):b.low>.005?0:left;
   const travel=walk?walk.travel*scale:0;
-  return {transforms,joints,contacts,reach,values,centroid,support,correction,travel,
+  return {profile,transforms,joints,contacts,reach,values,centroid,support,correction,travel,
    gait:walk?{jump:walk.jump,boost:walk.boost,inAir:!!walk.inAir,dir:walk.dir,speed:walk.speed*scale,step:walk.stepLength*scale,distance:walk.total*scale}:null};
  };
  return {sample,legs,profile};

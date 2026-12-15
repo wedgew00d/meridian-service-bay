@@ -7,8 +7,8 @@ function kiteAt(id,t){
  if(id===1)return {x:42+14*Math.sin(.55*t),z:-19+21*Math.cos(.55*t),y:9+3.7*Math.sin(.85*t+.61),bank:.24*Math.cos(.55*t)};
  return {x:-47-14*Math.cos(.68*t),z:-12+19*Math.sin(.51*t),y:10+4.4*Math.cos(.92*t),bank:-.26*Math.sin(.68*t)};
 }
-function kiteLive(p,id){return id>=0&&id<kiteNames.length&&!p.arena?.units[id].dead}
-function kiteGuide(p,id){return p.arena?drillPoint(p,id,p.time):kiteAt(id,p.time)}
+function kiteLive(p,id){return id>=0&&id<((p.ace||p.cpu)?1:kiteNames.length)&&!p.arena?.units[id].dead}
+function kiteGuide(p,id){return p.cpu?p.cpu.mark:p.arena?drillPoint(p,id,p.time):kiteAt(id,p.time)}
 function nextKite(p,id){
  for(let n=1;n<=kiteNames.length;n++){
   const i=(id+n)%kiteNames.length;

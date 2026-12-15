@@ -11,6 +11,7 @@ function syncTrail(p){
 }
 function setRange(field){
  uniforms.guardPulse.value.x=0;
+ if(cockpit.yard?.rival)cockpit.yard.rival.root.visible=false;
  if(field){
   cockpit.yard??=buildRange();
   cockpit.yard.yard.add(model.root,pack.root,flightKit.root,flightSkin.root,slimSkin.root);
@@ -47,7 +48,10 @@ function rangeCamera(p,film){
  const distance=18.7+3.8*high+2.55*speed+1.25*rush+blend*p.nearFocus*1.6;
  const punch=1.45*land+.45*brake;
  const raised=gaitEase(p.dynamics.framing);
- const height=5.68+raised*(1.34+.84*portrait)+(lab.ratio-1)*2.81+(.84+.12*high)*p.y-.37*punch;
+ // In a close aerial exchange leave clearance for the rival's head.
+ const lift=p.ace&&p.focus===0?blend*gaitEase((26-kiteRange(p,0))/11)*
+  Math.max(0,Math.min(8,p.ace.unit.y-p.y-.5))*(!p.ace.result?1:gaitEase(1-(t-p.ace.finish)/.35)):0;
+ const height=5.68+lift*.51+raised*(1.34+.84*portrait)+(lab.ratio-1)*2.81+(.84+.12*high)*p.y-.37*punch;
  const center=V(-Math.cos(yaw)*along,height,Math.sin(yaw)*along);
  // The rig follows the input immediately. The boom trails acceleration,
  // then passes the stopping point by a small, bounded amount.
@@ -95,7 +99,7 @@ function rangeCamera(p,film){
  // Reserve space for the outside pair on narrow screens. Ease back only
  // after the final pair has curved inward, even if the target changes.
  const room=1+.27*gaitEase((.9-cam.aspect)/.4)*gaitEase(p.combat.fanView);
- cam.fov=2*Math.atan((size*room+bump+cutKick+raised*2.95)/(2*distance))*180/Math.PI;
+ cam.fov=2*Math.atan((size*room+lift*.77+bump+cutKick+raised*2.95)/(2*distance))*180/Math.PI;
  cam.updateProjectionMatrix();uniforms.shotFocus.value=distance;dirty=true;
 }
 function queueQuick(){

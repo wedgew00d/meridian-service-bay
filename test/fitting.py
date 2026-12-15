@@ -29,6 +29,7 @@ with sync_playwright() as pw:
   p.set_viewport_size({'width':w,'height':h})
   k.down('a');step(.23);k.up('a')
   before=info()
+  if not p.locator('#pilotFit').is_visible():p.tap('#duelTools')
   p.tap('#pilotFit',timeout=12000)
   assert info()['fit']==0 and not visible(),(w,visible())
   p.tap('#fitHold')
@@ -91,7 +92,7 @@ with sync_playwright() as pw:
  for filename,start in [('motion',None),('fitting',0)]:
   p.goto(Path(filename+'.html').resolve().as_uri())
   p.wait_for_function("window.meridian?.pilot.info().active")
-  assert info()['fit']==start and run("meridian.version")=='1.20.1'
+  assert info()['fit']==start and run("meridian.version")=='1.21.0'
   assert info()['skin']==118 and info()['rig']=='AT-12 S',filename
   if start is None:k.press('3')
   assert info()['fit']==0

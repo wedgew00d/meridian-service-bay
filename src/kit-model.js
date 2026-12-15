@@ -128,8 +128,16 @@ function kitVane(){
  });
  box(5.275,.163,0,.151,.045,.148,0x79ffff,4);
 }
-function makeLoadout(){
- const root=new T.Group(),batch=(id,draw)=>kitBatch(root,id,draw);
+function makeLoadout(source=null){
+ const root=new T.Group();
+ // A second pilot shares the exact geometry but has its own pivots and shutters.
+ function batch(id,draw){
+  if(!source)return kitBatch(root,id,draw);
+  const ref=source.root.children[root.children.length];
+  if(ref.name!==id)throw Error('Loadout order '+id);
+  const copy=ref.clone();copy.position.set(0,0,0);copy.quaternion.identity();copy.scale.setScalar(1);
+  root.add(copy);return copy;
+ }
  root.name='AT-12 / flight equipment';tracking=true;
  const core=batch('pulse / shroud',kitCore),cheek=batch('pulse / petals',kitCheek);
  const twin=part=>{const obj=part.clone();root.add(obj);return obj};
@@ -209,12 +217,12 @@ function makeLoadout(){
    line.position.copy(grip.tip);line.quaternion.copy(grip.rot);
    line.scale.z=p.displayBlade||(.72+4.73*gaitEase(f.chargeTicks/chargeLimit));
   }
-  link(mount,r.transforms.waist,lab.rig.profile.dy);link(pair,r.transforms.pelvis,lab.rig.profile.dy);
+  link(mount,r.transforms.waist,r.profile.dy);link(pair,r.transforms.pelvis,r.profile.dy);
   for(const [j,s] of [[0,-1],[1,1]]){
    const hip=hipMount(p,s,r);
    locate(hips[j],hip,s);
    const rail=struts[j];
-   rail.position.set(s*1.51,6.752+lab.rig.profile.dy,.04).applyMatrix4(r.transforms.pelvis);
+   rail.position.set(s*1.51,6.752+r.profile.dy,.04).applyMatrix4(r.transforms.pelvis);
    const span=hip.pos.clone().sub(rail.position);
    rail.scale.z=span.length();
    rail.quaternion.setFromUnitVectors(V(0,0,1),span.normalize());
