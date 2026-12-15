@@ -8,7 +8,7 @@ with sync_playwright() as pw:
  p.route('https://**',lambda r:r.abort())
  p.goto(Path('motion.html').resolve().as_uri())
  assert 'FLIGHT DECK' in p.title()
- assert '暁の回廊　／　Ｃ区の48機' in p.locator('#start figure:visible').inner_text()
+ assert '暁の回廊　／　夜明けの軌道ドック' in p.locator('#start figure:visible').inner_text()
  for i in range(1,8):
   p.tap(f'label[for=cut{i}]')
   assert p.locator('#start figure:visible img').evaluate('img=>img.naturalWidth===640&&img.naturalHeight===360')

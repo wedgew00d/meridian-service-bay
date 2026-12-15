@@ -72,7 +72,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck light plume air finish optics service propulsion range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival mission kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view mission-view range-view kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
+           'illumination deck light plume air finish optics service propulsion skyway range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival mission kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view mission-view range-view kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -128,17 +128,17 @@ def flight_gallery(directory, stills, subject):
     return lab_body
 
 
-sky_stills = [(0, '大群', '暁の回廊　／　Ｃ区の48機'),
+sky_stills = [(0, '暁光', '暁の回廊　／　夜明けの軌道ドック'),
               (1, '出撃', 'Ａ区　／　左右に広がる編隊'),
-              (2, '巡航', '金色の光柱へ　／　交戦までの残り距離'),
-              (3, '縦列', 'Ｂ区　／　隊列を崩す連動射撃'),
-              (4, '掃討', 'Ｃ区　／　連動射撃で後衛を狙う'),
+              (2, '縦列', 'Ｂ区　／　隊列を崩す連動射撃'),
+              (3, '巡航', '惑星を望む航路　／　Ｃ区へ'),
+              (4, '大群', 'Ｃ区　／　ゲート前の掃討戦'),
               (5, '乱入', 'CARMINE　／　降下からの急制動'),
               (6, '決着', 'CARMINE 撃破　／　作戦完了')]
-lab_body = flight_gallery('skyway-1261', sky_stills, '作戦 03')
+lab_body = flight_gallery('skyway-1270', sky_stills, '作戦 03')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.26.1', 'AT-12 FLIGHT DECK · v1.26.1', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.27.0', 'AT-12 FLIGHT DECK · v1.27.0', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
 assert sky_stills[0][2] in motion
 output('motion.html', motion)

@@ -49,7 +49,7 @@ with sync_playwright() as pw:
  gl.linkProgram=function(program){window.links++; return link.call(this,program)};""")
  p.goto(url+'?test=1&openExternalBrowser=1'+('' if sky else '&course='+course))
  js('meridian.pilot.enter()')
- assert js('meridian.version')=='1.26.1'
+ assert js('meridian.version')=='1.27.0'
  if sky:
   a=step(30);m=a['mission']
   assert a['t']==0 and m['phase']=='brief' and m['wide'] and m['total']==96
@@ -57,6 +57,9 @@ with sync_playwright() as pw:
   assert p.inner_text('#briefTitle')=='SKYWAY'
   p.wait_for_timeout(550)
   bad=layout('brief')
+  assert show('switchApron') and p.get_attribute('#switchApron','aria-pressed')=='true'
+  p.tap('#switchApron');assert '旧' in p.inner_text('#switchApron')
+  p.keyboard.press('0');assert '暁' in p.inner_text('#switchApron')
   p.keyboard.press('Enter')
   assert step()['mission']['live']==24
   for target in range(1,24):
@@ -69,6 +72,14 @@ with sync_playwright() as pw:
   p.tap('#pilotDemo')
   a=step(9.6);assert a['mission']['phase']=='transit' and show('skyGuide')
   assert show('skyBlip') and 'B 区' in p.inner_text('#skyWaypoint')
+  p.keyboard.press('c')
+  def shot():
+   return js("()=>{pilotRender();return document.getElementById('view').toDataURL('image/jpeg',.82)}")
+  before=shot()
+  p.keyboard.press('0');classic=shot()
+  assert a['t']==step()['t'] and before!=classic
+  p.keyboard.press('0');assert a['t']==step()['t']
+  p.keyboard.press('c')
   assert str(math.ceil(a['mission']['distance']-66))+' m' in p.inner_text('#skyWaypoint')
   bad+=layout('combat')
   p.tap('#pilotDemo');assert not step()['demo']

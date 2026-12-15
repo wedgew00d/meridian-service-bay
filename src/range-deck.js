@@ -5,9 +5,12 @@ function buildRange(){
  const prefix=frag.split('void main(){')[0];
  const material=code=>new T.ShaderMaterial({side:T.DoubleSide,vertexShader:vertex,
    fragmentShader:prefix+'\nuniform vec2 yardOffset;\n'+code,uniforms});
- const skyMat=material(`
+ uniforms.dawnMode={value:0};
+ const skyMat=material(morningSky+`
+ uniform float dawnMode;
  void main(){
   vec3 d=normalize(pos-cameraPosition);
+  if(dawnMode>.5){gl_FragColor=vec4(sunrise(d),1.);return;}
   vec3 ray=vec3(d.x*.83-.558*d.z,d.y*.89-.09,d.z*.83+.558*d.x);
   vec3 sky=backdrop(normalize(ray));
   float haze=exp(-abs(d.y)*6.8);
@@ -18,6 +21,9 @@ function buildRange(){
   gl_FragColor=vec4(color,1.);
  }`);
  begin();box(0,0,0,710,710,710,black);
+ // The far envelope now includes the other end of the kilometre-long deck.
+ skyMat.vertexShader=vertex.replace('gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);',
+  'gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);gl_Position.z=gl_Position.w;');
  const sky=finish('orbital dawn',yard,skyMat);
  sky.renderOrder=6;
  const worksMat=material(`
@@ -49,12 +55,13 @@ function buildRange(){
  uniforms.navGate={value:new T.Vector4()};
  uniforms.sectors={value:skyStations.map(a=>new T.Vector2(a.x,a.z))};
  const floorMat=material(`
- uniform float apronEdge,apronSignal,apronDepth;
+ uniform float apronEdge,apronSignal,apronDepth,dawnMode;
  uniform vec2 sectors[3];
  uniform vec4 navGate;
  uniform vec3 kiteSpots[${kiteLights}];
 
  float lineAA(float d,float w){float a=max(fwidth(d)*.62,.004);return 1.-smoothstep(w-a,w+a,abs(d));}
+ ${skywaySurface}
  float foot(vec4 shoe,float h){
   vec2 v=pos.xz-shoe.xy;
   vec2 d=vec2(dot(v,shoe.zw),dot(v,vec2(shoe.w,-shoe.z)));
@@ -78,12 +85,16 @@ function buildRange(){
   bool skyway=apronDepth>apronEdge;
   vec2 bLocal=skyway?p-sectors[p.y>179.?0:p.y> -130.?1:2]:p;
   if(skyway)r=length(bLocal);
+  float rim=max(abs(p.x)-apronEdge,abs(p.y)-apronDepth);
+  vec3 n=normalize(vec3((w-.5)*.052,1.,(grain-.5)*.059));
+  if(dawnMode>.5){
+   c=rolledDeck(p,bLocal,V,wet,dist,rim,r);
+  }else{
   float mark=max(lineAA(abs(bLocal.x)-8.,.087),lineAA(abs(bLocal.y)-8.,.087));
   mark=max(mark,lineAA(r-29.,.19)+.57*lineAA(r-30.,.06));
   float dash=lineAA(mod(p.y+3.,6.)-3.,1.52)*lineAA(p.x,.21);
   dash=max(dash,lineAA(mod(p.x+3.,6.)-3.,1.52)*lineAA(p.y,.21));
   mark=max(mark,dash);
-  float rim=max(abs(p.x)-apronEdge,abs(p.y)-apronDepth);
   float amber=lineAA(rim+2.,.19)+lineAA(rim+1.,.04);
   amber=max(amber,lineAA(rim-1.,1.2)*step(.49,fract((p.x+p.y)*.39)));
   amber=max(amber,lineAA(r-32.,.58)*step(.69,fract(atan(bLocal.y,bLocal.x)*15.2789)));
@@ -93,7 +104,6 @@ function buildRange(){
   c=mix(c,vec3(.49,.61,.66),sat(mark)*scrape*.77);
   c=mix(c,vec3(.92,.385,.045),sat(amber)*scrape*.92);
   c*=plate*(.51+.47*w+.23*grain);
-  vec3 n=normalize(vec3((w-.5)*.052,1.,(grain-.5)*.059));
   vec3 lit=vec3(.44,.61,.85)+shadow(pos,vec3(0.,1.,0.),1.)*vec3(1.45,1.29,1.08);
   c*=lit;
   vec4 proj=mirrorVP*vec4(pos,1.);
@@ -103,7 +113,6 @@ function buildRange(){
    vec3 reflection=textureLod(reflectMap,uv+n.xz*vec2(.34,.79),mix(3.8,1.7,wet)).rgb;
    c=mix(c,reflection,(.13+.26*wet+.27*fres)*smoothstep(.0,.04,min(uv.y,1.-uv.y)));
   }
-  c*=1.-.69*max(foot(padA,padHeights.x),foot(padB,padHeights.y));
   c+=vec3(.11,.68,1.22)*inset*lineAA(mod(p.y+3.,6.)-3.,.61)*1.85;
   c+=vec3(.97,.34,.037)*lineAA(rim+.25,.065)*2.35;
   if(apronEdge>110.){
@@ -116,6 +125,8 @@ function buildRange(){
     .68*lineAA(abs(bLocal.x)-9.,.12)*lineAA(mod(p.y+4.,8.)-4.,1.43));
    c+=vec3(1.,.17,.015)*smoothstep(-17.,0.,rim)*.25;
   }
+  }
+  c*=1.-.69*max(foot(padA,padHeights.x),foot(padB,padHeights.y));
   if(skyway){
    // Delineate the three decks with cross-strips, sector colours and a
    // pair of uninterrupted guide rails following the actual rendezvous.
@@ -128,7 +139,13 @@ function buildRange(){
    float bands=lineAA(crossLane-6.,.35)+lineAA(crossLane-.6,.63)*step(.35,fract(p.x/6.));
    float arrow=lineAA(mod(p.y-.55*j+12.,24.)-12.,.54)*(1.-smoothstep(4.,5.,j));
    c*=1.-.28*lineAA(j-18.,1.2);
-   c+=route*((.29+.77*bars)*rail+bands+.34*arrow);
+   if(dawnMode>.5){
+    float worn=smoothstep(.21,.51,mix(grain,w,.27));
+    float ink=lineAA(mod(p.y-.64*j+4.,8.)-4.,1.56)*(1.-smoothstep(1.84,2.18,j));
+    float strip=lineAA(j-4.1,.083)+.22*lineAA(j-4.48,.041);
+    c=mix(c,vec3(.96,.469,.056)*(.81+.26*grain),sat(ink*.66+strip*.42)*worn*.62*(1.-navGate.z));
+    c+=route*(.21*bars*rail+.17*bands);
+   }else c+=route*((.29+.77*bars)*rail+bands+.34*arrow);
    if(navGate.z>0.){
     vec2 course=normalize(navGate.xy-yardOffset);
     vec2 ahead=p-yardOffset;
@@ -146,7 +163,14 @@ function buildRange(){
     float cycle=.55+.45*sin(4.5*tm);
     vec3 gold=vec3(2.5,1.08,.075);
     c*=1.-.39*guide*(1.-smoothstep(7.,8.,l))*navGate.z;
-    c+=gold*navGate.z*((1.6+cycle)*ring+guide*(lacquer+(.26+.8*flow)*rails+head*(.7+flow*1.6)));
+    if(dawnMode>.5){
+     float fwd=smoothstep(0.,4.,s)*smoothstep(60.,67.,remaining)*step(s,length(navGate.xy-yardOffset));
+     float path=lineAA(mod(remaining-.59*l+4.,8.)-4.,1.76)*(1.-smoothstep(2.31,2.57,l));
+     float edgeLight=lineAA(l-4.51,.064);
+     float chip=smoothstep(.21,.52,.54*grain+.46*w);
+     c=mix(c,vec3(1.13,.565,.056)*(.87+.39*flow),navGate.z*fwd*chip*path);
+     c+=gold*navGate.z*(ring*(1.14+.46*cycle)+fwd*(.22*edgeLight+flow*path*.27));
+    }else c+=gold*navGate.z*((1.6+cycle)*ring+guide*(lacquer+(.26+.8*flow)*rails+head*(.7+flow*1.6)));
    }
   }
   c+=boostLight(pos)*(.31+wet*.37);
@@ -167,7 +191,8 @@ function buildRange(){
     c+=vec3(1.,.31,.029)*(1.75*max(ring,notch)+.16*lineAA(radius-5.62,.44));
    }
   }
-  c=mix(c,vec3(.133,.209,.293),1.-exp(-.0049*max(0.,dist-12.)));
+  if(dawnMode>.5)c=mix(c,morningMist(-V),1.-exp(-.00187*max(0.,dist-30.)));
+  else c=mix(c,vec3(.133,.209,.293),1.-exp(-.0049*max(0.,dist-12.)));
   gl_FragColor=vec4(c,1.);
  }`);
  begin();box(0,-.125,0,268,.25,268,iron);
@@ -281,6 +306,7 @@ function buildRange(){
  }
  const galleries=finish('SKYWAY / suspension galleries',horizon,worksMat);
  const gateMat=material(`
+ uniform float dawnMode;
  uniform vec4 navGate;
  void main(){
   vec3 q=pos+vec3(yardOffset.x,0.,yardOffset.y)-vec3(navGate.x,0.,navGate.y);
@@ -290,16 +316,22 @@ function buildRange(){
   float strength=(.43+.79*ribbons+.83*cut)*(1.-smoothstep(.37,1.,t));
   float rim=pow(1.-abs(dot(normalize(cameraPosition-pos),normalize(nrm))),3.);
   strength+=rim*(1.-t)*1.28;
-  gl_FragColor=vec4(vec3(2.52,1.01,.056),strength*navGate.z);
+  gl_FragColor=vec4(vec3(2.52,1.01,.056),strength*navGate.z*(dawnMode>.5?.64:1.));
  }`);
  gateMat.transparent=true;gateMat.side=T.FrontSide;gateMat.depthWrite=false;gateMat.blending=T.AdditiveBlending;
  begin();tube(0,41,0,6,82,cool,3,24);
  const gate=finish('SKYWAY / next sector',horizon,gateMat);
+ const dawn=buildDawn(horizon,material);
  function resize(bound,signal,depth=bound,mission){
+  const active=depth>bound&&cockpit.dawn;
+  uniforms.dawnMode.value=active?1:0;
+  cam.far=uniforms.farZ.value=active?1600:680;
+  dawn(active,lab.t);
+  perimeter.visible=!active;
   const f=(bound+6)/(fieldLimit+6);
   const dim=(depth+6)/(fieldLimit+6);
   floor.scale.set(f,1,dim);perimeter.scale.set(f,1,dim);
-  galleries.visible=depth>bound;
+  galleries.visible=depth>bound&&!active;
   // Keep even the diagonal ray of the cubical sky inside the 680 m far plane.
   sky.scale.setScalar(galleries.visible?1.07:1);
   uniforms.apronDepth.value=depth;

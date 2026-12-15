@@ -121,6 +121,9 @@ function syncMissionHUD(p,label){
   label('briefCode',m.wide?'MISSION　03　 /　 LONG RANGE':m.rush?'MISSION　02　 /　 SWEEP':'MISSION　01　 /　 ORBITAL DEFENSE');
   label('briefTitle',m.wide?'SKYWAY':m.rush?'RIPTIDE':'BREAKWATER');
   label('briefName',title);
+  $('switchApron').hidden=!m.wide;$('sortieDeck').hidden=m.wide;
+  $('switchApron').setAttribute('aria-pressed',String(cockpit.dawn));
+  label('switchApron',cockpit.dawn?'甲板　暁　⇄':'甲板　旧　⇄');
   label('briefSize',m.wide?'640 × 960 M':'320 × 320 M');
   $('skyPlan').hidden=!m.wide;
   $('planSky').style.display=m.wide?'':'none';$('planShort').style.display=m.wide?'none':'';

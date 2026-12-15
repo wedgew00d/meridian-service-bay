@@ -8,6 +8,9 @@
 #sortieMenu header{top:var(--my)}
 #sortieMenu footer{bottom:var(--my);color:#b2c8d6;text-shadow:0 1px 4px #010919;letter-spacing:.12em}
 #sortieMenu footer i{height:1px;background:#c6f5ff40;flex:1}
+#cockpit #sortieMenu footer #switchApron{padding:.54em .9em;min-width:8em;letter-spacing:.1em;color:#ffdc99;border-color:#ffda8e7d;background:#0e1826df}
+#cockpit #sortieMenu footer #switchApron:hover{background:#35343a}
+#cockpit #sortieMenu footer #switchApron[aria-pressed="false"]{color:var(--accent);border-color:#8dffed77}
 #sortieMenu footer b{color:#fff;font-size:1.2em}
 #sortieMenu header svg{width:2.35em;height:2.6em;fill:var(--accent)}
 #sortieMenu header strong{font:900 1.6em/1 Arial,sans-serif;letter-spacing:.27em}
@@ -163,7 +166,7 @@
 <section id="sortieMenu" hidden aria-label="実戦ミッション">
  <header>
   <svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg>
-  <strong>MERIDIAN</strong><small>v1.26.1</small>
+  <strong>MERIDIAN</strong><small>v1.27.0</small>
   <div class="commands"><button id="sortieSound" data-action="sound">音声 OFF</button>
    <label class="pick">モード選択<select id="sortieSelect" aria-label="別のモードを選ぶ"><option value="" disabled selected>モード選択</option></select></label>
   </div>
@@ -205,7 +208,7 @@
   <div class="launch"><button id="sortieAgain" data-action="retry">再出撃 <kbd id="retryKey">R</kbd></button>
    <button data-action="brief" id="sortieBack">作戦概要へ</button></div>
  </article>
- <footer><span>MERIDIAN　 /　 DECK 07</span><i></i><strong id="briefSize">320 × 320 M</strong><i></i><b>AT–12 S</b></footer>
+ <footer><span id="sortieDeck">MERIDIAN　 /　 DECK 07</span><button id="switchApron" type="button" hidden data-action="apron" title="甲板の新旧を切り替える　0">甲板　暁</button><i></i><strong id="briefSize">320 × 320 M</strong><i></i><b>AT–12 S</b></footer>
 </section>
 <div id="skyGuide" hidden>
  <div class="destination"><b id="skyWaypoint"></b><span id="skyDrive"></span></div>
