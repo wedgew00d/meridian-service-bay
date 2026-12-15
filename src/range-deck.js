@@ -97,6 +97,7 @@ function buildRange(){
   c+=boostLight(pos)*(.31+wet*.37);
   float grainBounce=(.25+wet*.4)*plate;
   if(pulseContact.w>.001)c+=vec3(.9,.23,.025)*pulseLight(pulseContact,pos,n,.022)*grainBounce;
+  if(burstLight.w>.001)c+=vec3(1.36,.41,.056)*pulseLight(burstLight,pos,n,.0032)*grainBounce;
   if(pulseSource.w>.001)c+=vec3(.04,.36,.89)*pulseLight(pulseSource,pos,n,.022)*grainBounce;
   for(int j=0;j<3;j++){
    vec3 b=kiteSpots[j];

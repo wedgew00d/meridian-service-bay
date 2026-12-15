@@ -156,7 +156,9 @@ function makePlumeBatch(parent){
    plume(throwPoint(d,d.blast),a,d.seed,4.85);
   }
   if(p.impact?.enabled){
-   for(const h of p.arena.events)if(h.kind==='blast')plume(h,p.time-h.birth,h.seed,1.82);
+   const cloud=fullBurst(p)&&p.ace.burst;
+   if(cloud)rivalClouds(cloud,p.time-cloud.birth,put,cockpit.motion,cockpit.trail);
+   else for(const h of p.arena.events)if(h.kind==='blast')plume(h,p.time-h.birth,h.seed,1.82);
    if(cockpit.trail)for(const rig of [p,p.ace.unit])for(const h of rig.impact.events){
     const t=p.time-h.birth;
     if(!h.hull||!h.major||t<0||t>.87)continue;
@@ -195,41 +197,44 @@ function makePlumeBatch(parent){
 function wreckSparks(p,add,fx,impact){
  const gold=[5.75,1.23,.075],white=[4.9,3.54,1.41],spark=[2.46,.22,.012],blue=[.35,2.7,4.3];
  const gain=fx?1:.31;
+ const giant=p.ace&&fullBurst(p)&&p.ace.burst;
+ if(giant)rivalFlash(giant,p.time-giant.birth,add,fx,impact,p);
  for(const h of p.arena.events){
   const t=p.time-h.birth,blast=h.kind==='blast',deck=h.kind==='deck',stagger=h.kind==='break',back=h.kind==='return';
   if(t<0||t>(blast?1.85:.75))continue;
+  const big=blast&&giant&&fx;
   const normal={x:h.x,y:h.y+1,z:h.z};
   if(back){add(h,normal,2+5*t,40+t,blue,.76*(1-t/.75));continue}
   const color=stagger?blue:gold;
   const fade=Math.exp(-t*(blast?5:9))*gain;
   const power=fade*(blast?6.4:1.34);
   if(power>impact.w)impact.set(h.x-p.x,h.y,h.z-p.z,power);
-  if(blast||deck||stagger){
+  if((blast&&!big)||deck||stagger){
    const v=t/(blast?.68:.44);
    if(v<1){
     add(h,normal,2+(blast?15:9)*(1-(1-v)**2),40+v,color,1.58*(1-v)**2*gain);
     add(h,h,2+v*8,3+v,white,.61*(1-v)**2*gain);
    }
   }
-  add(h,h,(blast?12:5)+t*6,1,color,fade*(blast?.74:.71));
-  add(h,h,blast?5:2.8,1,white,fade*1.55);
-  if(blast&&t<.19){
+  if(!big)add(h,h,(blast?12:5)+t*6,1,color,fade*(blast?.74:.71));
+  if(!big)add(h,h,blast?5:2.8,1,white,fade*1.55);
+  if(blast&&!big&&t<.19){
    const delta=.5+30*t;
    add({x:h.x-delta,y:h.y,z:h.z},{x:h.x+delta,y:h.y,z:h.z},.14,-.5,white,1.6*fade);
   }
-  const n=blast?108:deck?50:stagger?26:16;
+  const n=big?324:blast?108:deck?50:stagger?26:16;
   for(let i=0;i<(fx?n:Math.floor(.4*n));i++){
    const j=h.seed+i*35.33,k=wreckHash(j),a=j*2.4;
-   const age=t-(blast?.15:.038)*wreckHash(j+7),span=(blast?1.58:deck?.74:.44)*(.32+.68*k);
+   const age=t-(big&&i>120?.345:blast?.15:.038)*wreckHash(j+7),span=(big?1.83:blast?1.58:deck?.74:.44)*(.32+.68*k);
    if(age<0||age>=span)continue;
-   const speed=(blast?45:21)*(.43+.72*wreckHash(j+9));
+   const speed=(big?79:blast?45:21)*(.43+.72*wreckHash(j+9));
    const x=Math.sin(a)*speed,z=Math.cos(a)*speed;
    const y=(deck?.15:blast?-.22:-.64)*speed+speed*wreckHash(j-2)*(deck?.45:blast?1.1:1.58);
    const at=s=>{const d=(1-Math.exp(-s*2.4))/2.4;return {x:h.x+x*d,y:h.y+y*d-7.8*s*s,z:h.z+z*d}};
    const u=at(age);if(u.y<.04)continue;
-   const v=at(Math.max(0,age-(blast?.066:.037)*(.38+.8*k)));
+   const v=at(Math.max(0,age-(big?.108:blast?.066:.037)*(.38+.8*k)));
    const energy=(1-age/span)**1.4*gain;
-   add(v,u,(blast?.135:.068)*(.28+k),0,i%5?color:white,1.64*energy);
+   add(v,u,(big?.173:blast?.135:.068)*(.28+k),0,i%5?color:white,1.64*energy);
    if(i%3===0)add(u,u,blast?.82:.46,1,stagger?blue:spark,1.34*energy);
   }
  }

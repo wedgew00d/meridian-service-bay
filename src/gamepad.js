@@ -82,7 +82,7 @@ function pollPilotPad(dt,now=performance.now()){
  const bits=+jump|boost<<1|step<<2|down(3)<<3|down(9)<<4|r3<<5|fast<<6|l3<<7|attack<<8;
  const onset=bits&~pad.prev;pad.prev=bits;
  const bout=lab.pilot?.ace;
- if(bout?.result&&lab.pilot.time-bout.finish>=.83&&(onset&17)){pilotChange('reset');return}
+ if(bout?.result&&lab.pilot.time-bout.finish>=rivalResultDelay(lab.pilot)&&(onset&17)){pilotChange('reset');return}
  if(onset&16){pilotPause();return}
  if(paused)return;
  const lockPressed=onset&32,nextPressed=onset&128;

@@ -462,7 +462,7 @@ function makePulses(parent){
   const f=p.combat,age=p.time-f.report,fx=cockpit.motion;
   count=0;
   const lamp=uniforms.pulseSource.value,impact=uniforms.pulseContact.value;
-  lamp.w=impact.w=0;
+  uniforms.burstLight.value.w=lamp.w=impact.w=0;
   syncGuard(p,fx);
   rivalTrail(p.ace?.unit||emptyTrail,fx);
   if(p.duel)drawDuel(p,add,fx);

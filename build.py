@@ -72,7 +72,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck light plume air finish optics service propulsion range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view range-view kite wreck impact-view duel-view rival-view pulse-view gamepad input')
+           'illumination deck light plume air finish optics service propulsion range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view range-view kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -102,13 +102,13 @@ lab_stills = [(0, '全景', 'AT–12 S　飛行装備'), (1, '背面', '上昇�
               (2, '連動', '背部の二波の間に腰部が連動'), (3, '格闘', 'サーベルで斬り上げる'),
               (4, '照射', '装甲を開いてチャージを解放'), (5, '背部', 'S 型の背面と推進部'),
               (6, '展開', '六枚のフィンから誘導レーザーを放つ')]
-impact_stills = [(0, '破砕', 'AT–12 S　一騎打ち　／　シールドブレイク'),
-                 (1, '射撃', '照射に連動弾が重なる'),
-                 (2, '迎撃', '空中から迫る CARMINE を斬り上げる'),
-                 (3, '防御', '装甲の上を青い六角形が走る'),
-                 (4, '連撃', '二段目で胴を斬り上げる'),
-                 (5, '衝撃', '三段目で装甲片が飛び散る'),
-                 (6, '決着', '撃破の閃光と甲板に跳ねる装甲片')]
+burst_stills = [(0, '爆散', 'AT–12 S　一騎打ち　／　CARMINE 撃破'),
+                (1, '破砕', '溜め斬りでシールドが砕ける'),
+                (2, '追撃', '三段目の振り下ろし'),
+                (3, '衝撃', '装甲片が飛び散り、敵機が浮き上がる'),
+                (4, '閃光', '爆心から最初の衝撃波が走る'),
+                (5, '分離', '赤い装甲と背部フィンが炎を突き抜ける'),
+                (6, '余韻', '甲板に降る破片と残り火')]
 
 
 def flight_gallery(directory, stills, subject):
@@ -128,10 +128,10 @@ def flight_gallery(directory, stills, subject):
     return lab_body
 
 
-lab_body = flight_gallery('impact', impact_stills, '一騎打ち')
+lab_body = flight_gallery('burst', burst_stills, '一騎打ち')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.22.0', 'AT-12 FLIGHT DECK · v1.22.0', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.22.1', 'AT-12 FLIGHT DECK · v1.22.1', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
 assert 'AT–12 S　一騎打ち' in motion
 output('motion.html', motion)

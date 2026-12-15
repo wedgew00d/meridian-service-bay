@@ -131,24 +131,25 @@ function makeSpall(parent){
   fragmentShader:`varying vec3 paint;
    void main(){gl_FragColor=vec4(paint,1.);}`
  });
- const chips=new T.InstancedMesh(g,m,72),o=new T.Object3D(),tint=new T.Color();
+ const chips=new T.InstancedMesh(g,m,144),o=new T.Object3D(),tint=new T.Color();
  chips.frustumCulled=false;chips.name='Duel / torn plates';parent.add(chips);
  return p=>{
   let n=0;
   function toss(h,rival,blast=false){
    const age=p.time-h.birth;
    if(age<0||age>1.68)return;
-   const count=blast?29:h.fall?14:h.sword?7:3;
-   for(let i=0;i<count&&n<72;i++){
+   const big=blast&&fullBurst(p);
+   const count=big?87:blast?29:h.fall?14:h.sword?7:3;
+   for(let i=0;i<count&&n<chips.instanceMatrix.count;i++){
     const j=(h.id+1)*199+i*37,rand=s=>wreckHash(j+s),a=j*2.4;
-    const t=age-rand(7)*.045,life=1.21+.44*rand(8);
+    const t=age-rand(7)*(big&&i>34?.255:.045),life=(big?1.59:1.21)+.44*rand(8);
     if(t<=0||t>=life)continue;
-    const wide=blast?1.68:h.fall?1.4:1,speed=(5+13*rand(1))*wide;
+    const wide=big?2.67:blast?1.68:h.fall?1.4:1,speed=(5+13*rand(1))*wide;
     const vy=(18*rand(2)-4)*wide,y=h.y+(blast?rand(3)*3-1.5:0);
     const hit=(vy+Math.sqrt(vy*vy+86*Math.max(0,y-.18)))/43;
     const rebound=.2+.18*rand(10),u=Math.max(0,t-hit);
     const drift=(1-Math.exp(-1.9*(Math.min(hit,t)+.48*u)))/1.9;
-    const size=(blast?1.55:h.fall?1.02:.72)*(.53+.62*rand(4))*(1-gaitEase((t-life+.31)/.31));
+    const size=(big?1.21+.85*rand(9):blast?1.55:h.fall?1.02:.72)*(.53+.62*rand(4))*(1-gaitEase((t-life+.31)/.31));
     const spin=Math.min(t,hit+rebound),settle=gaitEase((u-rebound*.41)/(.59*rebound));
     const skew=blast?0:(rand(6)-.63)*17;
     o.position.set(h.x+drift*(Math.cos(a)*speed+(h.dx||0)*skew),
@@ -163,7 +164,7 @@ function makeSpall(parent){
   if(p.impact?.enabled&&cockpit.motion){
    for(const rig of [p,p.ace.unit])for(const h of rig.impact.events)
     if(h.hull&&h.major)toss(h,rig!==p);
-   for(const h of p.arena.events)if(h.kind==='blast')toss(h,true,true);
+   for(const h of p.arena.events)if(h.kind==='blast')toss(fullBurst(p)?p.ace.burst:h,true,true);
   }
   chips.count=n;chips.visible=n>0;
   if(n)chips.instanceColor.needsUpdate=chips.instanceMatrix.needsUpdate=true;

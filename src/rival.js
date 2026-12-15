@@ -1,6 +1,12 @@
 // CARMINE runs its own copy of the 120 Hz movement controller. It has no
 // reference to input state. Observations are sampled separately from decisions.
-const rivalName='CARMINE', rivalEndTick=1896;
+const rivalName='CARMINE', rivalEndTick=1992;
+// Resolve the winner immediately. Delay only the victory graphic so the
+// pressure front clears the subject before the rematch panel covers it.
+function fullBurst(p){
+ return p.ace?.result==='win'&&p.impact.enabled&&p.ace.fullBurst;
+}
+function rivalResultDelay(p){return fullBurst(p)?1.46:.83}
 function openRival(p,enhanced=true){
  if(!p.duel)openDuel(p);
  const rig=createBiped(T,at12Profile(1.16,true)),e=rangeState(rig.profile.scale,-1,true);
@@ -13,7 +19,7 @@ function openRival(p,enhanced=true){
  p.impact.enabled=e.impact.enabled=enhanced;
  e.time=p.time;e.pose=rangePose(e,0,0);
  selectKite(e,0,true);
- p.ace={unit:e,result:'',finish:-10,stage:'orbit',turn:0,sign:1,
+ p.ace={unit:e,fullBurst:true,burst:null,result:'',finish:-10,stage:'orbit',turn:0,sign:1,
   react:Infinity,ready:.55,jump:Infinity,dash:Infinity,drift:0,hold:0,expose:0,
   nextMove:1.98,evades:0,lastMove:'',lastStep:-10,shifts:0,dives:0,floats:0,
   beam:null,slash:null,breaks:0,breakUntil:-10,shots:0,beams:0,swings:0,
@@ -23,6 +29,10 @@ function openRival(p,enhanced=true){
  if(p.focus>=0)selectKite(p,0,true);
 }
 function rivalCentre(p,t){
+ // A defeated pilot's invisible rig can retain its boost for another second.
+ // Track the release point instead of following that rig past the explosion.
+ const h=p.ace.burst;
+ if(h&&fullBurst(p))return {x:h.x,y:h.y-1.43,z:h.z,bank:0};
  const e=p.ace.unit,q=cockpitCenter(e),k=Math.max(0,Math.min(.23,t-p.time));
  return {x:q.x+e.vx*k,z:q.z+e.vz*k,y:q.y+e.vy*k,bank:0};
 }
@@ -155,6 +165,12 @@ function moveAce(p,dt){
   const age=t-a.finish;
   if(age>=.55&&p.arena.lastBlast<a.finish){
    p.arena.lastBlast=t;drillEvent(p.arena,'blast',t,0,cockpitCenter(e),53);
+   // Keep a single, fixed socket frame. Even a seek directly to the aftermath
+   // must eject the same panels, independent of the most recent rendered pose.
+   const h=p.arena.events.at(-1),f=kitFrame(e);
+   a.burst={...h,y:h.y+1.43,base:e.y,yaw:bodyYaw(e),vy:e.vy,
+    dynamics:{line:e.dynamics.line,lineV:e.dynamics.lineV},kit:{fan:e.kit.fan},
+    frame:{profile:f.profile,transforms:{waist:f.transforms.waist.clone()}}};
   }
  }
  while(p.arena.events.length&&t-p.arena.events[0].birth>1.9)p.arena.events.shift();

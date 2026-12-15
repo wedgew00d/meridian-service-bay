@@ -1,18 +1,20 @@
 """Cut the game capture at real time. Each bar follows the corresponding fixed tick."""
 import json,math,os,subprocess,sys,shutil
 import array,wave
-from impact_frames import indices,cuts
+from impact_frames import indices,cuts,legacy
 from pathlib import Path as P
-src=P(os.getenv('OUT','../impact122'))
+src=P(os.getenv('OUT','../impact122' if legacy else '../blast1221'))
+version='1.22.0' if legacy else '1.22.1'
 def ff(*args):
  subprocess.run(['ffmpeg','-y','-v','error','-threads','2','-filter_threads','2',*map(str,args)],check=True)
 def label(s,x,y,size,c,jp=False):
  font='/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc' if jp else '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf'
  return f"drawtext=fontfile={font}:text='{s}':expansion=none:fontsize={size}:fontcolor={c}:x={x}:y={y}"
 if len(sys.argv)==1 or sys.argv[1]=='stills':
- path=P('media/impact')
+ path=P('media/impact' if legacy else 'media/burst')
  path.mkdir(exist_ok=True)
- for i,n in enumerate([280,126,191,198,302,321,346]):
+ stills=[280,126,191,198,302,321,346] if legacy else [349,280,306,321,343,354,360]
+ for i,n in enumerate(stills):
   ff('-i',src/f'rival{n:03d}.jpg','-vf','scale=640:360:flags=lanczos','-c:v','libwebp','-quality','92','-threads','1',path/f'{i:03d}.webp')
 if len(sys.argv)>1 and sys.argv[1]=='stills':sys.exit(0)
 frames=len(indices)
@@ -45,13 +47,19 @@ blue='0x83f3ff';red='0xff697e';white='0xfcfaff'
 overlay=['scale=1280:720:flags=lanczos','setsar=1',
  'drawbox=x=0:y=639:w=iw:h=81:color=0x030d18@0.92:t=fill',
  'drawbox=x=0:y=639:w=iw:h=1:color=0xb4d6ee@0.3:t=fill',
- label('MERIDIAN     /     v1.22.0','(w-tw)/2',651,14,'0xadc3d5')]
-cues=[(0,'連動射撃でシールドを割る'),
+ label('MERIDIAN     /     v'+version,'(w-tw)/2',651,14,'0xadc3d5')]
+if legacy:
+ cues=[(0,'連動射撃でシールドを割る'),
  (indices.index(180),'空中で斬り合い、相手の一撃を受ける'),
  (indices.index(256),'溜め斬りでシールドを砕く'),
  (indices.index(288),'三連斬りで装甲を断つ'),
  (indices.index(311),'最後の一撃で吹き飛ばす'),
  (indices.index(340),f"VICTORY     /     {end['rival']['finish']:.2f} s")]
+else:
+ cues=[(0,'溜め斬りから三連斬りへ'),
+       (indices.index(310),'最後の一撃で吹き飛ばす'),
+       (indices.index(340),'CARMINE　／　機体崩壊'),
+       (indices.index(369),f"VICTORY     /     {end['rival']['finish']:.2f} s")]
 for i,(start,text) in enumerate(cues):
  stop=cues[i+1][0] if i+1<len(cues) else frames
  final=i==len(cues)-1
@@ -74,4 +82,4 @@ filterfile.write_text(','.join(overlay))
 ff('-framerate','24','-i',out/'%03d.jpg','-i',out/'sync.wav','-filter_script:v',filterfile,
    '-af',f'afade=t=in:st=0:d=0.05,afade=t=out:st={duration-.30:.4f}:d=0.29','-t',str(duration),'-pix_fmt','yuv420p',
    '-c:v','libx264','-threads','3','-crf',os.getenv('CRF','20'),'-preset','medium','-c:a','aac','-b:a','160k',
-   '-metadata','title=MERIDIAN v1.22.0 / IMPACT','-movflags','+faststart','media/Meridian-v1220.mp4')
+   '-metadata',f'title=MERIDIAN v{version} / CARMINE','-movflags','+faststart','media/Meridian-v'+version.replace('.','')+'.mp4')

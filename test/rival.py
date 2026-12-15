@@ -36,7 +36,7 @@ with sync_playwright() as pw:
    }
    return bad;
   }""")
- assert js('meridian.version')=='1.22.0'
+ assert js('meridian.version')=='1.22.1'
  a=step()
  assert a['rival']['name']=='CARMINE' and a['skin']==118 and a['focus']==0
  assert a['duel']['hp']==a['rival']['hp']==120 and a['rival']['shield']==60
@@ -98,10 +98,21 @@ with sync_playwright() as pw:
  assert new['paused'] and new['t']==a['t'] and new['impact']==a['impact'] and new['rival']==a['rival']
  k.press('c');a=step(1.64)
  assert .309<a['impact']['rate']<.311 and a['rival']['result']=='win'
- a=step(1.67)
+ a=step(1.45)
+ assert a['rival']['result']=='win' and get('aceEnd').is_hidden()
+ js('pilotRender()')
+ k.press('c')
+ frozen=step()['t']
+ assert step(.55)['t']==frozen
+ k.press('g');js('pilotRender()')
+ assert not step()['motion']
+ k.press('g');k.press('c')
+ a=step(.22)
+ assert get('aceEnd').is_hidden()
+ a=step(.47)
  assert a['impact']['rival']['breaks']==2 and a['impact']['rival']['scars']==3
  tell('Touch toggle, paused A/B at same contact, slow motion OK')
- assert a['demo'] and a['rival']['result']=='win' and p.inner_text('#aceVerdict')=='VICTORY'
+ assert a['demo'] and a['rival']['result']=='win' and get('aceEnd').is_visible() and p.inner_text('#aceVerdict')=='VICTORY'
  assert a['rival']['counters']==2 and a['duel']['cuts']==3 and a['arena']['kills']==1
  js('pilotRender()')
  k.press('r');a=step();assert not a['demo'] and a['rival']['shield']==60

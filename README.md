@@ -1,14 +1,26 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.22.0　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
+**v1.22.1　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
 
 同梱の `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
 
+## v1.22.1　ライバル機の爆散
+
+[一騎打ち](motion.html)　·　[撃破までの実演](replay.html?demo=rival)　·　[撃破シーンの動画](media/Meridian-v1221.mp4)　·　[v1.22.0 の爆発と比較](replay.html?demo=rival&blast=base)
+
+[![爆散する CARMINE と、甲板を走る衝撃波](media/burst/000.webp)](replay.html?demo=rival)
+
+「8」または「対戦実演」で再生し、約 14 秒からの爆散を確認できます。最後の斬撃で飛ばされた機体から背部フィン 6 枚と外装 4 個が分離。最初の閃光から少し遅れて甲板を衝撃波が走り、熱い装甲片が落ちて跳ねます。カメラは爆心を追い、勝利表示は火球が開いてから出ます。
+
+- 「G」または「演出」で揺れや散乱を軽くできます。「V」または「煙」で煙の尾を抑えられます。「M」でサウンドを切り替えます。
+- 爆散だけを前版と見比べるときは末尾に `?blast=base` を付けてください。「9」は格闘や被弾を含む従来の演出との比較です。
+- 強化の対象は CARMINE 撃破時です。自機の敗北や KITE の演習は元の演出のままです。
+
 ## v1.22.0　戦闘の手応え・ヒット演出の強化
 
-[一騎打ちを始める](motion.html)　·　[実演を見る](replay.html?demo=rival)　·　[音声付きの抜粋](media/Meridian-v1220.mp4)　·　[従来の反応で試す](motion.html?impact=0)
+[一騎打ちを始める](motion.html)　·　[実演を見る](replay.html?demo=rival&blast=base)　·　[音声付きの抜粋](media/Meridian-v1220.mp4)　·　[従来の反応で試す](motion.html?impact=0)
 
 [![溜め斬りを受けた CARMINE の装甲から赤い六角形が剥がれる](media/impact/000.webp)](motion.html)
 

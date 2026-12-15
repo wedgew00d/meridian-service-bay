@@ -1,12 +1,12 @@
 // Run the same flight controller and equipment sockets as the single-file build.
 const T=require('three'),fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const files='geometry arms legs weight gait run boost jump pilot lock range encounter sparring impact rival kinematics rig-at12 kit';
+const files='geometry arms legs weight gait run boost jump pilot lock range encounter sparring impact rival kinematics rig-at12 kit wreck detonation impact-view';
 const source=files.split(' ').map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n')+
  fs.readFileSync('src/pulse-view.js','utf8').split('// One instanced HDR pass')[0];
 const lab={};
-const {rangeState,rangeAdvance,rangeStep,openDrill,openDuel,openRival,aceInfo,rivalTape,strikeRival,breakLinks,rivalOpening,
+const {burstPosition,burstPaths,rivalClouds,makeSpall,rivalCentre,rivalResultDelay,rangeState,rangeAdvance,rangeStep,openDrill,openDuel,openRival,aceInfo,rivalTape,strikeRival,breakLinks,rivalOpening,
  kiteLive,kiteRange,at12Profile,createBiped,attachKit,pulseSocket,dorsalSocket,shoulderSocket}
- =vm.runInNewContext(source+'\n;({rangeState,rangeAdvance,rangeStep,openDrill,openDuel,openRival,aceInfo,rivalTape,strikeRival,breakLinks,rivalOpening,kiteLive,kiteRange,at12Profile,createBiped,attachKit,pulseSocket,dorsalSocket,shoulderSocket})',{T,lab});
+ =vm.runInNewContext(source+'\n;({burstPosition,burstPaths,rivalClouds,makeSpall,rivalCentre,rivalResultDelay,rangeState,rangeAdvance,rangeStep,openDrill,openDuel,openRival,aceInfo,rivalTape,strikeRival,breakLinks,rivalOpening,kiteLive,kiteRange,at12Profile,createBiped,attachKit,pulseSocket,dorsalSocket,shoulderSocket})',{T,lab,cockpit:{motion:true}});
 function create(slim=true,ratio=1.16){
  const rig=lab.rig=createBiped(T,at12Profile(ratio,slim)),p=rangeState(rig.profile.scale,0,slim);
  p.autoFocus=true;p.socket=pulseSocket;p.backSocket=dorsalSocket;p.auxSocket=shoulderSocket;attachKit(p);
@@ -169,6 +169,59 @@ for(const mode of ['enhanced','legacy','motionOff']){
  assert.equal(e.impact.off,mode==='legacy'?0:2);
  assert.equal(p.impact.scars.length,0);
  console.log(mode,'peak events',peak,'speed floor',minimum,'finish',p.ace.finish.toFixed(3));
+}
+// Same input sequence and tick clock. Compare the new finish with the
+// previous effect; the KO time, number of contacts and counters must match.
+{
+ const p=sortie(),enamel=new T.Group(),debris=makeSpall(enamel);
+ let pose,checked=false;
+ for(let i=0;i<1992;i++){
+  step(p,1,rivalTape(i));
+  const a=p.ace,k=a.burst;
+  if(!k)continue;
+  assert(a.result==='win'&&k.birth-a.finish>=.55);
+  const u=p.time-k.birth;
+  assert.equal(rivalCentre(p,p.time).x,k.x);
+  assert.equal(rivalCentre(p,p.time).z,k.z);
+  if(u<rangeStep){
+   assert.equal(p.arena.events.filter(h=>h.kind==='blast').length,1);
+   const pieces=burstPaths(k);
+   assert.equal(pieces.length,10);
+   const points=()=>pieces.map(d=>burstPosition(d,.38,new T.Vector3()).toArray());
+   pose=points();
+   for(const d of pieces)for(const age of [0,.21,.39,.9,1.3,1.94]){
+    const pos=burstPosition(d,age,new T.Vector3());
+    assert(pos.y>=0&&Number.isFinite(pos.length()));
+   }
+   for(const d of pieces)burstPosition(d,1.18,new T.Vector3());
+   assert.deepEqual(points(),pose);
+   assert.equal(rivalResultDelay(p),1.46);
+  }
+  if(u>.44&&u<.44+rangeStep){
+   const density=[];
+   rivalClouds(k,u,(...point)=>density.push(point),true,true);
+   assert(density.length<=92&&density.length>=42&&density.flat().every(Number.isFinite));
+   // Older cut fragments continue to fall through the detonation.
+   debris({...p,arena:{events:[]}});
+   const previous=enamel.children[0].count;
+   debris(p);
+   assert.equal(enamel.children[0].count-previous,87);
+   a.fullBurst=false;debris(p);
+   assert.equal(enamel.children[0].count-previous,29);
+   assert.equal(rivalResultDelay(p),.83);
+   a.fullBurst=true;
+   checked=true;
+   console.log('Detonation',density.length,'billboards, 87 vs. 29 plates, 10 detached sections');
+  }
+ }
+ debris(p);
+ assert(checked&&pose&&p.ace.finish>12&&p.arena.kills===1&&p.ace.counters===2);
+ assert.equal(enamel.children[0].count,0);
+ assert(!p.arena.events.length);
+ const f=sortie();
+ assert(!f.ace.burst);
+ debris(f);assert.equal(enamel.children[0].count,0);
+ console.log('Blast anchor, analytic trajectories, impact cleanup and restart OK');
 }
 if(process.argv.includes('--balance')){
  for(const mode of ['held','stepFire','rush']){

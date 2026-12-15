@@ -138,6 +138,9 @@ function motionSound(ctx,master,reverb,noise){
   v.volume.linearRampToValueAtTime(peak,at+.002);
   v.volume.exponentialRampToValueAtTime(.0001,at+life);
  }
+ // Reuse a small stereo pair for the delayed hull breakup and falling metal.
+ const split=[-.59,.59].map(pan=>voice('air',480,.72,pan,.87));
+ const rumble=voice('sine',68,.92,0,.51);
  const punch=voice('sine',91,1,0,.18),shear=voice('air',1360,.84,-.23,.58);
  const shard=voice('triangle',1950,.79,.32,.69);
  const chime=voice('sine',1370,1,.27,.4),crack=voice('air',760,.64,.25,.6);
@@ -165,7 +168,7 @@ function motionSound(ctx,master,reverb,noise){
    firing=volley;lastShot=lastHit=0;readyTone=cutAt=-10;lastCut=null;lastAux=-10;
    lastFracture=lastDetonation=lastDeck=-10;
    notice={};
-   for(const v of [punch,shear,shard,radar,splitTone,hullTone,screenTone,breach,fracture,boom,debris,...shuttle,wingRush,wingChirp,pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir,sweepAir,edgeTone,cutBass,cutPop]){
+   for(const v of [rumble,...split,punch,shear,shard,radar,splitTone,hullTone,screenTone,breach,fracture,boom,debris,...shuttle,wingRush,wingChirp,pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir,sweepAir,edgeTone,cutBass,cutPop]){
     v.volume.cancelScheduledValues(now);v.volume.setTargetAtTime(0,now,.006);
    }
   }
@@ -234,6 +237,14 @@ function motionSound(ctx,master,reverb,noise){
     lastDetonation=a.lastBlast;
     edge(boom,now,134,37,1.1,.79);edge(debris,now,1270,107,.91,1.22);
     edge(breach,now+.015,1090,103,.27,.31);
+    if(flight.ace&&fullBurst(flight)){
+     edge(rumble,now+.109,94,32,.67,1.18);
+     edge(split[0],now+.071,1870,147,.69,.81);
+     edge(split[1],now+.215,927,73,.92,1.49);
+     edge(split[0],now+.558,297,89,.57,1.39);
+     edge(fracture,now+.809,3960,860,.34,.51);
+     edge(shard,now+.917,1360,589,.046,.44);
+    }
    }
   }
   if(volley&&volley.auxBeat!==lastAux){

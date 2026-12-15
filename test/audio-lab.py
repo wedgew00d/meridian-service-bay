@@ -39,7 +39,7 @@ tape=os.getenv('TAPE','action')
 assert tape in ('rival','dodge','guard','break','burn','inertia','action','relay','fan','lift','cross')
 if tape in ('rival','dodge','guard'):
  # Use the same instrumented AT-12 rig as the interactive game for contact timing.
- ticks=158 if tape=='rival' else 60 if tape=='dodge' else 82
+ ticks=166 if tape=='rival' else 60 if tape=='dodge' else 82
  src=src.replace('[(0,0,48)]','[(0,0,'+str(ticks)+')]').replace('rate*4.8','rate*'+str(ticks/10))
  parts='\n'.join(P('src/'+name+'.js').read_text() for name in ['arms','legs','encounter','sparring','impact','rival','rig-at12','kit'])
  parts+='\n'+P('src/pulse-view.js').read_text().split('// One instanced HDR pass')[0]
@@ -50,7 +50,9 @@ if tape in ('rival','dodge','guard'):
  const pil=rangeState(lab.rig.profile.scale,0,true);
  pil.socket=pulseSocket;pil.backSocket=dorsalSocket;pil.auxSocket=shoulderSocket;
  attachKit(pil);openDuel(pil);pil.autoFocus=true""")
- if tape=='rival':src=src.replace('openDuel(pil);','openDuel(pil);openRival(pil);')
+ if tape=='rival':
+  burst='false' if os.getenv('BLAST')=='base' else 'true'
+  src=src.replace('openDuel(pil);','openDuel(pil);openRival(pil);pil.ace.fullBurst='+burst+';')
 if tape in ('break','burn'):
  src=src.replace('const pil=rangeState()',P('src/encounter.js').read_text()+'\n const pil=rangeState(6.4,0,true);openDrill(pil);pil.autoFocus=true')
 if tape in ('lift','cross'):

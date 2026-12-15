@@ -11,7 +11,7 @@ void main(){
 }`;
 const common=circuitLight+`
 uniform float finalPass;
-uniform vec4 boostFlux,boostZone,jumpFx,pulseSource,pulseContact;
+uniform vec4 boostFlux,boostZone,jumpFx,pulseSource,pulseContact,burstLight;
 // The world runs relative to the pilot. Reuse the same points for the reflected view.
 float pulseLight(vec4 point,vec3 p,vec3 normal,float reach){
  vec3 v=point.xyz-p;

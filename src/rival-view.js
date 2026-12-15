@@ -25,10 +25,17 @@ function buildRival(world){
   fragmentShader:'varying vec2 v;uniform float density;void main(){float k=dot(v,v);gl_FragColor=vec4(.002,.007,.016,density*exp(-k*4.5)*(1.-smoothstep(.56,1.,k)));}'
  }));
  contact.rotation.x=-Math.PI/2;contact.position.y=.062;root.add(contact);
+ const scatter=makeRivalDebris(root,kit);
  function sync(p){
   const a=p.ace,e=a.unit,t=p.time;
-  root.visible=a.result!=='win'||t-a.finish<.56;
+  const burst=fullBurst(p)&&a.burst;
+  const whole=!burst&&(a.result!=='win'||t-a.finish<.56);
+  body.visible=contact.visible=whole;
+  if(!whole)kit.root.visible=false;
+  const scattered=scatter(p,burst);
+  root.visible=whole||scattered;
   if(!root.visible)return;
+  if(!whole){root.position.set(burst.x,0,burst.z);return}
   root.position.set(e.x,0,e.z);
   const f=kitFrame(e);
   body.rotation.y=bodyYaw(e);apply(f,pose,service.axes,{head});
@@ -112,7 +119,7 @@ const rivalStage={
 function syncRivalHUD(p,label){
  const a=p.ace,bar=$('aceHud'),end=$('aceEnd');
  $('cockpit').classList.toggle('ace',!!a);
- bar.hidden=!a;end.hidden=!a?.result||p.time-a.finish<.83;
+ bar.hidden=!a;end.hidden=!a?.result||p.time-a.finish<rivalResultDelay(p);
  if(!a)return;
  const e=a.unit,d=e.duel;
  for(const [name,val,cap] of [['aceSH',d.shield,screenCap],['aceHP',d.hp,hullCap],['aceEN',e.fuel*100,100]]){

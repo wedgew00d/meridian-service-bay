@@ -23,7 +23,7 @@ function setRange(field){
  lampCam.updateMatrixWorld();
  uniforms.sunVP.value.multiplyMatrices(lampCam.projectionMatrix,lampCam.matrixWorldInverse);
  cam.far=uniforms.farZ.value=field?680:225;
- uniforms.pulseSource.value.w=uniforms.pulseContact.value.w=0;
+ uniforms.burstLight.value.w=uniforms.pulseSource.value.w=uniforms.pulseContact.value.w=0;
  uniforms.trailCount.value=uniforms.rangeMode.value=0;
  lastShadow=-1000;
 }
@@ -41,7 +41,8 @@ function rangeCamera(p,film){
  // world-space, not an asymmetric crop, so the reflected camera matches.
  const gunView=fx*gaitEase(p.combat.frame)*gaitEase((cam.aspect-.55)/.96);
  const maxYaw=p.focus>=0?1-gaitEase((kiteRange(p)-48)/55):0;
- const yaw=y+blend*gunView*(.13+.21*maxYaw)+cockpit.az*(1-blend)+blend*(.505-.19*portrait+.27*p.nearFocus+p.panBias)+crossView;
+ const finishView=fx&&p.ace&&fullBurst(p)?gaitEase((t-p.ace.finish-.24)/.48):0;
+ const yaw=y+finishView*blend*(.197-.117*portrait)+blend*gunView*(.13+.21*maxYaw)+cockpit.az*(1-blend)+blend*(.505-.19*portrait+.27*p.nearFocus+p.panBias)+crossView;
  const az=yaw+Math.PI;
  const along=(1-blend)*1.74*Math.min(1,cam.aspect*.72)+blend*(5.9-2.53*portrait);
  const f=p.streak,speed=gaitSat(p.v/30),rush=gaitSat((p.v-29)/29);
@@ -101,6 +102,7 @@ function rangeCamera(p,film){
  // after the final pair has curved inward, even if the target changes.
  const room=1+.27*gaitEase((.9-cam.aspect)/.4)*gaitEase(p.combat.fanView);
  cam.fov=2*Math.atan((size*room+lift*.77+bump+cutKick+raised*2.95)/(2*distance))*180/Math.PI;
+ if(fx&&p.ace&&fullBurst(p))burstCamera(p,cam);
  cam.updateProjectionMatrix();uniforms.shotFocus.value=distance;dirty=true;
 }
 function queueQuick(){

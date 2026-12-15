@@ -465,6 +465,13 @@ void main(){
  }
  if(pulseSource.w>.001)c+=vec3(.08,.65,1.65)*pulseLight(pulseSource,P,N,.090);
  if(pulseContact.w>.001)c+=vec3(.91,.28,.047)*pulseLight(pulseContact,P,N,.041);
+ if(burstLight.w>.001){
+  vec3 axis=burstLight.xyz-P;
+  float d=dot(axis,axis);
+  float facing=clamp(dot(N,axis)*inversesqrt(1.+d)*.82+.18,0.,1.);
+  float rim=pow(clamp(1.-abs(dot(N,V)),0.,1.),2.);
+  c+=vec3(1.24,.39,.063)*burstLight.w*facing*(.21+1.46*rim)/(1.+.0028*d);
+ }
  if(boostFlux.x+boostFlux.y>.001)c+=boostLight(P)*(.16+.62*abs(N.z));
  #ifdef CARMINE
  float sill=pow(1.-abs(dot(N,V)),3.);

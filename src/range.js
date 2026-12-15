@@ -748,7 +748,7 @@ function faceTravel(p,quick,dt){
 }
 function rangeTick(p,i){
  const dt=rangeStep,priorCenter=p.duel?cockpitCenter(p):null;
- if(p.ace?.result&&p.time-p.ace.finish>1.85)return;
+ if(p.ace?.result&&p.time-p.ace.finish>(fullBurst(p)?2.86:1.85))return;
  if(p.duel?.down>=0||p.ace?.result)i={};
  p.time+=dt;p.footAge+=dt;p.land+=dt;p.jetCool-=dt;p.jumpBuffer-=dt;p.jetBuffer-=dt;
  p.quickAge+=dt;p.refill-=dt;p.airJet+=dt;p.boostAge+=dt;p.jumpAge+=dt;p.smokeClock-=dt;

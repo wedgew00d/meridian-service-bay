@@ -207,6 +207,7 @@ function pilotReset(recording=null){
   if(lab.pilot.duel&&(recording||cockpit.demoMode)==='rival'){
    openRival(lab.pilot,cockpit.impact);
    lab.pilot.ace.slow=cockpit.motion;
+   lab.pilot.ace.fullBurst=pilotOptions.get('blast')!=='base';
   }
   $('pilotCourse').value=lab.pilot.ace?'rival':lab.pilot.duel?'duel':lab.pilot.arena?'field':'training';
   lab.pilot.verticalPose=pilotOptions.get('pose')!=='117';lab.pilot.fullMotion=cockpit.fullMotion;lab.pilot.actionPose=cockpit.actionPose;
