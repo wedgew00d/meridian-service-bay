@@ -9,7 +9,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':w,'height':h})
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:errors.append(m.text[:580]) if m.type=='error' else None)
  p.set_default_timeout(150000)
- p.goto(Path('motion.html').resolve().as_uri()+'?test=1')
+ p.goto(Path('motion.html').resolve().as_uri()+'?test=1&impact=0')
  p.evaluate("""()=>{let q=document.querySelector('#quality');q.value='mid';q.onchange();meridian.pilot.enter()}""")
  start=time.monotonic()
  # 14.5 s, five ticks per delivered frame. The in-game tape includes the result.

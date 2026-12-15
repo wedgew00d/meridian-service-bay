@@ -39,9 +39,9 @@ tape=os.getenv('TAPE','action')
 assert tape in ('rival','dodge','guard','break','burn','inertia','action','relay','fan','lift','cross')
 if tape in ('rival','dodge','guard'):
  # Use the same instrumented AT-12 rig as the interactive game for contact timing.
- ticks=145 if tape=='rival' else 60 if tape=='dodge' else 82
+ ticks=158 if tape=='rival' else 60 if tape=='dodge' else 82
  src=src.replace('[(0,0,48)]','[(0,0,'+str(ticks)+')]').replace('rate*4.8','rate*'+str(ticks/10))
- parts='\n'.join(P('src/'+name+'.js').read_text() for name in ['arms','legs','encounter','sparring','rival','rig-at12','kit'])
+ parts='\n'.join(P('src/'+name+'.js').read_text() for name in ['arms','legs','encounter','sparring','impact','rival','rig-at12','kit'])
  parts+='\n'+P('src/pulse-view.js').read_text().split('// One instanced HDR pass')[0]
  src=src.replace('const pil=rangeState()',"""
  const T=window.THREE,tau=Math.PI*2,V=(...v)=>new T.Vector3(...v);

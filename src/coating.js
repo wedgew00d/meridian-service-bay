@@ -39,6 +39,8 @@ uniform float useLevel,strip,diagnostic,stableEdge,edgeAA,cinema;
 uniform mat4 inRestPose;
 uniform vec3 guardPulse; // gain, depleted, recharge age
 uniform vec4 guardA,guardB;
+uniform float breachAge,scarCount;
+uniform vec4 scarField[3];
 vec4 fetchTool(int index,int row){return texelFetch(outlineMap,ivec2(index,row),0);}
 // Minimum distance to segments in the original polygon, including concave ends.
 // Resolves the chamfer and the edge of the enamel separately.
@@ -133,7 +135,39 @@ vec3 guardFinish(vec3 c,vec2 st,float paint,float edgeWear){
  under=c*vec3(.81,.24,.32)+vec3(.11,.008,.021);
  glow=mix(vec3(3.6,.043,.18),vec3(3.3,.58,.06),step(.001,fill));
  #endif
+ if(breachAge>=0.){
+  float tick=breachAge-.13*cell;
+  float pop=smoothstep(-.04,.025,tick)*(1.-smoothstep(.06,.31,tick));
+  strength=max(strength,pop*guardPulse.x*(.28+.67*cell)*mix(.08,1.,paint));
+  glow*=1.43;
+ }
  return mix(c,under,strength*.78)+strength*glow*(1.18*line+.21*halo+.016)*(.75+.43*cell);
+}
+// Bind space keeps the cuts attached when the torso rotates or the shoulder
+// rises. Hot metal cools into a fine silver ridge and a blackened groove.
+vec3 scarFinish(vec3 c,float coat){
+ for(int i=0;i<3;i++){
+  if(float(i)>=scarCount)break;
+  vec4 s=scarField[i];
+  vec2 p=link.xy-s.xy;
+  float u=(p.x+s.z*p.y)*.81;
+  float v=p.y-p.x*s.z;
+  float edgeNoise=.029*sin(13.*u+s.x)+.016*sin(29.*u+link.z*2.);
+  float y=v+edgeNoise+.06*sin(4.*u);
+  float aa=clamp(.42*fwidth(y),.02,.17);
+  float fade=(1.-smoothstep(.85,2.72,abs(u)))*(1.-smoothstep(1.6,2.95,abs(link.z)));
+  float mask=fade*coat*(.58+.42*smoothstep(.04,.42,abs(s.z)));
+  float width=.057+.048*sin(u*9.)*.48;
+  float cut=1.-smoothstep(width,width+aa,abs(y));
+  float chip=1.-smoothstep(.017,.041+aa,abs(y-width-.072));
+  float soot=exp(-4.9*abs(y));
+  float heat=exp(-3.6*s.w);
+  c=mix(c,c*.28,mask*soot);
+  c=mix(c,vec3(.027,.022,.027),cut*mask*.94);
+  c+=vec3(.27,.30,.34)*mask*chip;
+  c+=vec3(4.2,.68,.048)*mask*heat*(.78*cut+.42*soot);
+ }
+ return c;
 }
 void main(){
  bool accessory=code>=20.;
@@ -437,6 +471,7 @@ void main(){
  c+=vec3(.26,.006,.016)*sill*(.35+.65*painted);
  c+=vec3(.085,.006,.003)*painted*max(.0,base.r-base.g);
  #endif
+ if(scarCount>0.&&!accessory)c=scarFinish(c,max(painted,decal));
  if(guardPulse.x>0.&&!accessory)c=guardFinish(c,st,max(painted,decal),e);
  gl_FragColor=vec4(haze(P,c*(.212+.788*fall),dist),inkOn>.5&&look>.5?.2:1.);
 }`;

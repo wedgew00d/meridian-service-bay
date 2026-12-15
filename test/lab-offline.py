@@ -13,7 +13,7 @@ with sync_playwright() as pw:
   p.tap(f'label[for=cut{i}]')
   assert p.locator('#start figure:visible img').evaluate('img=>img.naturalWidth===640&&img.naturalHeight===360')
   assert p.locator('#start figure:visible').count()==1
- assert '溜め斬りから三連斬りで決着' in p.locator('#start figure:visible').inner_text()
+ assert '撃破の閃光と甲板に跳ねる装甲片' in p.locator('#start figure:visible').inner_text()
  p.goto(Path('fitting.html').resolve().as_uri())
  assert 'AT–12 S　飛行装備' in p.locator('#start figure:visible').inner_text()
  p.tap('label[for=cut7]')

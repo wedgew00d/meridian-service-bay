@@ -1,7 +1,7 @@
 // Shared vertex buffers. Only the articulation, finish, scope and hit clocks
 // are private. The opponent is parented to the moving world, not the player.
 function buildRival(world){
- const u={...uniforms,inRestPose:{value:new T.Matrix4()},guardA:{value:new T.Vector4()},
+ const u={...uniforms,...scarUniforms(),inRestPose:{value:new T.Matrix4()},guardA:{value:new T.Vector4()},
   guardB:{value:new T.Vector4()},guardPulse:{value:new T.Vector3()}};
  const mat=new T.ShaderMaterial({uniforms:u,defines:{CARMINE:1},vertexShader:metalFinish.vertexShader,
   fragmentShader:metalFinish.fragmentShader,side:T.DoubleSide});

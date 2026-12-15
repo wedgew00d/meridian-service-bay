@@ -893,6 +893,7 @@ function rangeTick(p,i){
  if(!step&&!quick&&!p.air&&p.v<=speed*m+.001)p.hotBrake=false;
  p.rightSpeed=-co*p.vx+si*p.vz;p.frontSpeed=si*p.vx+co*p.vz;
  p.lift=!!(p.air&&i.jumpHeld&&p.jumpAge>(p.arc==='float'?.235:.155)&&p.fuel>.003);
+ if(p.impact)advanceImpact(p,i,dt);
  if(p.air&&cut){
   p.lift=false;
   const q=dronePoint(p,cut.target);
@@ -1420,6 +1421,7 @@ function rangePose(p,dt,omega){
    p.y/k-squat+body[1]+.003*Math.sin(2.2*p.time),-.032+.04*drive],
    pelvisAngles:[body[4],body[2],body[3]],walk:{jump,boost,travel:0,speed:p.v/k,dir:1,total:0,stepLength:0,inAir:air||slide>.01}};
  applyStrike(p,pose);
+ if(p.impact?.enabled)return impactPose(p,pose);
  if(p.duel)pilotFlinch(p,pose);
  return pose;
 }
@@ -1442,7 +1444,7 @@ function rangeAdvance(p,input,dt){
  }
  p.steer+=input.look||0;
  p.carry+=Math.max(0,dt);
- while(p.carry+1e-10>=rangeStep){rangeTick(p,input);p.carry-=rangeStep}
+ while(p.carry+1e-10>=rangeStep){if(!p.ace||finishTick(p))rangeTick(p,input);p.carry-=rangeStep}
  return p.pose;
 }
 function rangeStatus(p){

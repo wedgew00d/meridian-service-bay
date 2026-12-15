@@ -134,7 +134,7 @@ function flaredContact(a,b,c0,c1){
  const k=(-g-Math.sqrt(disc))/f;
  return k>=0&&k<=1?k:-1;
 }
-function pilotImpact(p,q,amount,side){
+function pilotImpact(p,q,amount,side,kind='volley',source=p.ace?.unit){
  const d=p.duel;
  if(d.down>=0)return;
  const before=d.shield,absorbed=Math.min(amount,before);
@@ -148,6 +148,7 @@ function pilotImpact(p,q,amount,side){
   if(!d.shield)d.lastOff=p.time;
  }
  if(amount>absorbed){d.lastHull=p.time;duelSpark(p,'hull',q,side)}
+ if(p.impact)impactContact(p,source,kind,before,side);
  if(!d.hp){d.down=p.time;d.warning=null;clearCharge(p.combat)}
 }
 function advanceFlares(p,dt,prev){

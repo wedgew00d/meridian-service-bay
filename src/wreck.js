@@ -30,7 +30,7 @@ function makeWrecks(parent,source,cuts,material){
    parent.add(obj);parts.push({obj,center,size});
   }
  }
- const smoke=makePlumeBatch(parent),chips=makeKiteChips(parent);
+ const smoke=makePlumeBatch(parent),chips=makeKiteChips(parent),spall=makeSpall(parent);
  function scatter(d,parts){
   const q=throwPoint(d,d.blast),rot=new T.Quaternion().setFromEuler(wreckAngles(d,d.blast));
   for(const [i,h] of parts.entries()){
@@ -70,7 +70,7 @@ function makeWrecks(parent,source,cuts,material){
     o.position.sub(v.copy(h.center).applyQuaternion(o.quaternion));
    }
   }
-  smoke(p);chips(p);
+  smoke(p);chips(p);spall(p);
  };
 }
 // A wrapping noise field shared across the instanced fire/smoke volumes.
@@ -153,13 +153,29 @@ function makePlumeBatch(parent){
     const q=throwPoint(d,at);
     put(q.x+.42*t,q.y+1.8*t,q.z,1.15+1.92*t,t,Math.exp(-t*7)*.82,i+d.seed,.65*(1-t/1.46));
    }
-   if(a<0||a>4.85)continue;
-   const c=throwPoint(d,d.blast);
+   plume(throwPoint(d,d.blast),a,d.seed,4.85);
+  }
+  if(p.impact?.enabled){
+   for(const h of p.arena.events)if(h.kind==='blast')plume(h,p.time-h.birth,h.seed,1.82);
+   if(cockpit.trail)for(const rig of [p,p.ace.unit])for(const h of rig.impact.events){
+    const t=p.time-h.birth;
+    if(!h.hull||!h.major||t<0||t>.87)continue;
+    const size=h.fall?1.8:h.sword?1.14:.78;
+    for(let j=0;j<4;j++){
+     const key=h.id*13+j*8.3,s=t-.04*j;
+     if(s<0)continue;
+     put(h.x+Math.sin(key)*s*4,h.y+s*(1.8+4*wreckHash(key)),h.z+Math.cos(key)*s*4,
+      size*(.58+2.9*s),s,Math.exp(-s*8)*.93,key,.44*(1-gaitEase(t/.87)));
+    }
+   }
+  }
+  function plume(c,a,seed,span){
+   if(a<0||a>span)return;
    for(let i=0;i<14;i++){
-    const key=d.seed+i*83,j=wreckHash(key),theta=i*2.4+d.seed;
+    const key=seed+i*83,j=wreckHash(key),theta=i*2.4+seed;
     const t=a-(i<5?.008*i:.06+.19*j);
     if(t<0)continue;
-    const life=cockpit.trail?2.1+j*2.54:.91;
+    const life=cockpit.trail?Math.min(span,2.1+j*2.54):.91;
     if(t>=life)continue;
     const rise=t*(2.6+1.93*j),expand=1-Math.exp(-t*7);
     const dist=expand*(i<5?1.52:4.02)*(.6+.82*j);

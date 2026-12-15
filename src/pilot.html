@@ -484,11 +484,15 @@
 }
 #cockpit:not(.ace) #duelTools{display:none}
 #cockpit.ace #duelTools{order:2}
+#cockpit.ace #kiteRack #pilotImpact[aria-pressed=true]{color:#a2fff3;border-color:#56f5e766;background:#0b2833e0}
 #cockpit.ace #duelTools[aria-expanded=true]{border-color:#83ffeb;color:#83ffeb}
 #cockpit.ace #pilotDemo{order:1;grid-column:auto}
 #cockpit.ace #kiteRack button:not(#pilotDemo,#kiteLock,#duelTools){order:3}
 #cockpit.ace #kiteRack:not(.expanded) button:not(#pilotDemo,#kiteLock,#duelTools){display:none}
 #cockpit.field.ace #kiteRack{grid-template-columns:repeat(3,max-content)}
+@media (min-width:500px) and (max-height:365px){
+ #cockpit.field.ace #kiteRack.expanded{grid-template-columns:repeat(5,max-content)}
+}
 #cockpit.ace #kiteScope.tight #pulseHit{top:52%;left:calc(100% + 3px);transform:translateY(-50%)}
 #cockpit.ace:has(#aceEnd:not([hidden])) :is(#kiteRack,.pad,.track,.read,#courseBox){opacity:.24;pointer-events:none}
 @media(max-width:660px) and (max-height:490px){
@@ -520,7 +524,7 @@
  #cockpit.field.ace:has(#guardHud) #kiteRack:not(.expanded){top:calc(var(--top) + 89px)}
  #cockpit.field.ace #aceHud:not([hidden]){top:calc(var(--top) + 125px)}
  #cockpit.field.ace:has(#guardHud) #kiteRack.expanded{top:calc(var(--top) + 89px)}
- #cockpit.field.ace:has(.expanded) #aceHud:not([hidden]){top:calc(var(--top) + 184px)}
+ #cockpit.field.ace:has(.expanded) #aceHud:not([hidden]){top:calc(var(--top) + 217px)}
 }
 @media(min-width:661px) and (max-width:755px) {
  #cockpit.field.ace #courseBox>div+div{display:none}
@@ -531,13 +535,13 @@
 }
 </style>
 <section id="cockpit" hidden aria-label="AT-12 操縦">
- <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.21.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="rival">一騎打ち　CARMINE</option><option value="duel">模擬戦　敵AI ON</option><option value="field">撃破演習　208 m</option><option value="training">無限訓練　208 m</option><option value="rivalDemo">一騎打ち実演　8</option><option value="dodge">回避実演　6</option><option value="guard">シールド実演　7</option><option value="replay">撃破実演　4</option><option value="burn">照射実演　5</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
+ <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.22.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="rival">一騎打ち　CARMINE</option><option value="duel">模擬戦　敵AI ON</option><option value="field">撃破演習　208 m</option><option value="training">無限訓練　208 m</option><option value="rivalDemo">一騎打ち実演　8</option><option value="dodge">回避実演　6</option><option value="guard">シールド実演　7</option><option value="replay">撃破実演　4</option><option value="burn">照射実演　5</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
  <div id="courseBox"><div class="map"><div id="radarUnit"></div><i id="blip0"></i><i id="blip1"></i><i id="blip2"></i></div><div><small id="drillScore">FD / 208 M</small><output id="course"></output></div></div>
  <span class="kitePick" id="pick0" hidden aria-hidden="true"><b>KITE 01</b></span>
  <span class="kitePick" id="pick1" hidden aria-hidden="true"><b>KITE 02</b></span>
  <span class="kitePick" id="pick2" hidden aria-hidden="true"><b>KITE 03</b></span>
  <div id="kiteRack">
-  <button id="duelTools" type="button" data-action="tools" aria-expanded="false" title="機首・連射・空中・連動・姿勢・装備">設定</button>
+  <button id="duelTools" type="button" data-action="tools" aria-expanded="false" title="機首・連射・空中・連動・姿勢・衝撃・装備">設定</button>
   <button id="kiteLock" title="ロック切替　T / R3　右クリックで指定・最寄り　右長押しで解除" data-action="lock"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M1 7V1H7M13 1H19V7M19 13V19H13M7 19H1V13"/><circle cx="10" cy="10" r="4"/></svg><span>解除</span><kbd>T</kbd></button>
   <button id="kiteCycle" title="対象切替　空白で右クリック / ホイール / 右スティック左右 / Y / L3" data-action="cycle"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2 9a8 8 0 0 1 15-3l1 2M13 8h5V3M18 11a8 8 0 0 1-15 3l-1-2M7 12H2v5"/></svg><span class="fullCycle">次の機体</span><span class="smallCycle">次へ</span><kbd>Y</kbd></button>
   <button id="pilotFacing" data-action="facing" title="ブースト時の機体の向き　N　自動 → ロック時は敵に正対 → 常に正面"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2L16 17 10 13 4 17Z"/></svg><span class="facePrefix">機首</span><span id="facingLabel">自動</span><kbd>N</kbd></button>
@@ -546,6 +550,7 @@
   <button id="pilotAir" data-action="air" title="空中機動の比較　H　高速 / 従来　自動実演では先頭から再生" aria-pressed="true">空中<span id="airLabel">高速</span><kbd>H</kbd></button>
   <button id="pilotAux" data-action="aux" title="連動弾　O　連射中に自動発射　30 m 以内で腰部バルカン、72 m 未満で滞空弾、72 m 以上で誘導レーザー" aria-pressed="true">連動<span id="auxLabel">ON</span><kbd>O</kbd></button>
   <button id="pilotPose" data-action="pose" title="機動姿勢の比較　K　新 v1.18 / 前 v1.15　実演中は先頭から再生、C で一時停止中は同じ瞬間で比較" aria-pressed="true">姿勢<span id="poseLabel">新</span><kbd>K</kbd></button>
+  <button id="pilotImpact" hidden data-action="impact" aria-pressed="true" title="衝撃と装甲損傷の新旧比較　9　実演中は同じ時点まで再現">衝撃<span id="impactLabel">新</span><kbd>9</kbd></button>
   <button id="pilotFit" data-action="fit" title="機体と武装を展示　3">装備<kbd>3</kbd></button>
   <button id="pilotDemo" data-action="demo" title="実演　I　8 一騎打ち / 6 回避 / 7 防御 / 4 撃破 / 5 照射 / 1 格闘 / 2 機動　操作で操縦に戻る" aria-pressed="false"><span id="demoLabel">実演</span><kbd>I</kbd></button>
  </div>
@@ -582,7 +587,7 @@
  <div class="pnav">
   <button id="pilotRatio" data-action="ratio" title="脚長切替　L">AT–12</button>
   <button id="pilotView" data-action="view" title="視点切替　Q">斜め</button>
-  <button id="pilotMotion" data-action="motion" title="カメラ演出・噴射軌跡・陽炎・射撃の光と火花　G" aria-label="カメラ演出・噴射軌跡・陽炎・射撃の光と火花">演出</button>
+  <button id="pilotMotion" data-action="motion" title="カメラ演出・噴射軌跡・陽炎・射撃の光と火花・決着スロー　G" aria-label="カメラ演出・噴射軌跡・陽炎・射撃の光と火花">演出</button>
   <button id="pilotTrail" data-action="trail" title="噴煙の表示　V">煙</button>
   <button id="pilotSound" data-action="sound" aria-label="サウンド" title="サウンド　M"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/><path class="mute" d="m3 3 18 18"/></svg></button>
   <button id="pilotPause" data-action="pause" title="再生・停止　C"><svg viewBox="0 0 24 24"><path class="stop" d="M8 5v14m8-14v14" stroke-width="4"/><path class="play" d="M6 4v16l14-8z"/></svg></button>

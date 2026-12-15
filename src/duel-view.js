@@ -3,6 +3,7 @@
 function syncGuard(p,fx,u=uniforms){
  const d=p.duel,t=p.time,state=u.guardPulse.value;
  state.x=0;
+ if(u.scarField)syncScars(p,u,fx);
  if(!d)return;
  const a=u.guardA.value,b=u.guardB.value;
  a.w=b.w=10;

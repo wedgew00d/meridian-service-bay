@@ -1,7 +1,7 @@
 // CARMINE runs its own copy of the 120 Hz movement controller. It has no
 // reference to input state. Observations are sampled separately from decisions.
-const rivalName='CARMINE', rivalEndTick=1740;
-function openRival(p){
+const rivalName='CARMINE', rivalEndTick=1896;
+function openRival(p,enhanced=true){
  if(!p.duel)openDuel(p);
  const rig=createBiped(T,at12Profile(1.16,true)),e=rangeState(rig.profile.scale,-1,true);
  e.rig=rig;e.z=14;e.x=-1.4;e.facing='guard';
@@ -9,6 +9,8 @@ function openRival(p){
  e.socket=(who)=>pulseSocket(who,kitFrame(who));
  attachKit(e);e.combat.support=false;
  e.duel=defenceState([],p.time);
+ p.impact=chassisImpact();e.impact=chassisImpact();
+ p.impact.enabled=e.impact.enabled=enhanced;
  e.time=p.time;e.pose=rangePose(e,0,0);
  selectKite(e,0,true);
  p.ace={unit:e,result:'',finish:-10,stage:'orbit',turn:0,sign:1,
@@ -60,7 +62,7 @@ function strikeRival(p,kind,power,side){
  if(kind==='beam'||kind==='heavy'||kind==='cut'||kind==='smash'){
   a.impact=Math.round(power*rate+bonus);a.counter=!!bonus;
  }
- pilotImpact(e,{x:q.x+(v.x-q.x)*s,y:q.y+.55,z:q.z+(v.z-q.z)*s},power*rate+bonus,side);
+ pilotImpact(e,{x:q.x+(v.x-q.x)*s,y:q.y+.55,z:q.z+(v.z-q.z)*s},power*rate+bonus,side,kind,p);
  u.hp=d.hp;u.hit=t;u.contact=kind;a.hits++;
  if(!d.hp){finishRival(p,true);return}
  if(was>0&&!d.shield){
@@ -186,14 +188,14 @@ function resolveAce(p,prev){
   if(k>=0){
    const q={},o=ray.origin;
    for(const axis of ['x','y','z'])q[axis]=o[axis]+k*(ray.end[axis]-o[axis]);
-   pilotImpact(p,q,32,a.sign);ray.hit=true;
+   pilotImpact(p,q,32,a.sign,'beam');ray.hit=true;
   }
  }
  if(cut){
   if(f.blade&&f.blade.tick>=f.blade.hit&&!cut.checked){
    const sw=f.ribbon.at(-1),body=cockpitCenter(p);cut.checked=true;
    if(sw&&flaredContact(sw.base,sw.tip,body,body)>=0){
-    pilotImpact(p,body,34,a.sign);cut.hit=true;
+    pilotImpact(p,body,34,a.sign,'heavy');cut.hit=true;
    }
   }
   if(!f.blade)a.slash=null;

@@ -36,7 +36,7 @@ with sync_playwright() as pw:
    }
    return bad;
   }""")
- assert js('meridian.version')=='1.21.0'
+ assert js('meridian.version')=='1.22.0'
  a=step()
  assert a['rival']['name']=='CARMINE' and a['skin']==118 and a['focus']==0
  assert a['duel']['hp']==a['rival']['hp']==120 and a['rival']['shield']==60
@@ -44,6 +44,9 @@ with sync_playwright() as pw:
  assert get('kiteCycle').is_hidden() and get('blip1').is_hidden()
  p.tap('#duelTools')
  assert get('pilotAux').is_visible() and get('pilotAux').get_attribute('aria-pressed')=='true'
+ assert get('pilotImpact').is_visible() and a['impact']['enabled']
+ p.tap('#pilotImpact');assert not step()['impact']['enabled']
+ p.tap('#pilotImpact');assert step()['impact']['enabled']
  p.tap('#duelTools')
  assert get('pilotAux').is_hidden()
  k.press('t');assert step()['focus']==-1
@@ -66,6 +69,10 @@ with sync_playwright() as pw:
   step(.001)
   bad=hud()
   if bad:failed.append((w,h,bad))
+  js("document.querySelector('#duelTools').click()")
+  bad=hud()
+  if bad:failed.append((w,h,'tools',bad))
+  js("document.querySelector('#duelTools').click()")
   if w==390:
    p.tap('#pilotStepButton')
    assert step(.04)['duel']['cuts']==1
@@ -81,7 +88,19 @@ with sync_playwright() as pw:
  assert a['duel']['hp']==120 and not a['rival']['result'] and a['t']<.1
  tell('Loss holds, touch rematch resets OK')
  k.press('8')
- a=step(13.94)
+ a=step(11.49)
+ assert a['impact']['rival']['held'] and a['impact']['pilot']['held']
+ k.press('c');k.press('9')
+ old=step()
+ assert old['paused'] and old['demo'] and not old['impact']['enabled'] and a['t']==old['t']
+ k.press('9')
+ new=step()
+ assert new['paused'] and new['t']==a['t'] and new['impact']==a['impact'] and new['rival']==a['rival']
+ k.press('c');a=step(1.64)
+ assert .309<a['impact']['rate']<.311 and a['rival']['result']=='win'
+ a=step(1.67)
+ assert a['impact']['rival']['breaks']==2 and a['impact']['rival']['scars']==3
+ tell('Touch toggle, paused A/B at same contact, slow motion OK')
  assert a['demo'] and a['rival']['result']=='win' and p.inner_text('#aceVerdict')=='VICTORY'
  assert a['rival']['counters']==2 and a['duel']['cuts']==3 and a['arena']['kills']==1
  js('pilotRender()')

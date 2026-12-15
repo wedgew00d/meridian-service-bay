@@ -1,6 +1,6 @@
 // Run the same flight controller and equipment sockets as the single-file build.
 const T=require('three'),fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const files='geometry arms legs weight gait run boost jump pilot lock range encounter sparring rival kinematics rig-at12 kit';
+const files='geometry arms legs weight gait run boost jump pilot lock range encounter sparring impact rival kinematics rig-at12 kit';
 const source=files.split(' ').map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n')+
  fs.readFileSync('src/pulse-view.js','utf8').split('// One instanced HDR pass')[0];
 const lab={};
@@ -82,6 +82,7 @@ function sortie(s=true,r=1.16){
  step(p,22);step(p,1,{evade:true,stepSide:1});
  assert(p.duel.warning.cut);
  step(p,137);assert.equal(p.duel.hp,120);
+ assert.equal(p.impact.stops,0);assert.equal(p.ace.unit.impact.stops,0);
  assert.equal(p.ace.swings,1);assert.equal(p.duel.cutCount,1);
  console.log('No early counter on active beam, step beats committed slash OK');
 }
@@ -116,6 +117,58 @@ for(const hz of [24,60,120,144]){
  assert(a.finish>12&&a.finish<13&&p.arena.lastBlast>a.finish);
  assert.equal(d.hp,120);assert.equal(a.hp,0);
  console.log('Tape',a.finish.toFixed(3)+' s,',a.result,'/',a.counters,'counters,',a.cutLinks,'lost links');
+}
+{
+ const p=sortie(),e=p.ace.unit;
+ step(p,1);
+ strikeRival(p,'beam',60,1);
+ assert.equal(e.duel.hp,120);
+ assert(e.impact.hit.broken&&!e.impact.hit.hull);
+ assert.equal(e.impact.hit.travel,0);assert.equal(e.impact.scars.length,0);
+ assert.equal(e.impact.stops,0);
+ step(p,12);assert.equal(e.impact.travel,0);
+ strikeRival(p,'heavy',32,1);
+ const k=e.impact,pose=p.pose,other=e.pose;
+ assert.equal(k.scars.length,1);
+ step(p,9);assert.equal(p.pose,pose);assert.equal(e.pose,other);
+ step(p,1);assert.notEqual(p.pose,pose);assert.notEqual(e.pose,other);
+ step(p,42);assert(Math.abs(k.travel-3.65)<1e-5);
+ step(p,158);assert(!k.events.length&&k.scars.length===1);
+ console.log('Exact SH depletion, nine-tick brace and single knockback OK');
+}
+for(const hit of [946,973]){
+ const p=sortie(),e=p.ace.unit;
+ for(let i=0;i<hit;i++)step(p,1,rivalTape(i));
+ assert(p.impact.hold&&e.impact.hold);
+ const en=p.fuel,steps=p.stepCount;
+ step(p,1,{evade:true,stepSide:1});
+ assert.equal(p.stepCount,steps+1);assert(p.fuel<en);
+ assert(!p.impact.hold&&e.impact.hold);
+ console.log('Step on first tick after',hit===946?'giving':'receiving','a slash OK');
+}
+for(const mode of ['enhanced','legacy','motionOff']){
+ const p=sortie(),e=p.ace.unit;
+ p.impact.enabled=e.impact.enabled=mode!=='legacy';
+ p.ace.slow=mode!=='motionOff';
+ const holds=[];
+ let minimum=1,peak=0;
+ for(let i=0;i<1896;i++){
+  const prior=p.impact.stops;
+  step(p,1,rivalTape(i));
+  if(p.impact.rate<1)assert(p.ace.result);
+  if(p.impact.stops>prior)holds.push(Math.round((p.impact.hold.until-p.time)/rangeStep));
+  minimum=Math.min(minimum,p.impact.rate);
+  peak=Math.max(peak,p.impact.events.length+e.impact.events.length);
+  assert(e.impact.scars.length<=3&&p.impact.scars.length<=3);
+ }
+ assert.equal(p.ace.result,'win');assert.equal(p.arena.kills,1);
+ assert.equal(p.ace.counters,2);assert.equal(p.impact.stops,e.impact.stops);
+ assert.deepEqual(holds,mode==='legacy'?[]:[9,9,9,4,4,7]);
+ assert.equal(minimum,mode==='enhanced'?.31:1);
+ assert(peak<26);
+ assert.equal(e.impact.off,mode==='legacy'?0:2);
+ assert.equal(p.impact.scars.length,0);
+ console.log(mode,'peak events',peak,'speed floor',minimum,'finish',p.ace.finish.toFixed(3));
 }
 if(process.argv.includes('--balance')){
  for(const mode of ['held','stepFire','rush']){

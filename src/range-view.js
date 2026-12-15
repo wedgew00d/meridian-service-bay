@@ -10,7 +10,7 @@ function syncTrail(p){
  }
 }
 function setRange(field){
- uniforms.guardPulse.value.x=0;
+ uniforms.guardPulse.value.x=0;uniforms.scarCount.value=0;uniforms.breachAge.value=-1;
  if(cockpit.yard?.rival)cockpit.yard.rival.root.visible=false;
  if(field){
   cockpit.yard??=buildRange();
@@ -85,6 +85,7 @@ function rangeCamera(p,film){
    cam.rotateX(.013*Math.sin(36*t)*Math.exp(-t*9));
    cam.rotateZ(.008*Math.sin(28*t)*Math.exp(-t*11));
   }
+  if(p.impact?.enabled)impactCamera(p,cam);
   const ray=p.combat.beam;
   if(ray?.start){
    const age=(ray.tick-beamDelay)*rangeStep;
@@ -92,7 +93,7 @@ function rangeCamera(p,film){
   }
  }
  const cutAge=p.time-p.combat.cutAt;
- const cutKick=fx*(p.combat.cutPower===32?2.05:1.23)*Math.exp(-cutAge*12);
+ const cutKick=fx*(p.impact?.enabled?.60:1)*(p.combat.cutPower===32?2.05:1.23)*Math.exp(-cutAge*12);
  if(cutKick>.01)cam.rotateZ(.012*cutKick*Math.sin(cutAge*49));
  const blast=p.combat.beam;
  const bump=fx&&blast?.start?1.7*Math.exp(-(blast.tick-beamDelay)*rangeStep*9):0;

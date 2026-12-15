@@ -44,7 +44,7 @@ function makePulses(parent){
      vec2 across=vec2(-v.y,v.x)/max(.0001,length(v));
      center=mix(a,b,q.x*.5+.5);
      center.xy+=across*q.y*startSize.w;
-    }else if(mode>=40.){
+    }else if(mode>=32.){
      // True annular front. The view only projects the emission plane.
      vec3 n=normalize(b-a);
      vec3 tangent=normalize(cross(abs(n.y)<.99?vec3(0.,1.,0.):vec3(1.,0.,0.),n));
@@ -94,6 +94,17 @@ function makePulses(parent){
      vec3 edge=mix(tint.rgb,vec3(1.2,.36,3.5),smoothstep(.016,.10,d));
      gl_FragColor=vec4((edge*a+vec3(2.,2.6,2.7)*core)*tint.a,1.);
      return;
+    }else if(mode>=32.){
+     // Detached cells use the same flat-topped hexagon as the finish.
+     vec2 g=abs(q);
+     float hex=max(g.y,dot(g,vec2(.8660254,.5)));
+     float aa=max(.03,fwidth(hex)*.78);
+     float inside=1.-smoothstep(.74-aa,.74+aa,hex);
+     float rim=1.-smoothstep(.034,.061+aa,abs(hex-.687));
+     float facet=smoothstep(-.16,.26,q.x+q.y*.58);
+     float age=mode-32.;
+     a=.84*rim+inside*(.093+.18*facet)*(1.-age);
+     core=.34*rim*(1.-age);
     }else if(mode>20.){
      float ang=atan(q.y,q.x)+mode;
      float edge=.79+.08*sin(ang*5.)+.075*cos(ang*3.+r*8.);
@@ -455,6 +466,7 @@ function makePulses(parent){
   syncGuard(p,fx);
   rivalTrail(p.ace?.unit||emptyTrail,fx);
   if(p.duel)drawDuel(p,add,fx);
+  if(p.impact?.enabled)drawContacts(p,add,fx);
   const tip=f.raise>.02?(p.fireSocket||pulseSocket)(p,lab.frame):null;
   if(tip){
    const w=gaitEase(f.raise),flare=Math.exp(-age*44);
@@ -489,7 +501,9 @@ function makePulses(parent){
   for(const h of f.bursts){
    const t=p.time-h.birth,w=Math.exp(-t*30)*(h.hard?1.82:1.09)*(fx?1:.36);
    if(w>impact.w)impact.set(h.x-p.x,h.y,h.z-p.z,w);
-   contact(h,t,fx);
+   // The duel contact owns the broad spray. Retain only the small
+   // round impacts so a sword hit never pays for two opaque showers.
+   if(!p.impact?.enabled||!h.slash)contact(h,t,fx);
   }
   if(p.arena)wreckSparks(p,add,fx,impact);
   discharge(p,f,tip,fx,lamp,impact);

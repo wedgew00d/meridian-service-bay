@@ -138,6 +138,8 @@ function motionSound(ctx,master,reverb,noise){
   v.volume.linearRampToValueAtTime(peak,at+.002);
   v.volume.exponentialRampToValueAtTime(.0001,at+life);
  }
+ const punch=voice('sine',91,1,0,.18),shear=voice('air',1360,.84,-.23,.58);
+ const shard=voice('triangle',1950,.79,.32,.69);
  const chime=voice('sine',1370,1,.27,.4),crack=voice('air',760,.64,.25,.6);
  const jet=voice('air',810,.86,0,.61),damper=voice('air',460,1.8,0,1.1);
  // Separate the low spool, broadband thrust and brief reverse hiss.
@@ -163,7 +165,7 @@ function motionSound(ctx,master,reverb,noise){
    firing=volley;lastShot=lastHit=0;readyTone=cutAt=-10;lastCut=null;lastAux=-10;
    lastFracture=lastDetonation=lastDeck=-10;
    notice={};
-   for(const v of [radar,splitTone,hullTone,screenTone,breach,fracture,boom,debris,...shuttle,wingRush,wingChirp,pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir,sweepAir,edgeTone,cutBass,cutPop]){
+   for(const v of [punch,shear,shard,radar,splitTone,hullTone,screenTone,breach,fracture,boom,debris,...shuttle,wingRush,wingChirp,pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir,sweepAir,edgeTone,cutBass,cutPop]){
     v.volume.cancelScheduledValues(now);v.volume.setTargetAtTime(0,now,.006);
    }
   }
@@ -204,6 +206,19 @@ function motionSound(ctx,master,reverb,noise){
    }
    if(fresh('lastOff'))edge(splitTone,now,690,86,.28,.57);
    if(fresh('lastFull'))edge(screenTone,now,540,1110,.14,.38);
+  }
+  if(flight?.impact?.enabled)for(const rig of [flight,flight.ace.unit]){
+   const h=rig.impact.hit,key=rig===flight?'home':'away';
+   if(!h?.major||notice[key]===h||flight.time-h.birth>.12)continue;
+   notice[key]=h;
+   if(h.broken){
+    edge(shard,now,2920,1450,.124,.29);
+    edge(shard,now+.116,1980,952,.083,.42);
+   }
+   if(h.hull||h.broken){
+    edge(punch,now+.013,132,h.fall?35:49,.33*h.energy,h.fall?.73:.39);
+    edge(shear,now+.051,2740,324,.42*h.energy,.31);
+   }
   }
   if(flight?.arena){
    const a=flight.arena;
