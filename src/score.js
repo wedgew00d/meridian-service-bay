@@ -142,6 +142,9 @@ function motionSound(ctx,master,reverb,noise){
  const lower=voice('triangle',97,.68,0,.4),hydraulics=voice('air',610,.79,0,.82);
  const stop=voice('sine',59,1,0,.54),clamp=voice('air',338,2.2,0,.9),scanner=voice('air',1680,4.1,0,.44);
  const wingChirp=voice('sine',930,.8,.16,.24),wingRush=voice('air',1700,1.1,-.18,.46);
+ // The metal return and the bright chirp can overlap. Playing both on
+ // the same envelope used to swallow the return during a staggered salvo.
+ const shuttle=[-.45,.45].map(p=>voice('air',1350,3,p,.56));
  let lastAux=-10;
  let active=false;
  return (lab,now,run)=>{
@@ -152,7 +155,7 @@ function motionSound(ctx,master,reverb,noise){
   const volley=flight&&flight.combat;
   if(firing!==volley){
    firing=volley;lastShot=lastHit=0;readyTone=cutAt=-10;lastCut=null;lastAux=-10;
-   for(const v of [wingRush,wingChirp,pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir,sweepAir,edgeTone,cutBass,cutPop]){
+   for(const v of [...shuttle,wingRush,wingChirp,pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir,sweepAir,edgeTone,cutBass,cutPop]){
     v.volume.cancelScheduledValues(now);v.volume.setTargetAtTime(0,now,.006);
    }
   }
@@ -164,7 +167,11 @@ function motionSound(ctx,master,reverb,noise){
     else if(k>=9)edge(wingChirp,now+.002,705+155*(k-9),2110+190*(k-9),.15,.19);
     else if(k>=5)edge(wingChirp,now+.002,1280-64*(k-5),465+56*(k-5),.132,.18);
     else if(k)edge(wingChirp,now+.002,790+86*k,1870+102*k,.096,.21);
-    else edge(wingChirp,now+.001,1620,395,.058,.19);
+    else{
+     const side=volley.auxSide>0?0:1;
+     edge(wingChirp,now+.001,1620,395,.058,.19);
+     edge(shuttle[side],now+.022,2240+side*195,486,.192,.071);
+    }
     edge(wingRush,now+.001,k?3200:4100,k?460:2100,k?.28:.078,k?.31:.22);
    }
   }

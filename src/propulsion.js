@@ -111,7 +111,7 @@ function makeBoostPack(){
   const m=model.root.matrixWorld;
   zone.set(m.elements[12],m.elements[14],m.elements[8],m.elements[10]);
   for(const {base,jet,U,s,size,small} of mounts){
-   const position=small?V(s*(lab.rig.profile.centres.ankle[0]+1.08),1.05,.01).applyMatrix4(f.transforms['ankle'+s])
+   const position=small?V(s*(lab.rig.profile.centres.ankle[0]+(lab.rig.profile.slim?.90:1.08)),lab.rig.profile.slim?.906:1.05,.01).applyMatrix4(f.transforms['ankle'+s])
      :V(s*1.16,9.51+lab.rig.profile.dy,-2.012).applyMatrix4(f.transforms.waist);
    base.position.copy(position.applyMatrix4(m));
    const direction=j?

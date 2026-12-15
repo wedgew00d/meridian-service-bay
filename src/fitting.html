@@ -43,13 +43,70 @@
  #fit{--edge:max(15px,env(safe-area-inset-left),env(safe-area-inset-right))}
  #fitControls{width:54%}
 }
+#fit #fitModes button{padding-inline:5px}
+#fit #fitJump[hidden]{display:none}
+#fit #fitControls{width:min(49vw,592px)}
+#fit #fitSkin{color:#aeedff}
+@media(max-width:1040px){
+ #fit #fitModes button{font-size:11px;padding-inline:3px}
+ #fit #fitControls{width:55%}
+}
+@media(max-width:700px){
+ #fit #fitControls{width:58%}
+ #fit #fitModes button{font-size:10px;padding-inline:2px}
+ #fit #fitDesc{display:none}
+ #fit #fitModes{gap:2px}
+ #fit #fitJump{padding-inline:6px}
+}
+@media(max-width:625px) and (min-height:500px){
+ #fit #fitControls{width:100%}
+ #fit header{flex-direction:column;align-items:start;gap:7px}
+ #fit header .fitMark{display:none}
+ #fit header nav{width:100%}
+ #fit header nav button{flex:auto}
+ #fit #fitModes{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+ #fit #fitModes button{font-size:12px;height:31px}
+ #fit footer{gap:9px}
+ #fit h2{font-size:20px}
+}
+@media(max-width:530px) and (max-height:499px){
+ #fit header .fitMark{display:none}
+ #fit #fitControls{width:66%}
+ #fit h2{font-size:12px}
+}
+/* The slide compares the actual scene to the existing full-resolution target. */
+#fit [hidden]{display:none!important}
+#fit.fitRef{background:transparent}
+#fit.fitRef header,#fit.fitRef footer{display:none}
+#fitSheet,#fitSheet img{position:absolute;inset:0;width:100%;height:100%}
+#fitSheet{cursor:ew-resize;--split:50%;touch-action:none}
+#fitSheet img{object-fit:contain;clip-path:inset(0 calc(100% - var(--split)) 0 0);background:#051017;pointer-events:none}
+#fitSheet i{position:absolute;inset:0 auto 0 var(--split);width:2px;background:white;box-shadow:0 0 9px #062237;pointer-events:none}
+#fitSheet i:after{position:absolute;top:50%;left:1px;transform:translate(-50%,-50%);content:'‹  ›';color:#0c2435;background:white;font:bold 22px/34px Arial;width:38px;border-radius:20px;text-align:center}
+#fitSheet b,#fitSheet button{position:absolute;top:var(--pad);padding:0 11px;border:1px solid #d6edff55;border-radius:4px;background:#031320d6;font:600 12px/34px system-ui;color:#e6f9ff}
+#fitSheet b{left:var(--edge)}
+#fitSheet #fitCycle{right:var(--edge);top:var(--pad)}
+#fitSheet #fitEnd{top:auto;bottom:var(--pad);left:50%;transform:translateX(-50%)}
+@media(min-width:850px) and (min-height:501px){
+ #fit #fitControls{width:min(49vw,578px)}
+ #fit #fitModes{position:absolute;right:0;bottom:53px;display:grid;grid-template-columns:repeat(2,auto);gap:4px}
+ #fit #fitModes button{min-width:68px;height:34px}
+ #fit .fitLine{margin-top:0}
+}
+@media(max-height:500px) and (min-width:560px){
+ #fit #fitModes{position:absolute;right:0;bottom:39px;display:grid;grid-template-columns:repeat(2,auto)}
+ #fit #fitModes button{min-width:48px;height:28px}
+}
+@media(max-width:390px){#fit header button{font-size:10px;padding:0 4px}}
 </style>
 <section id="fit" aria-label="機体と武装の展示" hidden>
- <header><div class="fitMark"><small>MERIDIAN　/　1.17.0</small><strong>AT–12</strong></div>
- <nav><button id="fitSkin" title="機体外装を比較　K">外装 新</button><button id="fitShow" title="武装モデルの表示　V">武装 ON</button><button id="fitBack">操縦へ ↗</button></nav></header>
+ <div id="fitSheet" hidden><img id="fitConcept" alt="MERIDIAN 最初の格納庫目標画" draggable="false"><i></i><b>AAA 目標画</b><button id="fitCycle" title="K で比較機体を切替"></button><button id="fitEnd">比較を終了　×</button></div>
+ <header><div class="fitMark"><small>MERIDIAN　/　1.18.0</small><strong>AT–12</strong></div>
+ <nav><button id="fitTarget" title="基準画と比較　G">目標画</button><button id="fitSkin" title="S 型 → 飛行型 → 旧型　K">S 型 ↻</button><button id="fitBody" title="骨格と装甲を切替　B">装甲</button><button id="fitShow" title="武装モデルの表示　V">武装 ON</button><button id="fitBack">操縦へ ↗</button></nav></header>
  <footer><div><small id="fitNum"></small><h2 id="fitName"></h2><div id="fitDesc"></div></div>
   <div id="fitControls"><nav id="fitModes" aria-label="展示切替"></nav>
    <div class="fitLine"><button id="fitHold" title="一時停止 / 再開　C">Ⅱ</button>
+   <button id="fitJump" title="背面ジャンプ比較　J" hidden>新姿勢</button>
    <input id="fitSeek" aria-label="実演の再生位置" type="range" min="0" max="1000" value="0">
    <button id="fitHome" title="視点リセット　R" aria-label="視点リセット">⟲</button></div>
   </div>

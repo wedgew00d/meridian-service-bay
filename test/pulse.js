@@ -482,10 +482,10 @@ for(const rapid of [true,false]){
   }
   const f=a.combat;
   // One echo group has landed, the second is suspended at the cut.
-  assert.equal(f.auxShots,24);assert.equal(f.auxHits,20);assert.equal(f.echoHits,4);assert.equal(b.combat.auxShots,0);
+  assert.equal(f.auxShots,32);assert.equal(f.auxHits,28);assert.equal(f.echoHits,4);assert.equal(b.combat.auxShots,0);
   assert.equal(f.shots,45);assert.equal(f.hits,45);assert.equal(f.beamHits,2);
-  assert.equal(f.power[0]-b.combat.power[0],40);
-  move(a,{},1);assert.equal(f.auxHits,24);assert.equal(f.echoHits,8);
+  assert.equal(f.power[0]-b.combat.power[0],48);
+  move(a,{},1);assert.equal(f.auxHits,32);assert.equal(f.echoHits,8);
  }
  for(const d of [24,30,30.01,34,44.99,45,71]){
   const p=deck(),f=p.combat;f.support=true;p.z=d+9;
@@ -493,18 +493,18 @@ for(const rapid of [true,false]){
   assert.equal(f.auxShots,4);
   assert(f.wings.every(w=>w.target===0&&w.near===(d<=30)&&w.high===(d>=45)));
   if(d>30){
-   const frozen=JSON.stringify(f.wings.map(w=>w.at));
+   const frozen=JSON.stringify(f.wings.filter(w=>!w.near).map(w=>w.at));
    assert(f.wings.every(w=>w.at===w.anchor&&!w.lit));
    move(p,{side:1,boost:true,attackHeld:true},.1);
    assert(Math.abs(p.x)>1);
-   assert.equal(frozen,JSON.stringify(f.wings.map(w=>w.at)));
+   assert.equal(frozen,JSON.stringify(f.wings.filter(w=>!w.near).map(w=>w.at)));
    move(p,{side:1,attackHeld:true},.07);
-   assert.equal(f.wings.filter(w=>w.lit).length,1);
+   assert.equal(f.wings.filter(w=>!w.near&&w.lit).length,1);
   }else assert(f.auxHits>0);
   // Turning the feature off stops new waves, not the one in progress.
   f.support=false;move(p,{focus:1},1.4);
-  assert.equal(p.focus,1);assert.equal(f.auxHits,4);assert.equal(f.wings.length,0);
-  assert.equal(f.power[0]-f.hits,d<=30?4:8);assert.equal(f.power[1],0);
+  assert.equal(p.focus,1);assert.equal(f.auxHits,d<=30?4:8);assert.equal(f.wings.length,0);
+  assert.equal(f.power[0]-f.hits,d<=30?4:12);assert.equal(f.power[1],0);
  }
  for(const [target,d,button] of [[-1,34,{attackHeld:true}],[0,34,{attack:true}],[0,17,{attackHeld:true}]]){
   const p=deck(target);p.z=d+9;p.combat.support=true;
@@ -532,13 +532,13 @@ for(const rapid of [true,false]){
     assert.equal(f[k],b.combat[k],k+' @ '+i);
    if(n!==f.auxShots){
     const w=f.wings.at(-1);
-    batches.push([i,w.echo?'echo':w.near?'close':w.follow?'low':w.high?'high':'first']);
+    batches.push([i,w.echo?'echo':w.between?'waist':w.near?'close':w.follow?'low':w.high?'high':'first']);
    }
   }
-  assert.deepEqual(batches,[[36,'first'],[88,'low'],[216,'close'],[288,'close'],[360,'high'],[412,'low'],[541,'echo']]);
-  assert.equal(a.combat.auxShots,28);assert.equal(a.combat.auxHits,24);
+  assert.deepEqual(batches,[[36,'first'],[62,'waist'],[88,'low'],[216,'close'],[288,'close'],[360,'high'],[386,'waist'],[412,'low'],[541,'echo']]);
+  assert.equal(a.combat.auxShots,36);assert.equal(a.combat.auxHits,32);
   assert.equal(a.combat.hits,59);assert.equal(a.combat.beamHits,1);
-  assert.equal(a.combat.power[0]-b.combat.power[0],40);
+  assert.equal(a.combat.power[0]-b.combat.power[0],48);
  }
  for(const hz of [24,30,60,90,120,144]){
   const p=deck(),f=p.combat;f.support=true;
@@ -546,13 +546,13 @@ for(const rapid of [true,false]){
   const a=f.wings[0];assert.equal(f.auxShots,4);assert(f.wingFollow);
   for(let i=0;i<hz/2;i++)move(p,{side:1,boost:i===0,focus:i===0?1:undefined},1/hz);
   const g=f.wings.filter(w=>w.follow);
-  assert.equal(g.length,4);assert.equal(f.auxShots,8);assert.equal(f.wingFollow,null);
+  assert.equal(g.length,4);assert.equal(f.auxShots,12);assert.equal(f.wingFollow,null);assert.equal(f.hipFollow,null);
   assert(Math.abs(g[0].birth-a.birth-52/120)<1e-6);
   assert(Math.abs(g[0].start.x-a.start.x)>5);
   assert(g.every(w=>w.target===0&&w.anchor.y<a.anchor.y&&w.wait<a.wait+.1));
   assert(g[0].arc<0&&a.arc>0);
   move(p,{},1.2);
-  assert.equal(p.focus,1);assert.equal(f.auxHits,8);
+  assert.equal(p.focus,1);assert.equal(f.auxHits,12);
   assert.equal(f.power[1],0);assert.equal(f.wings.length,0);
  }
  const close=deck(),f=close.combat,calls=[];

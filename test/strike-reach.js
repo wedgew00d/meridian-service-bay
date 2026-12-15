@@ -3,12 +3,12 @@ const T=require('three'),fs=require('node:fs'),vm=require('node:vm'),assert=requ
 const src=['arms','legs','weight','gait','run','boost','jump','pilot','lock','range','kinematics','rig-at12'].map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n');
 const hand=fs.readFileSync('src/pulse-view.js','utf8').split('function shoulderSocket')[0];
 const {rangeState,rangeAdvance,rangeStep,actionTape,selectKite,kiteAt,bladeTarget,at12Profile,createBiped,pulseSocket}=vm.runInNewContext(src+'\n'+hand+'\n;({rangeState,rangeAdvance,rangeStep,actionTape,selectKite,kiteAt,bladeTarget,at12Profile,createBiped,pulseSocket})');
-for(const ratio of [1,1.16]){
- const rig=createBiped(T,at12Profile(ratio));
+for(const slim of [false,true])for(const ratio of [1,1.16]){
+ const rig=createBiped(T,at12Profile(ratio,slim));
  let cases=0,miss=0,lowest=Infinity,gap=0;
  for(const id of [0,1,2])for(const t of [0,3,6,10,16])
  for(const side of [-1,0,1])for(const d of [10,14,18,20])for(const height of [0,6,9]){
-  const p=rangeState(rig.profile.scale,id),a=kiteAt(id,t);
+  const p=rangeState(rig.profile.scale,id,slim),a=kiteAt(id,t);
   p.time=t;p.air=!!height;p.y=height;p.x=a.x+d*side;p.z=a.z+(side?0:d);
   selectKite(p,id,true);if(bladeTarget(p)<0)continue;
   p.socket=x=>{
@@ -24,6 +24,6 @@ for(const ratio of [1,1.16]){
   rangeAdvance(p,{},.32);
   if(p.combat.cutHits!==3){miss++;if(miss<4)console.log('miss',ratio,id,t,side,d,height,p.combat.power[id])}
  }
- console.log({ratio,cases,miss,lowest,gap});
+ console.log({slim,ratio,cases,miss,lowest,gap});
  assert(cases===513&&miss===0&&lowest>=-1e-6&&gap<1e-6);
 }

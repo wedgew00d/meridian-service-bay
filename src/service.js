@@ -15,7 +15,7 @@ function makeService(){
    arcTip:V(),scanTip:V(),scanAxis:V(),ventOrigin:V(),ventAxis:V(),workPulse:0,scanPulse:0,servoActive:0,gasPulse:0,smokePulse:0};
  for(const [k,value] of Object.entries(cfg))uniforms[k]={value};
  const serviceField=uniforms.shellField.value;
- let flightField;
+ let flightField,slimField;
  const U=uniforms,originals=[],links=[],axes={},inverse={},pose={};
  model.root.traverse(m=>{if(m.geometry?.userData.ranges?.length)originals.push(m)});
  // Draw ranges share the original vertex buffers and their part-space texel coordinates.
@@ -75,21 +75,26 @@ function makeService(){
    }
    if(lab.active)lab.apply(lab.frame,pose,axes,model);
    else pose.pelvis=body;
-   const flying=!!(lab.pilot?.field&&cockpit.sculpt);
-   U.shellField.value=flying?(flightField??=proximity(model,flightSkin)):serviceField;
-   flightSkin.root.visible=flying;
-   if(flying)model.head.position.add(V(0,.24,.085).applyQuaternion(model.head.quaternion));
-   model.head.scale.set(flying?.819:.901,flying?.926:1,flying?.865:.933);
+   const flying=!!(lab.pilot?.field&&cockpit.sculpt),bare=fitting.active&&fitting.bare;
+   const slim=flying&&lab.rig.profile.slim,skin=slim?slimSkin:flightSkin;
+   U.strip.value=+(bare||revision==='frame');
+   U.shellField.value=slim?(slimField??=proximity(model,slimSkin)):
+     flying?(flightField??=proximity(model,flightSkin)):serviceField;
+   flightSkin.root.visible=flying&&!slim&&!bare;slimSkin.root.visible=!!slim;
+   if(flying)model.head.position.add(V(0,slim?.257:.24,slim?.148:.085).applyQuaternion(model.head.quaternion));
+   model.head.scale.set(slim?.742:flying?.819:.901,slim?.818:flying?.926:1,slim?.81:flying?.865:.933);
    if(flying){
-    flightSkin.root.rotation.y=model.root.rotation.y;
-    for(const part of flightSkin.pieces){
+    skin.root.rotation.y=model.root.rotation.y;
+    for(const part of skin.pieces){
+     part.visible=!bare||!!part.userData.structure;
      part.matrix.copy(pose[part.name]);part.matrixWorldNeedsUpdate=true;
     }
    }
    for(const m of originals)m.visible=!live||(!lab.active&&m.userData.legBatch);
    for(const m of links){
     m.visible=live&&(lab.active||!m.userData.legBatch);
-    if(flying&&m.parent===model.skins&&isFlightPanel(m.name))m.visible=false;
+    if(m.parent===model.skins&&(bare||flying&&skin.replace(m.name)))m.visible=false;
+    if(slim&&m.parent===model.root&&slimCoreLink(m.name))m.visible=false;
     if(m.visible){
      m.matrix.copy(pose[m.name]);
      if(flying&&m.name==='trunk')m.matrix.scale(V(.914,1,.967));

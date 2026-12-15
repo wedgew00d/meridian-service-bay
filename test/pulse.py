@@ -93,7 +93,7 @@ with sync_playwright() as pw:
  assert a['height']>1 and a['arc']=='float' and a['beamLevel']>.8 and a['beams']==1,a
  assert '上昇中' in p.locator('#beamSwitch').inner_text()
  k.press('r');m.down();s=step(1.66);m.up()
- assert s['support'] and s['auxShots']==s['auxHits']==8,s
+ assert s['support'] and s['auxShots']==s['auxHits']==12,s
  k.press('o');assert not step()['support']
  k.press('r');assert not step()['support'] and p.locator('#auxLabel').inner_text()=='OFF'
  k.press('i');s=step(1.70);assert s['charge']==1 and s['near']==-1 and s['attackHeld'] and 11<s['velocity']<13 and not s['swings'],s
@@ -103,13 +103,13 @@ with sync_playwright() as pw:
  s=step(.55);assert s['demo'] and not s['swings'],s
  k.press('h');s=step(1.70);assert not s['fastAir'] and s['demo'] and 11<s['velocity']<13,s
  p.tap('#pilotAux');s=step(.60)
- assert s['demo'] and s['support'] and s['auxFlying']==4 and not s['auxHits'],s
+ assert s['demo'] and s['support'] and s['auxFlying']==8 and not s['auxHits'],s
  def indicator():return p.locator('#pilotFire').evaluate("el=>getComputedStyle(el,'::before').content").strip('"')
- assert indicator()=='LINK 1/2'
- s=step(.26);assert s['auxShots']==8 and s['auxKind']=='second' and indicator()=='LINK 2/2',s
- s=step(.78);assert s['auxHits']==8,s
- s=step(.36);assert s['auxShots']==12 and s['auxKind']=='close' and indicator()=='VULCAN',s
- s=step(2.56);assert s['hits']==s['shots']==59 and s['auxHits']==24 and s['beams']==1,s
+ assert indicator()=='VULCAN'
+ s=step(.26);assert s['auxShots']==12 and s['auxKind']=='second' and indicator()=='LINK 2/2',s
+ s=step(.78);assert s['auxHits']==12,s
+ s=step(.36);assert s['auxShots']==16 and s['auxKind']=='close' and indicator()=='VULCAN',s
+ s=step(2.56);assert s['hits']==s['shots']==59 and s['auxHits']==32 and s['beams']==1,s
  k.press('o');assert not step()['support']
  p.tap('#pilotAir');assert step()['fastAir']
  k.press('d');assert not step()['demo']

@@ -40,15 +40,17 @@ function proximity(unit,skin){
  const a=V(),b=V(),c=V();
  const raster=m=>{
    if(!m.isMesh||m.userData.poseLink)return;
-   const ranges=skin&&m.parent===unit.skins?m.geometry.userData.ranges:null;
+   const ranges=skin&&(m.parent===unit.skins||skin.slim&&m.parent===unit.root)?m.geometry.userData.ranges:null;
    let part=0;
    const {attributes:at,index}=m.geometry;
+   const frame=m.parent!==unit.skins&&(m.parent!==skin?.root||m.userData.structure);
    function project(v,i){
      v.fromBufferAttribute(at.position,i);
      if(m.parent===unit.head){
        // Authored coordinates only. Entering the viewer in mid-air must
        // not bake the current height or head turn into the cached field.
-       if(skin)v.set(v.x*.819,11.003+v.y*.926,.232+v.z*.865);
+       if(skin?.slim)v.set(v.x*.742,11.113+v.y*.818,.34+v.z*.81);
+       else if(skin)v.set(v.x*.819,11.003+v.y*.926,.232+v.z*.865);
        else v.multiply(unit.head.scale).add(unit.head.position);
      }
      v.multiplyScalar(14);v.x+=72;v.y+=10;v.z+=40;
@@ -56,7 +58,7 @@ function proximity(unit,skin){
    for(let q=0;q<index.count;q+=3){
      if(ranges?.length){
       while(part+1<ranges.length&&q>=ranges[part+1].start)part++;
-      if(isFlightPanel(ranges[part].key))continue;
+      if((m.parent===unit.skins?skin.replace:slimCoreLink)(ranges[part].key))continue;
      }
      const i=index.getX(q);
      if(at.kind.getX(i)>2)continue;
@@ -67,7 +69,7 @@ function proximity(unit,skin){
        let x=a.x+c.x*v,y=a.y+c.y*v,z=a.z+c.z*v;
        for(let u=0;u<=n-v;u++,x+=b.x,y+=b.y,z+=b.z){
          const j=(x|0)+(y|0)*X+(z|0)*plane;
-         near[j]=255;if(m.parent!==unit.skins)bare[j]=255;
+         near[j]=255;if(frame)bare[j]=255;
        }
      }
    }

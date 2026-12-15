@@ -194,5 +194,5 @@ function makeFlightSkin(){
  }
  tracking=false;
  for(const m of pieces){m.matrixAutoUpdate=false;m.frustumCulled=false}
- return {root,pieces};
+ return {root,pieces,replace:isFlightPanel};
 }

@@ -72,7 +72,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck light plume air finish optics service propulsion range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range kinematics rig-at12 kit kit-model flight-skin fitting lab pilot-view range-view kite pulse-view gamepad input')
+           'illumination deck light plume air finish optics service propulsion range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view range-view kite pulse-view gamepad input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -98,13 +98,13 @@ if args.flight_glb:
     raise SystemExit
 output('index.html', page)
 # Matching WebGL captures in script-free readers, shared by both entry points.
-lab_stills = [(0, '全景', 'AT–12　飛行装備'), (1, '連射', '右前腕のパルスガントレット'),
-              (2, '照射', '装甲を開いてチャージを解放'), (3, '格闘', 'サーベルで斬り上げる'),
-              (4, '腰部', '左右にせり出す腰部バルカン'), (5, '背部', '二段で開く滞空弾ポッド'),
+lab_stills = [(0, '全景', 'AT–12 S　飛行装備'), (1, '背面', '上昇中の脚とフィンの姿勢'),
+              (2, '連動', '背部の二波の間に腰部が連動'), (3, '格闘', 'サーベルで斬り上げる'),
+              (4, '照射', '装甲を開いてチャージを解放'), (5, '背部', 'S 型の背面と推進部'),
               (6, '展開', '六枚のフィンから誘導レーザーを放つ')]
 lab_tiles = []
 for i, (frame, label, caption) in enumerate(lab_stills, 1):
-    src = image(P(f'media/fit/{frame:03d}.webp'))
+    src = image(P(f'media/fit-s/{frame:03d}.webp'))
     checked = ' checked' if i == 1 else ''
     lab_tiles.append(
         f'<input type="radio" id="cut{i}" name="still" aria-label="{caption}"{checked}>'
@@ -117,9 +117,9 @@ lab_body = lab_body.replace('COLD START', 'FLIGHT DECK').replace('起動映像�
 lab_body = lab_body.replace('/meridian-service-bay/?openExternalBrowser=1', '/meridian-service-bay/motion.html?openExternalBrowser=1')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.17.0', 'AT-12 FLIGHT DECK · v1.17.0', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.18.0', 'AT-12 FLIGHT DECK · v1.18.0', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
-assert 'AT–12　飛行装備' in motion
+assert 'AT–12 S　飛行装備' in motion
 output('motion.html', motion)
 replay = motion.replace('data-lab="1"', 'data-lab="1" data-beam-demo="1"', 1)
 assert replay != motion

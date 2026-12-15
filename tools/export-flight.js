@@ -7,7 +7,7 @@ window.exportFlight=async()=>{
  scene.updateMatrixWorld(true);
  const out=new T.Group(),palette=new Map();
  out.name='Meridian_AT12L';
- out.userData={version:'1.17.0',units:'m',forward:'+Z',pose:'exhibition',legRatio:lab.ratio};
+ out.userData={version:'1.18.0',units:'m',forward:'+Z',pose:'exhibition',legRatio:lab.ratio};
  const markings=uniforms.transfers.value;
  markings.colorSpace=T.SRGBColorSpace;
  const inverse=new T.Matrix4().makeRotationY(-model.root.rotation.y);
@@ -66,7 +66,7 @@ window.exportFlight=async()=>{
   parent.add(item);
   triangles+=ids.length/3;
  }
- for(const [name,source] of [['Chassis',model.root],['FlightShell',flightSkin.root],['Equipment',flightKit.root]]){
+ for(const [name,source] of [['Chassis',model.root],['FlightShell',slimSkin.root],['Equipment',flightKit.root]]){
   const parent=new T.Group();parent.name=name;out.add(parent);
   source.traverseVisible(m=>convert(m,parent));
   if(!parent.children.length)throw Error('Empty '+name);

@@ -2,8 +2,8 @@ const T=require('three'),fs=require('node:fs'),vm=require('node:vm'),assert=requ
 const source=['arms','legs','weight','gait','run','boost','jump','pilot','lock','range','kinematics','rig-at12'].map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n');
 const {at12Profile,createBiped,rangeState,rangeAdvance,rangeStatus,rangeStep,rangeTape,facingTape,bodyYaw,fieldLimit}=vm.runInNewContext(source+'\n;({at12Profile,createBiped,rangeState,rangeAdvance,rangeStatus,rangeStep,rangeTape,facingTape,bodyYaw,fieldLimit})');
 const up=new T.Vector3(0,1,0);
-function measure(ratio,mode,seed=43){
- const rig=createBiped(T,at12Profile(ratio)),p=rangeState(rig.profile.scale);
+function measure(ratio,mode,seed=43,slim=false){
+ const rig=createBiped(T,at12Profile(ratio,slim)),p=rangeState(rig.profile.scale,-1,slim);
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
  const stats={},worst={};
  const tape=mode==='tape'?rangeTape:mode==='facing'?facingTape:null;
@@ -51,9 +51,10 @@ function measure(ratio,mode,seed=43){
  assert(Math.max(stats.hipStep,stats.ankleStep,stats.wristStep)<.43);
  if(mode==='facing')assert(p.v===0&&p.faceOffset===0&&p.focus===0&&p.glide===0);
  if(mode==='tape')assert(p.landings===2&&stats.alt===28&&p.v===0);
- console.log(ratio,mode,Object.keys(stats).map(k=>k+'='+stats[k].toFixed(4)+'@'+worst[k][0]).join(' '));
+ console.log(rig.profile.id,ratio,mode,Object.keys(stats).map(k=>k+'='+stats[k].toFixed(4)+'@'+worst[k][0]).join(' '));
 }
 for(const ratio of [1,1.16])for(const mode of ['tape','facing','ground','flight'])measure(ratio,mode);
+for(const ratio of [1,1.16])for(const mode of ['ground','flight'])measure(ratio,mode,43,true);
 function replay(hz){
  const p=rangeState();
  for(let n=0;n<hz*5;n++){

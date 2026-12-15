@@ -42,8 +42,12 @@ function createBiped(T,profile){
    const radius=length*Math.cos(profile.toeOut)+width*Math.abs(Math.sin(profile.toeOut));
    const z=depth*Math.cos(profile.toeOut)+(p>0?radius:-radius);
    goal.x=s*profile.track+(spec.stepX||0)*scale;
-   goal.y+=A.y*(Math.cos(p)-1)+z*Math.sin(p);
-   goal.z+=A.y*Math.sin(p)+z*(1-Math.cos(p));
+   // A free foot hangs from the ankle. Reduce the edge pivot only when
+   // there is enough height to do so without crossing the deck.
+   const dy=A.y*(Math.cos(p)-1)+z*Math.sin(p);
+   const edge=1-Math.min(spec.anklePivot||0,Math.max(0,spec.lift*scale)/Math.max(.001,dy));
+   goal.y+=edge*dy;
+   goal.z+=edge*(A.y*Math.sin(p)+z*(1-Math.cos(p)));
   }
   const values={},transforms={},joints={},contacts={},reach={},centroid=vec([0,0,0]);
   let total=0;
@@ -100,6 +104,9 @@ function createBiped(T,profile){
    const {pitch}=targets[s],target=goals[s];
    const line=target.clone().sub(h),length=line.length(),d=clamp(length,minD,maxD);
    const swing=quat().setFromUnitVectors(axis,line.normalize());
+   // Swivel the bend plane about the hip-to-ankle line. Endpoint and
+   // extension stay fixed even while the lead knee folds inward.
+   if(lock&&targets[s].swivel)swing.premultiply(quat().setFromAxisAngle(line,targets[s].swivel));
    const [alpha,beta]=angles(d);
    // Analytic IK supplies the reference angles. In FK the lateral swing
    // and distal levelling are removed, and all three angles can be edited.

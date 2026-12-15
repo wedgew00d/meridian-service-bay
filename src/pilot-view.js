@@ -1,6 +1,7 @@
 // Keep the clip inspector's clock, settings and manual joint overrides intact.
 const pilotOptions=new URLSearchParams(location.search);
-const cockpit={sculpt:pilotOptions.get('skin')!=='116',fullMotion:!['115','114','base'].includes(pilotOptions.get('pose')),actionPose:!['base','114'].includes(pilotOptions.get('pose')),dynamicPose:pilotOptions.get('pose')!=='base',support:pilotOptions.get('support')!=='0',fastAir:pilotOptions.get('air')!=='base',demoMode:pilotOptions.get('demo'),demo:!!document.documentElement.dataset.beamDemo,chargeEnabled:true,rapid:true,facing:'auto',active:false,keys:new Set(),touch:new Map(),view:0};
+const skinId=Number(pilotOptions.get('skin'));
+const cockpit={skin:[116,117,118].includes(skinId)?skinId:118,sculpt:pilotOptions.get('skin')!=='116',fullMotion:!['115','114','base'].includes(pilotOptions.get('pose')),actionPose:!['base','114'].includes(pilotOptions.get('pose')),dynamicPose:pilotOptions.get('pose')!=='base',support:pilotOptions.get('support')!=='0',fastAir:pilotOptions.get('air')!=='base',demoMode:pilotOptions.get('demo'),demo:!!document.documentElement.dataset.beamDemo,chargeEnabled:true,rapid:true,facing:'auto',active:false,keys:new Set(),touch:new Map(),view:0};
 const pilotNames={blade:'格闘',beam:'収束砲',quick:'急加速',step:'ステップ',float:'フワステ',coast:'慣性ジャンプ',hover:'ホバー',glide:'高速ホバー',turn:'旋回',lift:'上昇噴射',idle:'待機',walk:'歩行',run:'走行',boost:'ブースト',brake:'制動',launch:'踏み切り',
  rise:'上昇',apex:'頂点',fall:'降下',land:'着地',dash:'空中噴射',limit:'移動限界'};
 const pilotBindings={KeyA:'back',ArrowLeft:'back',KeyD:'go',ArrowRight:'go',ShiftLeft:'run',ShiftRight:'run',Space:'jump',KeyX:'boost'};
@@ -178,12 +179,16 @@ function pilotUpdate(dt){
  cockpit.el+=([-.036,.067,-.071][cockpit.view]-cockpit.el)*follow;
  pilotFrame();
 }
+function installFlightRig(ratio=lab.ratio){
+ const profile=at12Profile(ratio,cockpit.field&&cockpit.skin===118);
+ lab.ratio=ratio;lab.rig=createBiped(T,profile);lab.apply=bindAtlas(T,profile);
+}
 function pilotReset(){
  pilotClear();cockpit.tick=0;
  const auto=new URLSearchParams(location.search).get('free')!=='1';
- lab.pilot=cockpit.field?rangeState(lab.rig.profile.scale,auto?0:-1):pilotState(lab.rig.profile.scale);
+ lab.pilot=cockpit.field?rangeState(lab.rig.profile.scale,auto?0:-1,lab.rig.profile.slim):pilotState(lab.rig.profile.scale);
  if(cockpit.field){
-  lab.pilot.fullMotion=cockpit.fullMotion;lab.pilot.actionPose=cockpit.actionPose;
+  lab.pilot.verticalPose=pilotOptions.get('pose')!=='117';lab.pilot.fullMotion=cockpit.fullMotion;lab.pilot.actionPose=cockpit.actionPose;
   lab.pilot.dynamicPose=cockpit.dynamicPose;lab.pilot.poseMix=+cockpit.dynamicPose;
   lab.pilot.form={};lab.pilot.pose=rangePose(lab.pilot,0,0);
   lab.pilot.backSocket=dorsalSocket;
@@ -217,7 +222,7 @@ function switchCourse(field){
  $('pilotView').title='視点切替　'+(pilotPad.name?'△':field?'F':'Q');
  $('pilotMarker').style.cssText='';
  Object.assign(cockpit,{active:true,field,trail:true,motion:!matchMedia('(prefers-reduced-motion: reduce)').matches,view:0,az:field?0:-.39,el:-.036,record:false});
- pilotReset();
+ installFlightRig();pilotReset();
 }
 function exitPilot(bay=false){
  if(fitting.active)closeFit();
@@ -317,9 +322,8 @@ function pilotChange(action){
   if(paused){cockpit.az=(cockpit.field?rangeViews:[-.39,-1.157,.30])[cockpit.view];cockpit.el=[-.036,.067,-.071][cockpit.view];pilotFrame()}
  }
  if(action==='ratio'){
-  const ratio=lab.ratio===1?1.16:1,profile=at12Profile(ratio);
-  lab.ratio=ratio;lab.rig=createBiped(T,profile);lab.apply=bindAtlas(T,profile);
-  lab.pilot.scale=profile.scale;pilotFrame();
+  installFlightRig(lab.ratio===1?1.16:1);
+  lab.pilot.scale=lab.rig.profile.scale;pilotFrame();
  }
  if(cockpit.active)pilotHUD();
 }
@@ -387,7 +391,7 @@ function pilotInfo(){
  const p=lab.pilot;
  return {active:true,paused,t:p.time,z:p.z,velocity:p.v,height:p.pose.walk.jump?.height||0,
   fullMotion:p.fullMotion,reel:cockpit.demoMode||'action',actionPose:p.actionPose,cutStage:p.combat?.blade?.stage,heavyCut:p.combat?.blade?.heavy,dynamicPose:p.dynamicPose,fanHits:p.combat?.fanHits,echoHits:p.combat?.echoHits,
-  equipped:!!p.kit,sculpt:cockpit.sculpt,fit:fitting.active?fitting.index:null,fitZoom:fitting.active?fitting.zoom:null,field:!!p.field,fastAir:!!p.fastAir,support:!!p.combat?.support,auxShots:p.combat?.auxShots,auxHits:p.combat?.auxHits,auxFlying:p.combat?.wings.length,auxKind:activeWing(p.combat),attackKind:p.combat?.kind,near:p.field?bladeTarget(p):-1,
+  equipped:!!p.kit,sculpt:cockpit.sculpt,skin:cockpit.skin,rig:lab.rig.profile.id,verticalPose:p.verticalPose,fit:fitting.active?fitting.index:null,fitZoom:fitting.active?fitting.zoom:null,field:!!p.field,fastAir:!!p.fastAir,support:!!p.combat?.support,auxShots:p.combat?.auxShots,auxHits:p.combat?.auxHits,auxFlying:p.combat?.wings.length,auxKind:activeWing(p.combat),attackKind:p.combat?.kind,near:p.field?bladeTarget(p):-1,
   stage:p.combat?.blade?.stage,heavy:!!p.combat?.blade?.heavy,swings:p.combat?.swings,
   cutHits:p.combat?.cutHits,chargedCuts:p.combat?.chargedCuts,cutTarget:p.combat?.cutTarget,cancels:p.combat?.cancels,demo:!!cockpit.demo,quickCount:p.quickCount,attackHeld:!!p.combat?.wasHeld,chargeEnabled:p.combat?.chargeEnabled,charge:p.combat?.chargeTicks/chargeLimit,beams:p.combat?.beams,beamHits:p.combat?.beamHits,beamTarget:p.combat?.beam?.target,beamDive:!!(p.field&&divingBeam(p)),beamSlide:!!(p.field&&isBraced(p.combat)&&p.combat.beam.slide),beamLevel:p.combat?.beam?beamLevel((p.combat.beam.tick-beamDelay)*rangeStep):0,power:p.combat?.power,rapid:p.combat?.rapid,shots:p.combat?.shots,chain:p.combat?.chain,streakShots:p.combat?.run,impactHold:!!p.field&&p.time-p.combat.accent<hitHold,hits:p.combat?.hits,rounds:p.combat?.rounds.length,hitId:p.combat?.lastId,focus:p.focus,assist:!!p.autoFocus,autoJet:!!p.autoJet,distance:p.focus>=0?kiteRange(p):null,sustained:!!p.sustain,gamepad:pilotPad.name,tilt:p.tiltCam,arc:p.arc,canFloat:p.stepOpen&&p.fuel>=hopCost,vx:p.vx,vz:p.vz,vy:p.vy,motion:cockpit.motion,x:p.x,yaw:p.yaw,bodyYaw:p.field?bodyYaw(p):p.yaw,facing:p.facing,energy:p.fuel,trail:uniforms.trailCount.value,
   state:p.field?rangeStatus(p):pilotStatus(p),ratio:lab.ratio,view:cockpit.view,steps:p.stepCount,landings:p.landings,low:[lab.frame.contacts[-1].low,lab.frame.contacts[1].low]};

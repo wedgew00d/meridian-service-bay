@@ -17,7 +17,7 @@ for(const hz of [24,30,60,90,120,144]){
   }
   rangeAdvance(p,{focus:1},0);
   for(let j=0;j<2*hz;j++)rangeAdvance(p,{},1/hz);
-  assert.equal(f.auxHits,fan?6:8);
+  assert.equal(f.auxHits,fan?6:12);
   assert.equal(f.fanHits,fan?6:0);assert.equal(f.wings.length,0);
   assert.equal(f.power[1],0);
  }

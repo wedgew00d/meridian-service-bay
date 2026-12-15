@@ -52,7 +52,7 @@ atmosphere.add(new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({vertexS
 const optics=makeOptics();
 const bay=construct(),legacyHead=buildLegacyAtlas(),model=buildAtlas();
 const works=fitout(bay);
-const flightKit=makeLoadout(),flightSkin=makeFlightSkin();
+const flightKit=makeLoadout(),flightSkin=makeFlightSkin(),slimSkin=makeSlimSkin();
 const legacyRoot=legacyHead.parent;
 const restMatrix=new T.Matrix4().makeRotationY(-model.root.rotation.y);
 for(const [key,value] of Object.entries({
@@ -65,7 +65,7 @@ function assignFinish(legacy){
  model.root.traverse(obj=>{if(obj.isMesh){obj.material=legacy?surface:metalFinish;obj.layers.enable(1)}});
 }
 assignFinish(false);
-for(const group of [flightKit.root,flightSkin.root])group.traverse(m=>{if(m.isMesh)m.material=metalFinish});
+for(const group of [flightKit.root,flightSkin.root,slimSkin.root])group.traverse(m=>{if(m.isMesh)m.material=metalFinish});
 let revision='full';
 function setVariant(next){
  uniforms.strip.value=Number(next==='frame');

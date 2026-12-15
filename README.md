@@ -1,10 +1,57 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.17.0　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
+**v1.18.0　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
 
 同梱の `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
+
+## v1.18.0　AT–12 S の骨格・垂直ジャンプ・中距離連動
+
+[機体を比較する](fitting.html)　·　[操縦する](motion.html)　·　[新旧ジャンプと連動の動画](media/Meridian-v1180.mp4)　·　[展示姿勢の GLB](model/Meridian-AT12-v1180.glb)　·　[装甲を外した比較](media/Meridian-v1180-core.jpg)
+
+![武装非表示、脚長設定＋16％、同じカメラと時刻。左から旧型、飛行型、S 型](media/Meridian-v1180-frame.jpg)
+
+操縦と展示の標準機は **AT–12 S**。操縦中は **3 / 装備** で展示へ。全景の **K** または右上の機体名で S 型、飛行型、旧型を巡回し、**操縦へ** で選んだ機体を使う。外装と内部フレームは機体ごとにセット。武装非表示や骨格表示は展示中だけの設定。
+
+| 展示 | 操作と見どころ |
+|---|---|
+| 1 全景 | **V** で武装を隠し、**B** で装甲と骨格を切替。**G / 目標画** で最初の格納庫画と照合する。左が目標画、右がリアルタイム 3D。中央の線をドラッグ、比較中も **K** で機体変更。終了すると元の視点と再生状態に戻る |
+| 2〜6 | 主射撃、格闘、腰部、背部、フィン。ドラッグで回転、ホイールかピンチで拡大。**R** で視点を戻す |
+| 7 背面 | 静止から上昇して着地。**J / 新姿勢・旧姿勢** で同じ機体と時刻のまま v1.17 の垂直姿勢と比較。**C** またはスペースで停止し、バーで前後に送れる |
+| 8 連動 | 中距離の内側ポッド 4 発、左右の腰部 4 発、外側ポッド 4 発。時間を 0.49 倍で再生 |
+
+**操縦時** は従来どおり **O** で連動を切り替える。ロック中に連射を続けると、30 m 以下は腰部、30 m を超えて 72 m 未満で背部と腰部、72 m 以上でフィンが連動する。初弾で固定した相手を追う。途中で連動を切ると未開始の組を止め、開始済みの組は飛び切る。近接、チャージ、移動、EN の入力は従来どおり。操縦中の K は姿勢比較、J はチャージ切替。
+
+直接開く場合は [S 型](motion.html?skin=118)、[飛行型](motion.html?skin=117)、[旧型](motion.html?skin=116)。[飛行型と従来の垂直姿勢](motion.html?skin=117&pose=117&free=1) と [新姿勢](motion.html?skin=117&free=1) を比較できる。型を変えても連動の仕様は共通。格納庫の整備とモーションラボでは従来の骨格を維持。
+
+### ビルドと再現
+
+Node.js、Python 3、npm の環境で `npm install` と `python build.py` を実行する。出力した HTML はどれも単体で動く。ブラウザ検証には Python の Playwright と WebGL 2 対応 Chromium を使用。必要なら環境変数 `CHROME` で実行ファイルを指定する。
+
+```sh
+node test/frame-s.js
+node test/range.js
+node test/kit.js
+node test/strike-reach.js
+node test/pulse.js
+python test/fitting.py
+python test/lab-offline.py
+python build.py --flight-glb
+```
+
+動画と静止画を作り直す場合は空の出力先を使う。テスト用の `../run118`、`../hero118` は中断後の再開用に既存フレームを再利用する。映像編集には FFmpeg、NumPy、Noto Sans CJK JP と DejaVu Sans が必要。
+
+```sh
+python test/still-s.py
+python test/capture-s.py
+TAPE=lift OUT=../sound118/lift python test/audio-lab.py
+TAPE=cross OUT=../sound118/cross python test/audio-lab.py
+python test/package-s.py
+python build.py
+```
+
+以下は各版で追加した内容の記録。操作や初期状態は上の v1.18.0 を参照。
 
 ## v1.17.0　AT–12 L の飛行外装と武装
 

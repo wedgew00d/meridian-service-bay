@@ -6,11 +6,11 @@ const lab={};
 const {rangeState,rangeAdvance,rangeStep,actionTape,skyTape,relayTape,fanTape,inertiaTape,at12Profile,createBiped,pulseSocket,attachKit,flyPoint,armMount,hipMount,wingMount,podMount,hiltMount,gunPoint}=vm.runInNewContext(src+'\n'+hand+'\n;({rangeState,rangeAdvance,rangeStep,actionTape,skyTape,relayTape,fanTape,inertiaTape,at12Profile,createBiped,pulseSocket,attachKit,flyPoint,armMount,hipMount,wingMount,podMount,hiltMount,gunPoint})',{T,lab});
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const v=(x,y,z)=>new T.Vector3(x,y,z);
-for(const ratio of [1,1.16]){
- const rig=lab.rig=createBiped(T,at12Profile(ratio));
+for(const slim of [false,true])for(const ratio of [1,1.16]){
+ const rig=lab.rig=createBiped(T,at12Profile(ratio,slim));
  for(const tape of [relayTape,fanTape,actionTape,skyTape,inertiaTape]){
   const make=()=>{
-   const p=rangeState(rig.profile.scale,0);p.autoFocus=true;p.socket=pulseSocket;return p;
+   const p=rangeState(rig.profile.scale,0,slim);p.autoFocus=true;p.socket=pulseSocket;return p;
   };
   const p=make(),old=make();attachKit(p);
   let checks=0,maxGap=0,lowest=Infinity;
@@ -45,6 +45,6 @@ for(const ratio of [1,1.16]){
   assert.equal(p.combat.beamHits,old.combat.beamHits);
   assert.equal(emitted.size,p.combat.auxShots);
   assert(lowest>0);
-  console.log(tape.name,ratio,'checks',checks,'max gap',maxGap.toFixed(6),'low',lowest.toFixed(2),'hits',p.combat.hits,p.combat.auxHits);
+  console.log(rig.profile.id,tape.name,ratio,'checks',checks,'max gap',maxGap.toFixed(6),'low',lowest.toFixed(2),'hits',p.combat.hits,p.combat.auxHits);
  }
 }

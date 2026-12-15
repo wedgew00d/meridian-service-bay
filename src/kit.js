@@ -16,7 +16,7 @@ function kitFrame(p){
 }
 function attachKit(p){
  p.kit={spin:0,rpm:0,open:0,fan:0,bays:[0,0],side:0,stow:0,dir:null,
-  from:null,stroke:0,wrist:null,charge:0,near:-10,lit:[-10,-10]};
+  from:null,stroke:0,wrist:null,charge:0,near:-10,waistLock:-1,lit:[-10,-10]};
  p.kitStep=driveKit;
  p.fireSocket=gunPoint;p.edgeSocket=edgePoint;
  p.auxSocket=hipPoint;p.backSocket=wingPoint;
@@ -32,7 +32,9 @@ function driveKit(p,dt){
  k.charge=ray?1:c;
  k.open=slew(k.open,ray?1:.55*gaitEase((c-.38)/.56),dt*(ray?9:4.7));
  k.stow=slew(k.stow,f.blade||f.kind==='blade'&&f.wasHeld?1:0,dt*8);
- k.side=slew(k.side,mayLink&&near<=32||t-k.near<.25?1:0,dt*7);
+ if(f.hipFollow&&f.support)k.waistLock=f.hipFollow.id;
+ else if(t-k.near>.25)k.waistLock=-1;
+ k.side=slew(k.side,mayLink&&near<=32||k.waistLock>=0?1:0,dt*7);
  // Preload the covers during spin-up. Each of the two groups has its own
  // hinge; queued shots still animate after release or a manual lock change.
  let fan=mayLink&&near>=fanRange;
@@ -94,13 +96,18 @@ function edgePoint(p,b,z,release){
 }
 function hipMount(p,s,r){
  const k=p.kit,slide=gaitEase(k.side);
- const pos=V(s*(1.774+.735*slide),6.739+lab.rig.profile.dy,.19+.43*slide).applyMatrix4(r.transforms.pelvis);
+ const pos=V(s*(1.774+1.188*slide),6.739+lab.rig.profile.dy+.135*slide,.19+.43*slide).applyMatrix4(r.transforms.pelvis);
  const rest=new T.Quaternion().setFromRotationMatrix(r.transforms.pelvis)
   .multiply(new T.Quaternion().setFromEuler(new T.Euler(.364,s*.231,0,'YXZ')));
- if(slide&&p.focus>=0){
-  const d=partVector(p,dronePoint(p,p.focus)).sub(pos).normalize();
+ const aim=k.waistLock>=0?k.waistLock:p.focus;
+ if(slide&&aim>=0){
+  const d=partVector(p,dronePoint(p,aim)).sub(pos).normalize();
   rest.slerp(new T.Quaternion().setFromUnitVectors(V(0,0,1),d),slide);
  }
+ // Independent slide strokes. At birth the shell and flash still coincide.
+ const age=gaitSat((p.time-k.lit[s>0?1:0])/.114);
+ const recoil=.31*Math.sin(Math.PI*Math.sqrt(age));
+ pos.copy(kitAxial(pos,rest,-recoil));
  return {pos,rot:rest,tip:kitAxial(pos,rest,1.49)};
 }
 function hipPoint(p,s,r=kitFrame(p)){
@@ -111,9 +118,10 @@ function upperBase(r,s,x,y,z){
 }
 function wingMount(p,s,r,lane){
  const fan=gaitEase(p.kit.fan),dir=lane-1;
+ const ascent=gaitEase(p.dynamics.line||0)*gaitEase(p.y/4)*(1-fan);
  const pos=upperBase(r,s,2.21,10.14+.255*dir,-2.48+.054*dir);
- const sweep=1.31-1.35*fan-(p.fitHangar?.144:0);
- const pitch=.048+dir*(.083+.381*fan);
+ const sweep=1.31-1.35*fan-(.727+.11*gaitSat((p.dynamics.lineV??p.vy)/24))*ascent-(p.fitHangar?.144:0);
+ const pitch=.048+dir*(.083+.381*fan+.088*ascent)+(.102+.186*gaitSat((p.dynamics.lineV??p.vy)/24))*ascent;
  const rot=new T.Quaternion().setFromRotationMatrix(r.transforms.waist)
   .multiply(new T.Quaternion().setFromEuler(new T.Euler(0,s*sweep,s*pitch,'YXZ')));
  const tip=V(5.34*s,.164,0).applyQuaternion(rot).add(pos);

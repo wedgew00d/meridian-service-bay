@@ -36,8 +36,11 @@ src='''async ()=>{
 }'''
 travel=os.getenv('TAPE')=='inertia'
 tape=os.getenv('TAPE','action')
-assert tape in ('inertia','action','relay','fan')
-src=src.replace('actionTape(tick++)',tape+'Tape(tick++)')
+assert tape in ('inertia','action','relay','fan','lift','cross')
+if tape in ('lift','cross'):
+ env=P('src/fitting.js').read_text().split('const fitting=')[0]
+ src=src.replace('const pil=rangeState()',env+'const pil=rangeState()')
+src=src.replace('actionTape(tick++)' ,tape+'Tape(tick++)')
 with sync_playwright() as p:
  b=p.chromium.launch(executable_path=os.getenv("CHROME","/tmp/chromium"),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader'])
  page=b.new_page(viewport={'width':400,'height':225})

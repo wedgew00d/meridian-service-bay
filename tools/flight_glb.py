@@ -22,7 +22,7 @@ def export(html):
              return btoa(s)
             }""",i))
         assert data[:4]==b'glTF' and len(data)==int.from_bytes(data[8:12],'little')==info['bytes']
-        out=Path('model/Meridian-AT12-v1170.glb')
+        out=Path('model/Meridian-AT12-v1180.glb')
         out.parent.mkdir(exist_ok=True)
         out.write_bytes(data)
         print(out,info,flush=True)
