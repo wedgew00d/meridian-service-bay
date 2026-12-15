@@ -14,7 +14,7 @@ function defenceState(units,t){
  return {hp:hullCap,shield:screenCap,regen:false,down:-10,
   pilots:units.map((u,i)=>rivalState(i,t,u.life)),
   warning:null,bolts:[],events:[],next:t+1.16,serial:0,lead:0,
-  lastCue:-10,lastLaunch:-10,lastHit:-10,lastOff:-10,lastFull:-10,lastCut:-10,lastStop:-10,
+  lastHot:-10,lastCue:-10,lastLaunch:-10,lastHit:-10,lastOff:-10,lastFull:-10,lastCut:-10,lastStop:-10,
   hitDir:1,cutCount:0,cutBolts:0,contacts:0,evades:0,stops:0,volleys:0,stepSerial:0};
 }
 function rivalPoint(p,id,t){
@@ -112,7 +112,8 @@ function flarePair(p,w,muzzle){
  if(!muzzle){d.volleys++;d.lastLaunch=t}
  for(const side of [-1,1]){
   const origin=muzzle?{...muzzle}:{x:q.x+nx*side*2.3+dx/L,y:q.y+.25,z:q.z+nz*side*2.3+dz/L};
-  const arc=side*Math.min(8,3.4+L*.077),rise=side>0?4.55:2.8;
+  const arc=side*(w.echo?Math.min(12,6.6+L*.11):Math.min(8,3.4+L*.077));
+  const rise=w.echo?(side>0?1.32:.55):(side>0?4.55:2.8);
   const b={...origin,origin,goal:{...a},side,nx,nz,arc,rise,birth:t,duration,
    owner:w.id,guided:!w.cut,cut:w.cut?t:-10,end:0,path:[{...origin,t}],
    vx:(a.x-origin.x)/duration,vy:(a.y-origin.y)/duration,vz:(a.z-origin.z)/duration};

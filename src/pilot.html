@@ -412,6 +412,9 @@
  font:700 11px/1 monospace;letter-spacing:.04em;
 }
 #aceHud .aceName{display:flex;align-items:center;gap:7px;color:#ffdedb;font:800 13px/1.1 Arial;letter-spacing:.14em;margin-bottom:2px}
+#aceHud.overdrive{border-color:#ff9625;box-shadow:inset 3px 0 #ff9829,inset 18px 0 24px #fa56231c}
+#aceHud.overdrive .aceName{color:#ffca75}
+#aceHud.overdrive .aceName svg{fill:#ff9625}
 #aceHud .aceName svg{width:23px;height:16px;fill:#ff5463}
 #aceState{margin-left:auto;font:700 11px/1.2 system-ui;color:#ffb5a6;letter-spacing:.06em}
 #aceHud.opening #aceState{color:#79ffdf}
@@ -493,6 +496,14 @@
 @media (min-width:500px) and (max-height:365px){
  #cockpit.field.ace #kiteRack.expanded{grid-template-columns:repeat(5,max-content)}
 }
+/* Keep the range and release cue above the horizontal EN/charge strip.
+   Only move the text. The brackets stay on the projected chest. */
+@media(min-width:661px){
+ #cockpit.ace #kiteScope .readout{bottom:max(-9px,calc(var(--scope-foot) - 100dvh + var(--b) + 117px))}
+}
+@media(max-height:550px){
+ #cockpit.ace #kiteName{display:none}
+}
 #cockpit.ace #kiteScope.tight #pulseHit{top:52%;left:calc(100% + 3px);transform:translateY(-50%)}
 #cockpit.ace:has(#aceEnd:not([hidden])) :is(#kiteRack,.pad,.track,.read,#courseBox){opacity:.24;pointer-events:none}
 @media(max-width:660px) and (max-height:490px){
@@ -535,7 +546,7 @@
 }
 </style>
 <section id="cockpit" hidden aria-label="AT-12 操縦">
- <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.22.1</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="rival">一騎打ち　CARMINE</option><option value="duel">模擬戦　敵AI ON</option><option value="field">撃破演習　208 m</option><option value="training">無限訓練　208 m</option><option value="rivalDemo">一騎打ち実演　8</option><option value="dodge">回避実演　6</option><option value="guard">シールド実演　7</option><option value="replay">撃破実演　4</option><option value="burn">照射実演　5</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
+ <div class="pbrand"><svg viewBox="0 0 36 40"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg><div><small>MERIDIAN　 /　 1.23.0</small><strong class="courseSelect"><span id="pilotTitle">FLIGHT DECK</span><select id="pilotCourse" aria-label="コースを選んで初期位置から再開" title="コース切替　B"><option value="rival">一騎打ち　空中戦</option><option value="classic">一騎打ち　従来AI</option><option value="duel">模擬戦　敵AI ON</option><option value="field">撃破演習　208 m</option><option value="training">無限訓練　208 m</option><option value="rivalDemo">一騎打ち実演　8</option><option value="compare">同じ入力でAI比較　0</option><option value="dodge">回避実演　6</option><option value="guard">シールド実演　7</option><option value="replay">撃破実演　4</option><option value="burn">照射実演　5</option><option value="lane">直線コース　18.8 m</option></select></strong></div></div>
  <div id="courseBox"><div class="map"><div id="radarUnit"></div><i id="blip0"></i><i id="blip1"></i><i id="blip2"></i></div><div><small id="drillScore">FD / 208 M</small><output id="course"></output></div></div>
  <span class="kitePick" id="pick0" hidden aria-hidden="true"><b>KITE 01</b></span>
  <span class="kitePick" id="pick1" hidden aria-hidden="true"><b>KITE 02</b></span>
@@ -555,7 +566,7 @@
   <button id="pilotDemo" data-action="demo" title="実演　I　8 一騎打ち / 6 回避 / 7 防御 / 4 撃破 / 5 照射 / 1 格闘 / 2 機動　操作で操縦に戻る" aria-pressed="false"><span id="demoLabel">実演</span><kbd>I</kbd></button>
  </div>
  <div id="aceHud" hidden>
-  <div class="aceName"><svg viewBox="0 0 32 20" aria-hidden="true"><path d="M0 0l12 5 4 9 4-9 12-5-10 11-6 9-6-9Z M12 1h8l-4 9Z"/></svg>CARMINE<b id="aceState"></b></div>
+  <div class="aceName"><svg viewBox="0 0 32 20" aria-hidden="true"><path d="M0 0l12 5 4 9 4-9 12-5-10 11-6 9-6-9Z M12 1h8l-4 9Z"/></svg><span id="aceCall">CARMINE</span><b id="aceState"></b></div>
   <div id="aceSH"><span>SH</span><i></i><b></b></div>
   <div id="aceHP"><span>HP</span><i></i><b></b></div>
   <div id="aceEN"><span>EN</span><i></i><b></b></div>

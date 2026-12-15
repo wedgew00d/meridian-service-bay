@@ -121,11 +121,13 @@ function syncDuelHUD(p,label){
  if(cue.hidden)return;
  cue.classList.toggle('safe',id<0);
  if(id>=0){
-  const a=shot||dronePoint(p,id);
+  // A new warning can overlap the previous pair travelling behind us.
+  // The text, bearing and progress must all refer to the same danger.
+  const a=warn?dronePoint(p,id):shot;
   const bearing=arcDelta(Math.atan2(a.x-p.x,a.z-p.z)-p.camYaw);
   const side=Math.abs(bearing)<.56?'':Math.abs(bearing)>2.27?'背後 ':bearing>0?'左 ':'右 ';
   const ratio=warn?(t-w.birth)/(w.duration||cueSeconds):(t-shot.birth)/shot.duration;
-  label('cueText',side+(warn?(w.kind==='ray'?'照射警戒':w.kind==='slash'?'斬撃警戒':'捕捉中'):'誘導中'));
+  label('cueText',side+(warn?(w.kind==='ray'?'照射警戒':w.kind==='slash'?'斬撃警戒':w.echo?'第二波':'捕捉中'):'誘導中'));
   label('cueTip',pilotPad.name?'L1 ステップ':matchMedia('(pointer:coarse)').matches?'ステップ':'Z ステップ');
   cue.style.setProperty('--progress',String(warn?gaitSat(ratio):1-gaitSat(ratio)));
  }else{

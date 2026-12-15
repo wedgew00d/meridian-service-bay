@@ -223,7 +223,9 @@ function syncKiteHUD(p){
  scope.classList.toggle('tight',!!p.ace&&(top-size*.5<136||innerHeight<420));
  scope.style.setProperty('--bearing',dir<0?'180deg':'0deg');
  scope.style.left=Math.max(36,Math.min(innerWidth-36,left))+'px';
- scope.style.top=Math.max(68,Math.min(innerHeight-(p.arena?82:62),top))+'px';
+ const y=Math.max(68,Math.min(innerHeight-(p.arena?82:62),top));
+ scope.style.top=y+'px';
+ if(p.ace)scope.style.setProperty('--scope-foot',(y+size*.5)+'px');
  scope.style.width=size+'px';
  label($('kiteName'),p.ace?rivalName:kiteNames[p.focus]);
  label($('kiteMeters'),kiteRange(p).toFixed(1)+' m');

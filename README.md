@@ -1,16 +1,38 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.22.1　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
+**v1.23.0　2026-12-15**　WebGL 2、Three.js r170。オリジナルの環境表現デモ。
 
 同梱の `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
 
+## v1.23.0　CARMINE の戦術 AI と空中戦
+
+[一騎打ちを始める](motion.html)　·　[対戦実演](replay.html?demo=rival)　·　[空中戦の動画](media/Meridian-v1230.mp4)　·　[従来 AI に挑む](motion.html?ai=base)
+
+[![第二波が届く直前、甲板の上空で CARMINE に斬り込む](media/air/000.webp)](replay.html?demo=rival)
+
+**近づく速度で相手の出方が変わります。** 一気に間合いを詰めると、CARMINE は斜め後ろへ跳びながら撃ち返します。遠くへ離れた時や高く上昇した時は、ブーストと慣性ジャンプで追ってきます。敵の EN が少なければ、着地して回復する間に追いつけます。
+
+- 最初の連弾をステップでかわしたら、次の予告に注目。「第二波」と高い三連音が出たら、もう一度ステップ。先に誘導を切った弾は曲がり直しません。
+- 敵の本体 HP が 60 以下になると **CARMINE II（限界駆動）** に移行。背部フィンが開き、先端に橙色の光跡が残ります。攻めの間隔が短くなっても、照射と突進斬りの後には「反撃の隙」が残ります。
+- おすすめは突進斬りの予告中に横ステップしてすぐ跳躍し、軌道の上へ抜ける動き。こちらのチャージが満タンなら、接近してボタンを離すと溜め斬りで反撃できます。
+
+| 操作 | 内容 |
+| --- | --- |
+| 8 ／ 対戦実演 | 約 18 秒のループ。約 8 秒で空中の攻防、9.4 秒で限界駆動、約 13 秒で突進斬りを回避 |
+| C → 0 ／ 左上の「同じ入力でAI比較」 | 実演を止めて、同じ時点で新旧 AI を切り替え。再び C で再開 |
+| 操縦へ | 実演の途中から自分で操作。戦いの続きから遊べます |
+| 左上の「一騎打ち　従来AI」 | v1.22.1 の意思決定に戻して開戦 |
+| R ／ 再戦 | 同じ相手と最初からもう一度。決着後は DS4 の × でも再戦可能 |
+
+同じ自機入力で [新 AI](replay.html?demo=rival) と [従来 AI](replay.html?demo=rival&ai=compare) を比較できます。[v1.22.1 の実演そのもの](replay.html?demo=rival&ai=base) では両機とも従来版の動きから始まります。9 は衝撃表現、G は演出量、M は音の切り替えです。S 型、脚長 +16%、連動射撃 ON が初期値です。
+
 ## v1.22.1　ライバル機の爆散
 
-[一騎打ち](motion.html)　·　[撃破までの実演](replay.html?demo=rival)　·　[撃破シーンの動画](media/Meridian-v1221.mp4)　·　[v1.22.0 の爆発と比較](replay.html?demo=rival&blast=base)
+[一騎打ち](motion.html?ai=base)　·　[撃破までの実演](replay.html?demo=rival&ai=base)　·　[撃破シーンの動画](media/Meridian-v1221.mp4)　·　[v1.22.0 の爆発と比較](replay.html?demo=rival&ai=base&blast=base)
 
-[![爆散する CARMINE と、甲板を走る衝撃波](media/burst/000.webp)](replay.html?demo=rival)
+[![爆散する CARMINE と、甲板を走る衝撃波](media/burst/000.webp)](replay.html?demo=rival&ai=base)
 
 「8」または「対戦実演」で再生し、約 14 秒からの爆散を確認できます。最後の斬撃で飛ばされた機体から背部フィン 6 枚と外装 4 個が分離。最初の閃光から少し遅れて甲板を衝撃波が走り、熱い装甲片が落ちて跳ねます。カメラは爆心を追い、勝利表示は火球が開いてから出ます。
 
@@ -20,9 +42,9 @@
 
 ## v1.22.0　戦闘の手応え・ヒット演出の強化
 
-[一騎打ちを始める](motion.html)　·　[実演を見る](replay.html?demo=rival&blast=base)　·　[音声付きの抜粋](media/Meridian-v1220.mp4)　·　[従来の反応で試す](motion.html?impact=0)
+[一騎打ちを始める](motion.html?ai=base)　·　[実演を見る](replay.html?demo=rival&ai=base&blast=base)　·　[音声付きの抜粋](media/Meridian-v1220.mp4)　·　[従来の反応で試す](motion.html?impact=0)
 
-[![溜め斬りを受けた CARMINE の装甲から赤い六角形が剥がれる](media/impact/000.webp)](motion.html)
+[![溜め斬りを受けた CARMINE の装甲から赤い六角形が剥がれる](media/impact/000.webp)](motion.html?ai=base)
 
 CARMINE との一騎打ちで、シールドで受けた時と本体まで通った時の差を見られます。青が自機、赤が相手です。シールドが切れると装甲に沿っていた六角形が散り、本体を斬ると高温の傷が残って冷えていきます。傷は見た目の変化で、装備の性能は変わりません。
 
@@ -36,9 +58,9 @@ S 型、脚長 +16%、連動射撃 ON が初期値です。KITE 模擬戦、撃�
 
 ## v1.21.0　ライバル機との一騎打ち
 
-[一騎打ちを始める](motion.html)　·　[実演を見る](replay.html?demo=rival)　·　[音声付き動画](media/Meridian-v1210.mp4)　·　[KITE 模擬戦](motion.html?course=duel)
+[一騎打ちを始める](motion.html?ai=base)　·　[実演を見る](replay.html?demo=rival&ai=base)　·　[音声付き動画](media/Meridian-v1210.mp4)　·　[KITE 模擬戦](motion.html?course=duel)
 
-[![白い AT–12 S が黒と赤の CARMINE の横を抜ける](media/rival/000.webp)](motion.html)
+[![白い AT–12 S が黒と赤の CARMINE の横を抜ける](media/rival/000.webp)](motion.html?ai=base)
 
 `motion.html` を開くと、AT–12 S（脚長 +16%、連動 ON）で黒と赤の **CARMINE** に挑める。左上のコース名から KITE 模擬戦、撃破演習、無限訓練に戻れる。装備の比較や連動の切り替えは一騎打ちの「設定」から。
 

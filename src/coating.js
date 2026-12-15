@@ -37,6 +37,9 @@ uniform sampler2D outlineMap,scores;
 uniform highp sampler3D shellField;
 uniform float useLevel,strip,diagnostic,stableEdge,edgeAA,cinema;
 uniform mat4 inRestPose;
+#ifdef CARMINE
+uniform vec2 aceHeat; // overdrive envelope, moving ignition front
+#endif
 uniform vec3 guardPulse; // gain, depleted, recharge age
 uniform vec4 guardA,guardB;
 uniform float breachAge,scarCount;
@@ -477,6 +480,14 @@ void main(){
  float sill=pow(1.-abs(dot(N,V)),3.);
  c+=vec3(.26,.006,.016)*sill*(.35+.65*painted);
  c+=vec3(.085,.006,.003)*painted*max(.0,base.r-base.g);
+ if(aceHeat.x>0.){
+  float edge=clamp(sill+max(0.,base.r-base.g)*.67,0.,1.);
+  float core=(code>=20.?code-20.:code);
+  float strip=step(3.,core)*step(core,9.);
+  float scan=1.-smoothstep(.15,1.28,abs(link.y-aceHeat.y));
+  c+=aceHeat.x*(vec3(.68,.051,.008)*edge*(.48+.63*painted)
+    +vec3(2.8,1.02,.17)*strip+vec3(1.57,.31,.075)*scan*(.21+edge));
+ }
  #endif
  if(scarCount>0.&&!accessory)c=scarFinish(c,max(painted,decal));
  if(guardPulse.x>0.&&!accessory)c=guardFinish(c,st,max(painted,decal),e);

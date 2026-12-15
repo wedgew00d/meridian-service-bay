@@ -178,6 +178,9 @@ function motionSound(ctx,master,reverb,noise){
     const prev=notice[k];notice[k]=d[k];
     return d[k]!==prev&&flight.time-d[k]<.12;
    };
+   if(fresh('lastHot')){
+    edge(screenTone,now,114,542,.20,.41);edge(hullTone,now+.13,1760,231,.26,.43);
+   }
    if(fresh('lastCue')){
     // Warn by ear as well as colour. The rising charge and short
     // descending slash have different contours from the paired bolts.
@@ -185,6 +188,8 @@ function motionSound(ctx,master,reverb,noise){
      edge(radar,now,382,935,.132,.37);edge(radar,now+.38,819,1580,.12,.49);
     }else if(d.warning?.kind==='slash'){
      edge(radar,now,1160,654,.142,.137);edge(radar,now+.132,921,474,.143,.176);
+    }else if(d.warning?.echo){
+     for(const n of [0,.11,.22])edge(radar,now+n,942,1360,.112,.086);
     }else{
      edge(radar,now,625,880,.132,.148);edge(radar,now+.157,810,1130,.125,.159);
     }

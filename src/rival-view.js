@@ -1,7 +1,7 @@
 // Shared vertex buffers. Only the articulation, finish, scope and hit clocks
 // are private. The opponent is parented to the moving world, not the player.
 function buildRival(world){
- const u={...uniforms,...scarUniforms(),inRestPose:{value:new T.Matrix4()},guardA:{value:new T.Vector4()},
+ const u={...uniforms,...scarUniforms(),aceHeat:{value:new T.Vector2()},inRestPose:{value:new T.Matrix4()},guardA:{value:new T.Vector4()},
   guardB:{value:new T.Vector4()},guardPulse:{value:new T.Vector3()}};
  const mat=new T.ShaderMaterial({uniforms:u,defines:{CARMINE:1},vertexShader:metalFinish.vertexShader,
   fragmentShader:metalFinish.fragmentShader,side:T.DoubleSide});
@@ -28,6 +28,10 @@ function buildRival(world){
  const scatter=makeRivalDebris(root,kit);
  function sync(p){
   const a=p.ace,e=a.unit,t=p.time;
+  const s=e.cpu.plan;
+  const age=s?.hot>=0?t-s.hot:-1;
+  u.aceHeat.value.set(age>=0?gaitEase(age/.25)*(1+.11*Math.sin(age*11)):0,
+   age>=0&&age<.68?-2+age*26:-15);
   const burst=fullBurst(p)&&a.burst;
   const whole=!burst&&(a.result!=='win'||t-a.finish<.56);
   body.visible=contact.visible=whole;
@@ -53,12 +57,13 @@ function drawRival(p,add,fx){
  const a=p.ace,e=a.unit,t=p.time,d=p.duel,w=d.warning,f=e.combat;
  const red=[4.2,.022,.068],amber=[4.6,.65,.08],hot=[5.4,1.13,.71],cool=[.35,.27,.59],gain=fx?1:.5;
  if(a.result==='win'&&t-a.finish>.55)return;
+ const plan=e.cpu.plan,heat=plan?.hot>=0?gaitEase((t-plan.hot)/.25):0;
  const c=kitFrame(e),at=aceMuzzle(e),q=cockpitCenter(e);
  if(w){
   const u=gaitSat((t-w.birth)/w.duration),ray=w.kind==='ray',blade=w.kind==='slash';
   const point=blade?flyPoint(e,hiltMount(e,c).tip):at;
   const focus=w.aim||cockpitCenter(p),dx=focus.x-point.x,dz=focus.z-point.z,L=Math.hypot(dx,dz)||1;
-  const col=w.cut?cool:blade?amber:red;
+  const col=w.cut?cool:blade||w.echo?amber:red;
   const intensity=(.52+.54*u)*(.95+.05*Math.sin(t*35));
   add(point,point,2+u*(ray?5:2),1,col,intensity);
   add(point,point,.6+u,1,hot,intensity*1.25);
@@ -87,6 +92,17 @@ function drawRival(p,add,fx){
    if(pulse>=0&&pulse<1)add(b.origin,b.end,1+7*pulse,40+pulse,amber,gain*(1-pulse)*1.1);
   }
  }
+ // The angled blade follows the real world-space stroke even after
+ // CARMINE has pivoted away. No connecting lines between separate swings.
+ if(plan){
+  for(let n=2;n<f.ribbon.length;n+=2){
+   const h=f.ribbon[n],prev=f.ribbon[n-2],age=t-h.t;
+   if(h.id!==prev.id||age>.18)continue;
+   const k=(1-age/.18)**2*h.intensity*gain;
+   add(prev.tip,h.tip,.19+age*2,-.5,heat?amber:red,1.6*k);
+   add(h.base,h.tip,.28,-.5,red,.47*k);
+  }
+ }
  const sw=f.ribbon.at(-1);
  if(f.blade&&sw){
   add(sw.base,sw.tip,1.41,-.5,red,.94*sw.intensity);
@@ -94,10 +110,29 @@ function drawRival(p,add,fx){
   add(sw.tip,sw.tip,2.55,1,red,sw.intensity);
  }
  // Readable red thruster pairs, with independent fixed-tick afterimages.
+ if(heat&&a.result!=='win'){
+  const flare=Math.exp(-5*Math.max(0,t-plan.hot-.19));
+  for(const side of [-1,1])for(const lane of [0,1,2]){
+   const mount=wingMount(e,side,c,lane);
+   const end=flyPoint(e,mount.tip),start=flyPoint(e,mount.pos);
+   add(start,end,.129,-.5,amber,heat*(.65+flare*1.74));
+   add(end,end,.92+1.1*flare,1,hot,heat*(.61+flare)*gain);
+  }
+  if(fx)for(let j=1;j<plan.wakes.length;j++){
+   const h=plan.wakes[j],k=(1-(t-h.birth)/.245)**2*h.strength;
+   for(let n=0;n<2;n++)add(plan.wakes[j-1].tips[n],h.tips[n],.28*k+.035,-.5,amber,1.2*k);
+  }
+ }
  const level=.06+e.vent*.7+e.streak*.56;
  for(const side of [-1,1]){
   const origin=flyPoint(e,V(side*1.59,9.8+e.rig.profile.dy,-1.79).applyMatrix4(c.transforms.waist));
   const exhaust={x:origin.x-e.vx*.117,y:origin.y-1.18-2*level-e.vy*.084,z:origin.z-e.vz*.117};
+  if(heat){
+   const tail={x:origin.x-e.vx*.192,y:origin.y-2-3*level-e.vy*.16,z:origin.z-e.vz*.192};
+   add(origin,tail,.81,-.5,red,level*heat*gain);
+   add(origin,exhaust,.31,-.5,hot,level*heat*2.3);
+   add(origin,origin,1.98,1,amber,level*.78*heat);
+  }
   add(origin,exhaust,.64,-.5,red,level*1.43);
   add(origin,origin,1.66,1,amber,level*1.31);
  }
@@ -112,7 +147,7 @@ function drawRival(p,add,fx){
  if(a.result==='win')add(q,q,2+11*(t-a.finish),1,amber,gain*(t-a.finish)*1.9);
 }
 const rivalStage={
- orbit:'旋回',evade:'ステップ',boost:'ブースト',float:'フワステ',coast:'慣性跳躍',
+ cross:'上昇旋回',pursuit:'急接近',peel:'離脱',dive:'急降下',cool:'EN回復',orbit:'旋回',evade:'ステップ',boost:'ブースト',float:'フワステ',coast:'慣性跳躍',
  close:'接近',withdraw:'後退',broken:'SH BREAK',recover:'反撃の隙',salvo:'連弾',
  slash:'斬撃準備',strike:'突進斬り',ray:'収束中',down:'停止',victory:'戦闘終了'
 };
@@ -129,7 +164,11 @@ function syncRivalHUD(p,label){
  }
  const opening=rivalOpening(p);
  bar.classList.toggle('opening',opening);
- const state=a.beam&&p.time-a.beam.birth<.47?'照射':rivalStage[a.stage];
+ const plan=e.cpu.plan,hot=plan?.hot>=0;
+ bar.classList.toggle('overdrive',hot);
+ label('aceCall',hot?'CARMINE  II':plan?'CARMINE':'CARMINE  旧');
+ const state=p.duel.warning?.echo?'第二波':a.beam&&p.time-a.beam.birth<.47?'照射':
+  hot&&p.time-plan.hot<.69&&!p.duel.warning&&!opening&&!a.result?'限界駆動':rivalStage[a.stage];
  label('aceState',state);
  if(!end.hidden){
   const loss=a.result==='loss';

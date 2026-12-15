@@ -1400,6 +1400,7 @@ function rangePose(p,dt,omega){
   lateral:strafe,forward:drive,climb:p.air?gaitSat(p.vy/18):0};
  verticalLine(p,dt,cmd,targets,body);
  loadTransfer(p,dt,cmd,targets,body,boost);
+ if(p.cpu?.plan)carminePose(p,dt,cmd,targets,body);
  // The longer S links amplify the tips in fast, grounded reversals.
  // Regulate only the unplanted pads and free arms. Never delay a shot.
  const trim=p.slim&&dt&&!p.air&&p.glide>.05&&!p.combat.blade&&p.pose;
