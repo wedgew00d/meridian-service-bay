@@ -128,7 +128,9 @@ function tickDrill(p,dt){
   if(u.dead){
    if(t>=d.blast&&!d.burst){
     d.burst=true;a.lastBlast=t;a.beat=d.order;
-    drillEvent(a,'blast',d.blast,id,throwPoint(d,d.blast),d.seed);
+    const q=throwPoint(d,d.blast);
+    drillEvent(a,'blast',d.blast,id,q,d.seed);
+    if(p.site)siteShock(p,q,8.5,'wreck');
    }
    if(!p.mission&&t>=d.blast+rebuildTime){
     a.units[id]=newKite(u.life+1);

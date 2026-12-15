@@ -171,6 +171,7 @@ function sampleCut(p){
  const visibleBase=p.edgeSocket?p.edgeSocket(p,b,tip,release):base;
  f.ribbon.push({id:b.id,base:visibleBase,tip,t:p.time,heavy:b.heavy,
   intensity:release*(.28+.72*gaitSat(1-Math.abs(b.tick-b.hit)/(span+4)))});
+ if(p.site&&Math.abs(b.tick-b.hit)<=5)cutThroughSite(p,visibleBase,tip,b.heavy?2.1:1.2,'blade');
  if(!first)return;
  b.scored=true;
  if(d>reach+3.2||!kiteLive(p,b.target))return;
@@ -328,6 +329,7 @@ function releaseBeam(p){
    p.mission.pierced+=hits.length-1;
   }else b.target=-1;
  }
+ if(p.site)cutThroughSite(p,{x:p.x,y:p.y+7.6,z:p.z},b.exit||b.end,2.5,'beam');
  for(const {id,q} of hits){
   f.beamHits++;f.power[id]+=beamPower;
   if(p.arena)strikeKite(p,id,'beam',beamPower);
@@ -339,6 +341,7 @@ function releaseBeam(p){
 }
 // Normal motion and slide discharge share lock clearance and deck limits.
 function moveInField(p,target,dt){
+ const sx=p.x,sz=p.z;
  if(target)orbitClearance(p,target,dt);
  // A soft fence kills only the normal component. Tangential speed survives.
  for(const axis of ['x','z']){
@@ -348,6 +351,7 @@ function moveInField(p,target,dt){
   p[key]=Math.sign(p[key])*Math.min(safe,Math.abs(p[key]));
   p[axis]=Math.max(-limit,Math.min(limit,p[axis]+p[key]*dt));
  }
+ if(p.site)siteMove(p,sx,sz);
  p.v=Math.hypot(p.vx,p.vz);
 }
 // A neutral stick retains momentum throughout the discharge. Keep the exact
@@ -375,10 +379,12 @@ function advanceFlight(p,dt,quick){
  }else p.vy=Math.max(-fallLimit,p.vy-gravity*dt);
  // Limit the last few metres of upward travel only. No hover assist on release.
  if(p.vy>0)p.vy=Math.min(p.vy,Math.sqrt(2*90*Math.max(0,flightCeiling-p.y)));
+ const deck=p.site?siteFloor(p):0;
  p.y+=p.vy*dt;
  if(p.y>=flightCeiling){p.y=flightCeiling;p.vy=0}
- if(p.y<=0&&p.vy<0){
-  p.hit=Math.min(1.2,Math.abs(p.vy)/24);p.air=false;p.land=0;p.landings++;p.y=p.vy=0;
+ if(p.y<=deck&&p.vy<0){
+  p.hit=Math.min(1.2,Math.abs(p.vy)/24);p.air=false;p.land=0;p.landings++;p.y=deck;p.vy=0;
+  if(deck>0&&p.hit>.74)siteShock(p,{x:p.x,y:p.y,z:p.z},1.2,'land');
   p.arc='';p.stepOpen=false;
   if(!p.autoJet)p.carryMask=0;
   if(!quick)p.refill=Math.min(p.refill,.05);
@@ -621,7 +627,7 @@ function advanceWings(p,first=0){
   if(b.fan){
    const v=gaitSat(age/b.flight);
    at=fanPoint(p,b,v);
-   if(v>=1)wingContact(p,b,at);
+   if(v>=1)b.arrive=true;
   }else if(!b.near&&age<expand){
    const u=1-(1-age/expand)**3;
    at={x:b.start.x+u*(at.x-b.start.x),y:b.start.y+u*(at.y-b.start.y),z:b.start.z+u*(at.z-b.start.z)};
@@ -634,8 +640,16 @@ function advanceWings(p,first=0){
    const u=b.near?v:b.follow?v*(.45+.55*v):v*(.25+.75*v);
    const arc=Math.sin(v*Math.PI),fan=b.follow?arc*(1.35-.70*v):arc;
    at={x:at.x+(q.x-at.x)*u+b.sx*fan,y:at.y+(q.y-at.y)*u+b.arc*arc,z:at.z+(q.z-at.z)*u+b.sz*fan};
-   if(v>=1)wingContact(p,b,q);
+   if(v>=1)b.arrive=true;
   }
+  if(p.site&&!b.retired){
+   const o=b.at||b.start;
+   if(o){
+    const h=siteRound(p,o,at,b.near?1:3,'link');
+    if(h){b.hit=true;at={x:h.x,y:h.y,z:h.z}}
+   }
+  }
+  if(b.arrive&&!b.hit)wingContact(p,b,at);
   if(at!==b.at||!b.trail.length)b.trail.push({...at,t:p.time});
   b.at=at;
  }
@@ -661,6 +675,16 @@ function resolvePulses(p,i,dt){
    if(t>=0&&t<=1&&t<at){at=t;contact=id}
   }
   if(b.y+dy<=0&&dy<0&&-b.y/dy<at){at=-b.y/dy;contact=-1}
+  if(p.site){
+   // Start at the chassis on the first tick. A long barrel can cross the wall.
+   const guard=b.checked?null:siteRound(p,{x:p.x,y:p.y+7.5,z:p.z},b,1,'pulse');
+   b.checked=true;
+   const h=guard||siteRound(p,b,next,1,'pulse',at);
+   if(h){
+    if(guard){b.x=h.x;b.y=h.y;b.z=h.z}
+    at=guard?0:h.t;contact=-1;
+   }
+  }
   b.x+=dx*Math.min(at,1);b.y+=dy*Math.min(at,1);b.z+=dz*Math.min(at,1);
   if(at<=1){
    const hard=contact>=0&&markContact(p,contact,b);
@@ -1004,12 +1028,16 @@ function rangeTick(p,i){
  if(!step&&!quick&&!p.air&&p.v<=speed*m+.001)p.hotBrake=false;
  p.rightSpeed=-co*p.vx+si*p.vz;p.frontSpeed=si*p.vx+co*p.vz;
  p.lift=!!(p.air&&i.jumpHeld&&p.jumpAge>(p.arc==='float'?.235:.155)&&p.fuel>.003);
- if(p.impact)advanceImpact(p,i,dt);
+ if(p.impact){
+  const x=p.x,z=p.z;
+  advanceImpact(p,i,dt);
+  if(p.site&&(p.x!==x||p.z!==z))siteMove(p,x,z);
+ }
  if(p.air&&cut){
   p.lift=false;
   const q=dronePoint(p,cut.target);
   p.vy=slew(p.vy,Math.max(-23,Math.min(14,(q.y-p.y-7.6)*6)),140*dt);
-  p.y=Math.min(flightCeiling,Math.max(.01,p.y+p.vy*dt));
+  p.y=Math.min(flightCeiling,Math.max(.01,p.site?siteFloor(p):0,p.y+p.vy*dt));
  }else if(p.air)advanceFlight(p,dt,quick);
  // Keep the HUD continuous at the fixed tick where the paid burst ends.
  if(p.fuel<=0){p.linked=p.autoJet=p.sustain=false;p.carryMask=0}

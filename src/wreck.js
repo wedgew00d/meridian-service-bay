@@ -166,6 +166,7 @@ function makePlumeBatch(parent){
    if(count>=96||fade<=.002)return;
    attrs[0].setXYZW(count,x,y,z,r);attrs[1].setXYZW(count,t,heat,seed%41,fade*fx);count++;
   }
+  if(p.site)ventFacilities(p,put);
   const wide=p.mission?.wide,rows=p.arena?.scrap??p.arena?.units;
   if(rows)for(let k=0;k<rows.length&&count<96;k++){
    const d=wide?rows[rows.length-1-k]:rows[k].dead;

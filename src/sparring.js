@@ -92,6 +92,7 @@ function moveRivals(p,dt){
   r.vx+=(vx*load-r.vx)*blend;r.vz+=(vz*load-r.vz)*blend;r.vy+=(vy*load-r.vy)*blend;
   r.x=Math.max(-bound,Math.min(bound,r.x+r.vx*dt));r.z=Math.max(-depth,Math.min(depth,r.z+r.vz*dt));
   r.y=Math.max(5.6,Math.min(31,r.y+r.vy*dt));
+  if(p.site&&r.y<15.4)flyPastSite(p,r);
   r.bank+=((disabled?0:.025*side+.045*Math.sin(phase))-r.bank)*(1-Math.exp(-dt*9));
   r.stage=disabled?'reel':charging?'charge':surge?'evade':radial< -6?'close':radial>3?'retreat':'orbit';
   if(surge>0||p.mission&&t-r.entry<.69)r.tail.push({x:r.x,y:r.y,z:r.z,t});
@@ -193,7 +194,11 @@ function advanceFlares(p,dt,prev){
    b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;
   }
   const contact=flaredContact(from,b,prev,a);
-  if(contact>=0&&d.down<0){
+  const guard=p.site&&siteRound(p,from,b,2,'cover',contact>=0?contact:1,.24);
+  if(guard){
+   b.x=guard.x;b.y=guard.y;b.z=guard.z;b.end=t;
+   duelSpark(p,'floor',b,b.side);
+  }else if(contact>=0&&d.down<0){
    for(const k of ['x','y','z'])b[k]=from[k]+(b[k]-from[k])*contact;
    pilotImpact(p,b,boltPower,b.side);b.end=t;
   }else if(b.y<=0||age>b.duration+.68||d.down>=0){

@@ -30,7 +30,7 @@ with sync_playwright() as p:
           return items.every((r,i)=>r.left>=-1&&r.top>=-1&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&!items.slice(i+1).some(q=>r.left<q.right-.1&&r.right>q.left+.1&&r.top<q.bottom-.1&&r.bottom>q.top+.1));
         }""",selector)
     assert not errors,errors
-    assert page.evaluate('meridian.version')=='1.27.0'
+    assert page.evaluate('meridian.version')=='1.28.0'
     page.evaluate('meridian.select(12);meridian.style(1);meridian.service(false);meridian.setStudy("volumeOn",0);meridian.assembly("frame");meridian.equipment(1);meridian.focusAt(3.25)')
     press('Space');old=state();press('Shift+t')
     assert info()['active'] and not info()['paused'] and state()['volume']

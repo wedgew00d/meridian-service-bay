@@ -42,7 +42,7 @@ if tape in ('mission','rival','dodge','guard'):
  classic=os.getenv('AI')=='base' or os.getenv('BLAST')=='base'
  ticks=580 if tape=='mission' and os.getenv('SKYWAY')=='1' else 330 if tape=='mission' else (166 if classic else 178) if tape=='rival' else 60 if tape=='dodge' else 82
  src=src.replace('[(0,0,48)]','[(0,0,'+str(ticks)+')]').replace('rate*4.8','rate*'+str(ticks/10))
- parts='\n'.join(P('src/'+name+'.js').read_text() for name in ['arms','legs','encounter','sparring','impact','rival','mission','rig-at12','kit'])
+ parts='\n'.join(P('src/'+name+'.js').read_text() for name in ['arms','legs','encounter','sparring','impact','rival','obstacles','mission','rig-at12','kit'])
  parts+='\n'+P('src/pulse-view.js').read_text().split('// One instanced HDR pass')[0]
  src=src.replace('const pil=rangeState()',"""
  const T=window.THREE,tau=Math.PI*2,V=(...v)=>new T.Vector3(...v);

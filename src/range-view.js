@@ -42,10 +42,11 @@ function rangeCamera(p,film){
  const gunView=fx*gaitEase(p.combat.frame)*gaitEase((cam.aspect-.55)/.96);
  const maxYaw=p.mission?.gunNear??(p.focus>=0?1-gaitEase((kiteRange(p)-48)/55):0);
  const finishView=fx&&p.ace&&fullBurst(p)?gaitEase((t-p.ace.finish-.24)/.48):0;
- const yaw=y+finishView*blend*(.197-.117*portrait)+blend*gunView*(.13+.21*maxYaw)+cockpit.az*(1-blend)+blend*(.505-.19*portrait+.27*p.nearFocus+p.panBias)+crossView;
+ const free=gaitEase(p.mission?.freeSight||0)*(1-blend);
+ const yaw=y+free*(.29-.16*portrait)+finishView*blend*(.197-.117*portrait)+blend*gunView*(.13+.21*maxYaw)+cockpit.az*(1-blend)+blend*(.505-.19*portrait+.27*p.nearFocus+p.panBias)+crossView;
  const az=yaw+Math.PI;
  const transit=p.mission?.nav?gaitEase((t-p.mission.entry)/.69)*gaitEase((p.mission.distance-66)/48):0;
- const along=(1-blend)*(1.74+transit*6.15)*Math.min(1,cam.aspect*.72)+blend*(5.9-2.53*portrait);
+ const along=(1-blend)*(1.74+transit*6.15+4.82*free)*Math.min(1,cam.aspect*.72)+blend*(5.9-2.53*portrait);
  const f=p.streak,speed=gaitSat(p.v/30),rush=gaitSat((p.v-29)/29);
  const distance=18.7+3.8*high+2.55*speed+1.25*rush+blend*p.nearFocus*1.6;
  const punch=1.45*land+.45*brake;
@@ -88,6 +89,13 @@ function rangeCamera(p,film){
    const shake=p.mission?.rush&&!p.ace ? .32 : 1;
    cam.rotateX(shake*.013*Math.sin(36*t)*Math.exp(-t*9));
    cam.rotateZ(shake*.008*Math.sin(28*t)*Math.exp(-t*11));
+  }
+  if(p.site){
+   const hit=p.site.events.at(-1);
+   if(hit&&hit.kind==='ram'){
+    const a=t-hit.birth;
+    cam.rotateX(.010*Math.sin(49*a)*Math.exp(-a*15));
+   }
   }
   if(p.impact?.enabled)impactCamera(p,cam);
   const ray=p.combat.beam;

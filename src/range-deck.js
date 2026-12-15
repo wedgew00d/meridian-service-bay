@@ -322,6 +322,7 @@ function buildRange(){
  begin();tube(0,41,0,6,82,cool,3,24);
  const gate=finish('SKYWAY / next sector',horizon,gateMat);
  const dawn=buildDawn(horizon,material);
+ const facilities=buildFacilities(horizon,material);
  function resize(bound,signal,depth=bound,mission){
   const active=depth>bound&&cockpit.dawn;
   uniforms.dawnMode.value=active?1:0;
@@ -343,5 +344,5 @@ function buildRange(){
   }else uniforms.navGate.value.z=0;
   uniforms.apronEdge.value=bound;uniforms.apronSignal.value=signal;
  }
- return {yard,horizon,resize,floor,sky,kites:buildKites(horizon,material),beacons,pulses:makePulses(horizon)};
+ return {yard,horizon,resize,floor,sky,facilities,kites:buildKites(horizon,material),beacons,pulses:makePulses(horizon)};
 }

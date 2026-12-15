@@ -16,7 +16,7 @@ if os.getenv('GALLERY')=='1':frames=[175,1345,1745,3310,4140,5025,6620] if sky e
 dawn=os.getenv('DAWN')=='1'
 if dawn:
  import runpy
- frames=runpy.run_path('test/skyway-film.py')['frames']()
+ frames=runpy.run_path('test/yard-film.py' if os.getenv('YARD')=='1' else 'test/skyway-film.py')['frames']()
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROME','/tmp/chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage'])
  w,h=map(int,os.getenv('RES','768x432').split('x'))

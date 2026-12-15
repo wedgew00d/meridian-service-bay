@@ -49,7 +49,7 @@ with sync_playwright() as pw:
  gl.linkProgram=function(program){window.links++; return link.call(this,program)};""")
  p.goto(url+'?test=1&openExternalBrowser=1'+('' if sky else '&course='+course))
  js('meridian.pilot.enter()')
- assert js('meridian.version')=='1.27.0'
+ assert js('meridian.version')=='1.28.0'
  if sky:
   a=step(30);m=a['mission']
   assert a['t']==0 and m['phase']=='brief' and m['wide'] and m['total']==96
@@ -58,6 +58,10 @@ with sync_playwright() as pw:
   p.wait_for_timeout(550)
   bad=layout('brief')
   assert show('switchApron') and p.get_attribute('#switchApron','aria-pressed')=='true'
+  assert show('facilities') and m['structures']['broken']==0
+  p.tap('#facilities');assert step()['mission']['structures'] is None
+  assert 'OFF' in p.inner_text('#facilities')
+  p.tap('#facilities');assert step()['mission']['structures']['broken']==0
   p.tap('#switchApron');assert '旧' in p.inner_text('#switchApron')
   p.keyboard.press('0');assert '暁' in p.inner_text('#switchApron')
   p.keyboard.press('Enter')
@@ -76,8 +80,11 @@ with sync_playwright() as pw:
   def shot():
    return js("()=>{pilotRender();return document.getElementById('view').toDataURL('image/jpeg',.82)}")
   before=shot()
+  assert a['mission']['structures']['rams']>=1
+  totals=a['mission']['structures']
   p.keyboard.press('0');classic=shot()
   assert a['t']==step()['t'] and before!=classic
+  assert step()['mission']['structures']==totals
   p.keyboard.press('0');assert a['t']==step()['t']
   p.keyboard.press('c')
   assert str(math.ceil(a['mission']['distance']-66))+' m' in p.inner_text('#skyWaypoint')
@@ -113,13 +120,15 @@ with sync_playwright() as pw:
   js('pilotRender()')
   assert links==js('window.links'),'Unexpected late shader link'
   a=step(14);r=a['mission']['report']
-  print('03',r,flush=True)
+  print('03',r,a['mission']['structures'],flush=True)
+  assert a['mission']['structures']['rams']>=4 and a['mission']['structures']['towers']>=1
   assert r['win'] and r['best']==48 and r['kills']==96 and r['rank']=='S'
   assert show('sortieResult') and '70秒' in p.inner_text('#rankNote')
   p.wait_for_timeout(570)
   bad+=layout('report')
   p.tap('#sortieAgain');a=step()
   assert not a['demo'] and a['mission']['live']==24 and a['mission']['wrecks']==0
+  assert a['mission']['structures']['broken']==0
   for course,total in [('mission',9),('rush',18),('skyway',96)]:
    p.select_option('#sortieSelect' if show('sortieSelect') else '#pilotCourse',course)
    a=step();assert a['mission']['total']==total and a['depth']==(960 if total==96 else 320)

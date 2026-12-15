@@ -72,7 +72,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck light plume air finish optics service propulsion skyway range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival mission kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view mission-view range-view kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
+           'illumination deck light plume air finish optics service propulsion skyway facilities range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival obstacles mission kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view mission-view range-view kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -128,17 +128,17 @@ def flight_gallery(directory, stills, subject):
     return lab_body
 
 
-sky_stills = [(0, '暁光', '暁の回廊　／　夜明けの軌道ドック'),
-              (1, '出撃', 'Ａ区　／　左右に広がる編隊'),
-              (2, '縦列', 'Ｂ区　／　隊列を崩す連動射撃'),
-              (3, '巡航', '惑星を望む航路　／　Ｃ区へ'),
-              (4, '大群', 'Ｃ区　／　ゲート前の掃討戦'),
-              (5, '乱入', 'CARMINE　／　降下からの急制動'),
-              (6, '決着', 'CARMINE 撃破　／　作戦完了')]
-lab_body = flight_gallery('skyway-1270', sky_stills, '作戦 03')
+sky_stills = [(0, '突破', '防護柵を突破　／　Ａ区からＢ区へ'),
+              (1, '連鎖', 'Ａ区　／　撃墜の衝撃で柵が崩れる'),
+              (2, '照射', 'Ａ区　／　冷却塔を貫く光'),
+              (3, '巡航', '暁の回廊　／　軌道ドックを望む'),
+              (4, '加速', '最高速でＣ区へ　／　二連の防護柵'),
+              (5, '掃討', 'Ｃ区　／　48機の掃討戦'),
+              (6, '乱入', 'CARMINE　／　上空から強襲')]
+lab_body = flight_gallery('skyway-1280', sky_stills, '作戦 03')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.27.0', 'AT-12 FLIGHT DECK · v1.27.0', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.28.0', 'AT-12 FLIGHT DECK · v1.28.0', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
 assert sky_stills[0][2] in motion
 output('motion.html', motion)

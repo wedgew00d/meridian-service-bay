@@ -127,6 +127,8 @@ function motionSound(ctx,master,reverb,noise){
  const boom=voice('sine',82,.78,0,.74),debris=voice('air',530,.53,.1,.84);
  const radar=voice('sine',770,1.1,0,.44),splitTone=voice('triangle',1320,.8,.06,.45);
  const hullTone=voice('air',820,.9,.04,.42),screenTone=voice('sine',460,.72,-.06,.51);
+ const clang=voice('triangle',339,1,.07,.56),rattle=voice('air',2640,.83,-.13,.43);
+ const thump=voice('sine',101,.79,0,.42);
  let notice={};
  let lastFracture=-10,lastDetonation=-10,lastDeck=-10;
  let lastCut=null,cutAt=-10;
@@ -169,7 +171,7 @@ function motionSound(ctx,master,reverb,noise){
    firing=volley;lastShot=lastHit=0;readyTone=cutAt=-10;lastCut=null;lastAux=-10;
    lastFracture=lastDetonation=lastDeck=-10;
    notice={};
-   for(const v of [rumble,...split,punch,shear,shard,radar,splitTone,hullTone,screenTone,breach,fracture,boom,debris,...shuttle,wingRush,wingChirp,pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir,sweepAir,edgeTone,cutBass,cutPop]){
+   for(const v of [clang,rattle,thump,rumble,...split,punch,shear,shard,radar,splitTone,hullTone,screenTone,breach,fracture,boom,debris,...shuttle,wingRush,wingChirp,pulse,snap,thud,ratchet,chime,crack,bell,confirm,bass,flux,burstAir,sweepAir,edgeTone,cutBass,cutPop]){
     v.volume.cancelScheduledValues(now);v.volume.setTargetAtTime(0,now,.006);
    }
   }
@@ -257,6 +259,17 @@ function motionSound(ctx,master,reverb,noise){
    if(h.hull||h.broken){
     edge(punch,now+.013,132,h.fall?35:49,.33*h.energy,h.fall?.73:.39);
     edge(shear,now+.051,2740,324,.42*h.energy,.31);
+   }
+  }
+  if(flight?.site){
+   const h=flight.site.events.at(-1);
+   if(h&&h!==notice.yard&&flight.time-h.birth<.13){
+    notice.yard=h;
+    const distance=Math.hypot(h.x-flight.x,h.z-flight.z);
+    const g=(h.broken?1:.36)*Math.min(1,24/(distance+1));
+    edge(clang,now,h.tower?436:701,h.tower?76:223,g*.19,.25);
+    edge(rattle,now+.018,3610,h.tower?104:523,g*.69,h.broken?.47:.19);
+    if(h.broken)edge(thump,now,153,39,g*.57,h.tower?.52:.28);
    }
   }
   if(flight?.arena){

@@ -256,7 +256,10 @@ function syncKiteHUD(p){
  scope.style.width=size+'px';
  if(p.mission&&!p.ace){const u=p.arena.units[p.focus];scope.style.setProperty('--mob-health',100*u.hp/u.cap+'%')}
  label($('kiteName'),p.ace?rivalName:contactName(p,p.focus));
- label($('kiteMeters'),kiteRange(p).toFixed(1)+' m');
+ const q=p.site&&dronePoint(p,p.focus);
+ const cover=q&&siteTrace(p.site,p.x,p.y+7.6,p.z,q.x,q.y,q.z,.12);
+ scope.classList.toggle('obscured',!!cover);
+ label($('kiteMeters'),cover?'遮蔽 '+Math.ceil(cover.b.hp/cover.b.max*100)+'%':kiteRange(p).toFixed(1)+' m');
 }
 function syncDrillHUD(p){
  const a=p.arena,u=a&&p.focus>=0?a.units[p.focus]:null;

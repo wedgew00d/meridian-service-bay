@@ -512,6 +512,7 @@ function makePulses(parent){
    // round impacts so a sword hit never pays for two opaque showers.
    if(!p.impact?.enabled||!h.slash)contact(h,t,fx);
   }
+  if(p.site)facilitySparks(p,add,fx,impact);
   if(p.arena)wreckSparks(p,add,fx,impact);
   discharge(p,f,tip,fx,lamp,impact);
   drawBlade(p,f,fx,lamp,impact);

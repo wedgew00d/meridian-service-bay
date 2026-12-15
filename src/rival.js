@@ -385,6 +385,10 @@ function castAce(p,w){
  }else if(w.kind==='ray'){
   const x=aim.x-origin.x,y=aim.y-origin.y,z=aim.z-origin.z,L=Math.hypot(x,y,z)||1;
   const end={x:origin.x+x/L*180,y:origin.y+y/L*180,z:origin.z+z/L*180};
+  if(p.site){
+   const h=siteRound(p,origin,end,9,'cover',1,.76);
+   if(h){end.x=h.x;end.y=h.y;end.z=h.z}
+  }
   a.beam={birth:t,origin,end,aim,hit:false};a.beams++;
   a.expose=t+1.56;d.next=t+1.98;a.ready=a.expose+.04;
  }else{

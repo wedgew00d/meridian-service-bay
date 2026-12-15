@@ -44,7 +44,7 @@ const skyFlights=[0,1,2].map(skyFlight);
 function contactName(p,id){
  return p.mission?'KITE '+String(1+p.mission.offset+id).padStart(2,'0'):kiteNames[id];
 }
-function openMission(p,brief=true,impact=true,rush=false,wide=false){
+function openMission(p,brief=true,impact=true,rush=false,wide=false,structures=true){
  rush=rush||wide;
  const waves=wide?skyFlights:rush?rushFormations:formations;
  p.bound=wide?320:arenaLimit;p.depth=wide?480:arenaLimit;
@@ -60,6 +60,7 @@ function openMission(p,brief=true,impact=true,rush=false,wide=false){
    while(f[key].length<kiteSlots.length)f[key].push(key==='stops'||key==='flash'?-10:0);
  }
  openDrill(p);openDuel(p);
+ p.site=wide&&structures?serviceYard():null;
  if(wide)p.arena.scrap=[];
  sendFormation(p,0);
 }
@@ -153,7 +154,10 @@ function updateApproach(p,gap){
  h.drive=1-flare;h.recoil=flare*(1-depart);
  h.facing=Math.atan2(p.x-h.x,p.z-h.z)+.28*(1-flare);
  h.age=t-h.at;
- if(!h.touch&&h.age>=0)h.touch={x:h.x,y:.4,z:h.z};
+ if(!h.touch&&h.age>=0){
+  h.touch={x:h.x,y:.4,z:h.z};
+  if(p.site)siteShock(p,h.touch,14,'arrival');
+ }
  if(!h.trail.length||t-h.trail.at(-1).time>=.015){
   h.trail.push({x:h.x,y:h.y+8.2,z:h.z,sn,cs,time:t,bank:h.bank});
   while(h.trail.length>32)h.trail.shift();
@@ -168,6 +172,7 @@ function intercept(p){
  // The opponent starts its own decision timers relative to the intrusion.
  openRival(p,m.impact,true);
  const a=p.ace,e=a.unit,plan=e.cpu.plan,q=m.approach?.target??arrival(p,[[63,-12,18]])[0];
+ e.site=p.site;
  Object.assign(e,q,{air:true,vy:-5,arc:'coast'});
  selectKite(e,0,true);
  e.vx=Math.sin(e.yaw)*28;e.vz=Math.cos(e.yaw)*28;
@@ -185,6 +190,15 @@ function missionReport(p){
 }
 function missionTick(p){
  const m=p.mission,a=p.arena,d=p.duel,t=p.time;
+ if(m.wide){
+  // A freely aimed shot needs a clear lane past the right arm. Slew only
+  // the view, not the chassis or the aim. Auto handoffs keep the old camera.
+  m.freeSight=slew(m.freeSight||0,p.focus<0&&!p.autoFocus&&!m.nav?1:0,rangeStep*2.35);
+ }
+ if(p.site){
+  const list=p.site.events;
+  while(list.length&&t-list[0].birth>5.2)list.shift();
+ }
  if(a.debris&&t-a.debris.at>1.08)a.debris=null;
  if(a.scrap)while(a.scrap.length&&t-a.scrap[0].blast>21)a.scrap.shift();
  // Filter just the range-dependent shoulder offset, never the lock itself.
@@ -274,7 +288,8 @@ function missionInput(p){
 }
 function missionInfo(p){
  const m=p.mission;
- return m?{wide:m.wide,depth:(p.depth??p.bound)*2,station:m.nav?m.group+1:m.group,
+ return m?{wide:m.wide,structures:p.site?{broken:p.site.broken,towers:p.site.towers,rams:p.site.rams,
+  contact:p.site.wallHits,cover:p.site.blocked,last:p.site.events.at(-1)?.kind}:null,depth:(p.depth??p.bound)*2,station:m.nav?m.group+1:m.group,
   distance:m.distance,cruise:m.cruise,
   incoming:m.phase==='alarm'&&m.approach?{x:m.approach.x,y:m.approach.y,z:m.approach.z,brake:m.approach.age}:null,
   live:p.ace?0:p.arena.units.filter(u=>!u.dead).length,

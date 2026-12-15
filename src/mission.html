@@ -11,6 +11,10 @@
 #cockpit #sortieMenu footer #switchApron{padding:.54em .9em;min-width:8em;letter-spacing:.1em;color:#ffdc99;border-color:#ffda8e7d;background:#0e1826df}
 #cockpit #sortieMenu footer #switchApron:hover{background:#35343a}
 #cockpit #sortieMenu footer #switchApron[aria-pressed="false"]{color:var(--accent);border-color:#8dffed77}
+#cockpit #sortieMenu footer #facilities{padding:.54em .86em;min-width:7em;color:var(--accent);border-color:#6ee5cc88;letter-spacing:.05em}
+#cockpit #sortieMenu footer #facilities[aria-pressed="false"]{color:var(--dim);border-color:#8eacbe80}
+@media(max-width:490px){#sortieMenu footer:has(#facilities:not([hidden])) #briefSize{display:none}}
+#cockpit #kiteScope.obscured #kiteMeters{color:#94f4ff;background:#082432ea;border:1px solid #58d8ec;white-space:nowrap}
 #sortieMenu footer b{color:#fff;font-size:1.2em}
 #sortieMenu header svg{width:2.35em;height:2.6em;fill:var(--accent)}
 #sortieMenu header strong{font:900 1.6em/1 Arial,sans-serif;letter-spacing:.27em}
@@ -166,7 +170,7 @@
 <section id="sortieMenu" hidden aria-label="実戦ミッション">
  <header>
   <svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg>
-  <strong>MERIDIAN</strong><small>v1.27.0</small>
+  <strong>MERIDIAN</strong><small>v1.28.0</small>
   <div class="commands"><button id="sortieSound" data-action="sound">音声 OFF</button>
    <label class="pick">モード選択<select id="sortieSelect" aria-label="別のモードを選ぶ"><option value="" disabled selected>モード選択</option></select></label>
   </div>
@@ -190,7 +194,7 @@
     <path d="M30 14L34 18L30 22L26 18ZM48 22L52 26L48 30L44 26ZM66 14L70 18L66 22L62 18Z" fill="#ffae74"/>
     <path d="M31 25L41 42M48 34V46M65 25L55 42" stroke="#ffae74" stroke-dasharray="3 3"/>
    </svg>
-   <p id="skyPlan" hidden>全3区画、<b>24 → 24 → 48機</b> を掃討せよ。<br>区画間は前進を続けると高速巡航に移る。</p>
+   <p id="skyPlan" hidden>全3区画、<b>24 → 24 → 48機</b> を掃討せよ。<br><span id="skyTip">区画間は前進を続けると高速巡航に移る。</span></p>
    <p id="rushPlan" hidden>第七甲板に <b>KITE 18機</b> が進入。<br>連動射撃で散らし、照射で編隊を貫け。</p>
    <p id="classicPlan">第七甲板に敵編隊が接近中。<br>増援を含む <b>KITE 9機</b> を迎撃し、甲板を守れ。</p>
   </div>
@@ -208,7 +212,7 @@
   <div class="launch"><button id="sortieAgain" data-action="retry">再出撃 <kbd id="retryKey">R</kbd></button>
    <button data-action="brief" id="sortieBack">作戦概要へ</button></div>
  </article>
- <footer><span id="sortieDeck">MERIDIAN　 /　 DECK 07</span><button id="switchApron" type="button" hidden data-action="apron" title="甲板の新旧を切り替える　0">甲板　暁</button><i></i><strong id="briefSize">320 × 320 M</strong><i></i><b>AT–12 S</b></footer>
+ <footer><span id="sortieDeck">MERIDIAN　 /　 DECK 07</span><button id="switchApron" type="button" hidden data-action="apron" title="甲板の新旧を切り替える　0">甲板　暁</button><button id="facilities" type="button" hidden data-action="facilities" aria-pressed="true" title="防護柵と冷却塔の有無を切り替える">設備　ON</button><i></i><strong id="briefSize">320 × 320 M</strong><i></i><b>AT–12 S</b></footer>
 </section>
 <div id="skyGuide" hidden>
  <div class="destination"><b id="skyWaypoint"></b><span id="skyDrive"></span></div>

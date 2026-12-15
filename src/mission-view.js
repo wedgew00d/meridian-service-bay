@@ -124,6 +124,10 @@ function syncMissionHUD(p,label){
   $('switchApron').hidden=!m.wide;$('sortieDeck').hidden=m.wide;
   $('switchApron').setAttribute('aria-pressed',String(cockpit.dawn));
   label('switchApron',cockpit.dawn?'甲板　暁　⇄':'甲板　旧　⇄');
+  $('facilities').hidden=!m.wide||!!r;
+  $('facilities').setAttribute('aria-pressed',String(!!p.site));
+  label('facilities',p.site?'設備　ON':'設備　OFF');
+  label('skyTip',p.site?'橙の柵はブーストで突破。青い塔は遮蔽に使える。':'区画間は前進を続けると高速巡航に移る。');
   label('briefSize',m.wide?'640 × 960 M':'320 × 320 M');
   $('skyPlan').hidden=!m.wide;
   $('planSky').style.display=m.wide?'':'none';$('planShort').style.display=m.wide?'none':'';
