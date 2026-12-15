@@ -1,17 +1,20 @@
 // Flight-deck training drones in world metres. The same clock drives the
 // guidance, the meshes, the map and the recording, including during replay.
 const kiteNames=['KITE 01','KITE 02','KITE 03'];
+const kiteLights=6;
+const kiteSlots=Array.from({length:48},(_,i)=>'KITE '+String(i+1).padStart(2,'0'));
+function contactCount(p){return p.ace||p.cpu?1:p.arena?.units.length??kiteNames.length}
 const arcDelta=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function kiteAt(id,t){
  if(id===0)return {x:0,z:9,y:7.6+.68*Math.sin(1.61*t),bank:.06*Math.sin(t*1.75)};
  if(id===1)return {x:42+14*Math.sin(.55*t),z:-19+21*Math.cos(.55*t),y:9+3.7*Math.sin(.85*t+.61),bank:.24*Math.cos(.55*t)};
  return {x:-47-14*Math.cos(.68*t),z:-12+19*Math.sin(.51*t),y:10+4.4*Math.cos(.92*t),bank:-.26*Math.sin(.68*t)};
 }
-function kiteLive(p,id){return id>=0&&id<((p.ace||p.cpu)?1:kiteNames.length)&&!p.arena?.units[id].dead}
+function kiteLive(p,id){return id>=0&&id<contactCount(p)&&!p.arena?.units[id].dead}
 function kiteGuide(p,id){return p.cpu?p.cpu.mark:p.arena?drillPoint(p,id,p.time):kiteAt(id,p.time)}
 function nextKite(p,id){
- for(let n=1;n<=kiteNames.length;n++){
-  const i=(id+n)%kiteNames.length;
+ for(let n=1;n<=contactCount(p);n++){
+  const i=(id+n)%contactCount(p);
   if(kiteLive(p,i))return i;
  }
  return -1;
@@ -24,7 +27,7 @@ function kiteRange(p,id=p.focus){
 // Explicit input can reach contacts behind the player or beyond auto range.
 function nearestKite(p){
  let best=-1,min=Infinity;
- for(let id=0;id<kiteNames.length;id++){
+ for(let id=0;id<contactCount(p);id++){
   if(!kiteLive(p,id))continue;
   const distance=kiteRange(p,id);
   if(distance<min){best=id;min=distance}
@@ -85,7 +88,7 @@ function orbitClearance(p,a,dt){
  const nx=d>.01?x/d:Math.sin(p.yaw),nz=d>.01?z/d:Math.cos(p.yaw);
  const rad=nx*p.vx+nz*p.vz,side=-nz*p.vx+nx*p.vz;
  const gap=p.combat?.blade?10:13;
- const limit=d<gap?-Math.min(14,(gap-d)*5):Math.sqrt(2*(p.combat?.blade?.heavy?1110:p.combat?.blade?566:88)*(d-gap));
+ const limit=d<gap?-Math.min(14,(gap-d)*5):Math.sqrt(2*(p.combat?.blade?.relay?1440:p.combat?.blade?.heavy?1110:p.combat?.blade?566:88)*(d-gap));
  const inward=Math.min(rad,limit);
  // A straight Euler step follows a tangent and slowly spirals outside.
  // Correct the chord before integration. Do not bend coasting jumps.
@@ -105,7 +108,7 @@ function kiteDirection(p,sign){
  };
  const from=p.focus>=0?bearing(p.focus):p.yaw;
  let best=-1,angle=Infinity;
- for(let id=0;id<kiteNames.length;id++){
+ for(let id=0;id<contactCount(p);id++){
   if(!kiteLive(p,id))continue;
   if(id===p.focus)continue;
   const delta=sign*arcDelta(from-bearing(id));
@@ -119,14 +122,14 @@ function kiteDirection(p,sign){
 function assistKite(p,dt){
  if(p.arena?.transfer>=0||p.mission?.deadline)return;
  if(p.focus>=0){
-  const far=kiteRange(p)>92;
+  const far=kiteRange(p)>(p.mission?.wide?144:92);
   if(!far)p.farPick=false;
   if(p.farPick)return;
   p.lostTime=far?p.lostTime+dt:0;
   if(p.lostTime<.32)return;
  }
  let best=-1,score=Infinity;
- for(let id=0;id<kiteNames.length;id++){
+ for(let id=0;id<contactCount(p);id++){
   if(!kiteLive(p,id))continue;
   const a=kiteGuide(p,id),dx=a.x-p.x,dz=a.z-p.z;
   const range=Math.hypot(dx,dz),angle=Math.abs(arcDelta(Math.atan2(dx,dz)-p.yaw));

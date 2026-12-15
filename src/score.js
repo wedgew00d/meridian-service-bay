@@ -123,6 +123,7 @@ function motionSound(ctx,master,reverb,noise){
  const sweepAir=voice('air',1300,.72,-.29,.38),edgeTone=voice('triangle',650,.8,.18,.3);
  const cutBass=voice('sine',84,.72,0,.42),cutPop=voice('air',2230,1.13,.25,.51);
  const breach=voice('triangle',903,1.8,-.14,.42),fracture=voice('air',3120,.57,.1,.5);
+ const cascade=voice('sine',890,1.1,.14,.42);
  const boom=voice('sine',82,.78,0,.74),debris=voice('air',530,.53,.1,.84);
  const radar=voice('sine',770,1.1,0,.44),splitTone=voice('triangle',1320,.8,.06,.45);
  const hullTone=voice('air',820,.9,.04,.42),screenTone=voice('sine',460,.72,-.06,.51);
@@ -187,8 +188,25 @@ function motionSound(ctx,master,reverb,noise){
     }else if(m.phase==='inbound'){
      edge(screenTone,now,545,770,.116,.19);
      edge(screenTone,now+.145,770,1080,.129,.2);
+    }else if(m.phase==='transit'){
+     edge(screenTone,now,615,837,.13,.14);
+     edge(screenTone,now+.135,837,1248,.16,.24);
     }else if(m.phase==='boss'){
      edge(breach,now,285,62,.42,.31);
+    }
+   }
+   if(m?.phase==='alarm'&&m.approach){
+    const h=m.approach;
+    if(notice.swoop!==h){
+     notice.swoop=h;
+     edge(wingRush,now,3250,280,.32,1.37);
+     edge(wingChirp,now,318,1050,.11,1.13);
+    }
+    if(h.touch&&notice.stop!==h){
+     notice.stop=h;
+     edge(hullTone,now,1200,94,.46,.73);
+     edge(boom,now,172,37,.6,.64);
+     edge(fracture,now,2110,585,.29,.28);
     }
    }
    if(fresh('lastHot')){
@@ -253,7 +271,14 @@ function motionSound(ctx,master,reverb,noise){
    }
    if(a.lastBlast!==lastDetonation&&flight.time-a.lastBlast<.12){
     lastDetonation=a.lastBlast;
-    edge(boom,now,134,37,1.1,.79);edge(debris,now,1270,107,.91,1.22);
+    const rush=flight.mission?.rush&&!flight.ace;
+    if(rush){
+     // One pooled, short pentatonic accent per explosion. Detonation,
+     // rather than the simultaneous hit tick, supplies the cadence.
+     const note=740*2**([0,3,5,7,10,12][((a.beat||1)-1)%6]/12);
+     edge(cascade,now+.025,note,note*1.004,.17,.185);
+    }
+    edge(boom,now,134,37,rush?.84:1.1,rush?.42:.79);edge(debris,now,1270,107,rush?.68:.91,rush?.58:1.22);
     edge(breach,now+.015,1090,103,.27,.31);
     if(flight.ace&&fullBurst(flight)){
      edge(rumble,now+.109,94,32,.67,1.18);

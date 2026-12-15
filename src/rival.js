@@ -10,7 +10,7 @@ function rivalResultDelay(p){return fullBurst(p)?1.46:.83}
 function openRival(p,enhanced=true,tactical=true){
  if(!p.duel)openDuel(p);
  const rig=createBiped(T,at12Profile(1.16,true)),e=rangeState(rig.profile.scale,-1,true);
- e.rig=rig;e.bound=p.bound;e.z=14;e.x=-1.4;e.facing='guard';
+ e.rig=rig;e.bound=p.bound;e.depth=p.depth;e.z=14;e.x=-1.4;e.facing='guard';
  e.cpu={mark:cockpitCenter(p),observed:cockpitCenter(p),sample:0};
  if(tactical){e.cpu.plan=acePlan();e.cpu.offset=e.cpu.observed.y-p.y}
  e.socket=(who)=>pulseSocket(who,kitFrame(who));
@@ -103,7 +103,7 @@ function breakLinks(p){
 }
 function rivalStepSide(e,a){
  const z=Math.cos(e.yaw),x=Math.sin(e.yaw);
- const cost=sign=>Math.max(Math.abs(e.x-z*sign*23),Math.abs(e.z+x*sign*23));
+ const cost=sign=>Math.max(Math.abs(e.x-z*sign*23),Math.abs(e.z+x*sign*23)-((e.depth??e.bound)-e.bound));
  return cost(a.sign)>e.bound-11&&cost(-a.sign)<cost(a.sign)?-a.sign:a.sign;
 }
 // The navigator has a short history of visible positions. No access to pilot

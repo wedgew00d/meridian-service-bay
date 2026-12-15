@@ -68,6 +68,19 @@ function strikeKite(p,id,kind,power,side=1){
  if(!u.hp){
   const d=u.dead=launchKite(p,id,q,kind,true);
   d.blast=t+(finisher?d.ground+.047:beam?.37:.226);
+  if(p.mission?.rush){
+   // Queue only the visible breakup, never damage or control. Even when
+   // six hulls go down on one tick the flash is a travelling beat.
+   for(const other of a.units)if(other.dead&&other!==u)
+    d.blast=Math.max(d.blast,other.dead.blast+.092);
+   const m=p.mission;
+   d.order=(t-m.last<=3.15?m.chain:0)+a.kills-m.kills+1;
+   if(cut){
+    p.mission.linkUntil=t+.82;
+    p.mission.linkStage=(p.combat.blade?.stage||0)%3+1;
+   }
+  }
+  if(a.scrap)a.scrap.push(d);
   d.yaw=Math.atan2(p.x-q.x,p.z-q.z);
   d.bank=q.bank+u.roll*.17;
   a.kills++;a.lastKill=t;a.victim=id;
@@ -76,16 +89,16 @@ function strikeKite(p,id,kind,power,side=1){
   if(p.focus===id){
    selectKite(p,-1);
    if(p.autoFocus){
-    a.transfer=p.mission?t+(finisher?.31:.135):d.blast+.41;
+    a.transfer=p.mission?t+(p.mission.rush?(cut?.105:.075):finisher?.31:.135):d.blast+.41;
     // Short mission hand-offs keep the current bearing instead of orbiting debris.
     a.watch=p.mission?-1:id;
    }
    p.farPick=false;
   }
   const f=p.combat;
-  if(f.wingFollow?.id===id)f.wingFollow=null;
+  if(f.wingFollow?.id===id&&!p.mission?.rush)f.wingFollow=null;
   if(f.hipFollow?.id===id)f.hipFollow=null;
-  if(f.blade?.target===id)f.buffer=0;
+  if(f.blade?.target===id&&(!cut||!p.mission?.rush))f.buffer=0;
   if(f.beam?.lock===id)f.beam.echo=false;
   return;
  }
@@ -114,7 +127,7 @@ function tickDrill(p,dt){
   }
   if(u.dead){
    if(t>=d.blast&&!d.burst){
-    d.burst=true;a.lastBlast=t;
+    d.burst=true;a.lastBlast=t;a.beat=d.order;
     drillEvent(a,'blast',d.blast,id,throwPoint(d,d.blast),d.seed);
    }
    if(!p.mission&&t>=d.blast+rebuildTime){
@@ -148,11 +161,19 @@ function tickDrill(p,dt){
   a.transfer=-1;
   if(!p.autoFocus||p.focus>=0)return;
   let best=-1,cost=Infinity;
-  for(let j=0;j<kiteNames.length;j++){
+  for(let j=0;j<a.units.length;j++){
    if(!kiteLive(p,j))continue;
    const q=drillPoint(p,j,t),range=Math.hypot(q.x-p.x,q.z-p.z);
    const angle=Math.abs(arcDelta(Math.atan2(q.x-p.x,q.z-p.z)-p.yaw));
-   const score=range+24*angle;
+   const relay=p.mission?.linkUntil>t&&range<=38&&Math.abs(q.y-p.y-7.6)<=9;
+   // A lethal pair already on final approach makes a poor automatic
+   // hand-off. Prefer another live hull. Explicit selection stays literal.
+   let reserved=0;
+   if(p.mission?.rush&&!relay)for(const b of p.combat.wings)
+    if(!b.hit&&!b.retired&&!b.lost&&b.target===j&&b.birth+b.wait+b.flight<=t+.19)
+     reserved+=wingPower(p,b);
+   const score=range+(p.mission?.rush?33:24)*angle-(relay?42:0)
+    +(reserved>=a.units[j].hp?140:0);
    if((range<110||p.mission)&&score<cost){best=j;cost=score}
   }
   if(best>=0){

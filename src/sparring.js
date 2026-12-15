@@ -24,7 +24,7 @@ function rivalPoint(p,id,t){
 function moveRivals(p,dt){
  if(p.cpu)return;
  if(p.ace)return moveAce(p,dt);
- const d=p.duel,t=p.time,bound=p.bound-5;
+ const d=p.duel,t=p.time,bound=p.bound-5,depth=(p.depth??p.bound)-5;
  if(d.down>=0)return;
  // A single attacker owns the warning. Other units stay in motion on the flanks.
  let next=-1,best=Infinity;
@@ -46,29 +46,51 @@ function moveRivals(p,dt){
   const phase=1.32*t+i*2.1,lead=i===d.lead;
   const disabled=u.until>t||!!(u.drift&&t-u.drift.birth<.68);
   const charging=d.warning?.id===i;
-  if(!disabled&&!charging&&t>=r.ready&&dist>16&&u.strain>=4&&t-u.hit<.14){
+  const rush=p.mission?.rush,group=p.mission?.group,elapsed=t-r.entry;
+  // The second flight holds its column on entry. Displacing the pilot still
+  // changes the shot angle. The final close flight tries to envelop the pilot.
+  const wide=!!p.mission?.wide;
+  const column=rush&&group===1&&i<(wide?5:3)&&elapsed<2.35;
+  const close=rush&&group===2&&(!wide||i<6&&elapsed>1.15);
+  if(!column&&!disabled&&!charging&&t>=r.ready&&dist>16&&u.strain>=4&&t-u.hit<.14){
    // Break away after sustained pressure, never read a player's pending input.
    r.jink=t;r.ready=t+3.45;r.sign=-r.sign;d.evades++;
-   if(Math.max(Math.abs(r.x+nz*r.sign*12),Math.abs(r.z-nx*r.sign*12))>bound)r.sign*=-1;
+   if(Math.abs(r.x+nz*r.sign*12)>bound||Math.abs(r.z-nx*r.sign*12)>depth)r.sign*=-1;
   }
   const age=t-r.jink,surge=age<.37&&!disabled&&!charging?Math.sin(Math.PI*age/.37):0;
-  const gap=lead?32+3*Math.sin(phase*.58):48+i*3;
+  const gap=lead?32+3*Math.sin(phase*.58):wide?r.station:48+i*3;
   const radial=Math.min(lead?6.8:10,Math.max(p.mission&&dist>68?-39:-17,(gap-dist)*.87));
   const orbit=(lead?4.3:8.4)*Math.sin(.93*t+i*1.7+.7);
   const side=orbit*(charging?.29:1)+surge*r.sign*44;
   // Lift on a lateral jink, settle while gathering light. Ascend to follow a high pilot.
-  const level=(lead?7.8:10)+1.64*Math.sin(phase)+Math.min(22,p.y*.78);
+  const level=(lead?7.8:wide?6.7+(i%5)*4.4:10)+1.64*Math.sin(phase)+Math.min(22,p.y*.78);
   let vx=nx*radial+nz*side,vz=nz*radial-nx*side,vy=Math.max(-12,Math.min(13,(level-r.y)*2.1))+surge*12;
-  for(const [j,b] of d.pilots.entries()){
+  if(column){vx=-nx*8;vz=-nz*8;vy=(9+i-r.y)*2}
+  if(close){
+   const approach=Math.max(-14,Math.min(5,(15-dist)*.75));
+   vx=nx*approach+nz*side*.44;vz=nz*approach-nx*side*.44;
+  }
+  if(wide&&!lead&&!column&&!close){
+   // Reopen lanes after converging or evading. Give the current attacker
+   // and the front rank room to close without towing every escort inwards.
+   const error=arcDelta(r.bearing-Math.atan2(x,z));
+   const steer=Math.max(-18,Math.min(18,error*dist*.95));
+   const drift=(steer+3.1*Math.sin(elapsed*.9+i*1.63))*(1-surge);
+   vx+=nz*drift;vz-=nx*drift;
+  }
+  const space=wide?(column?13:close?13.5:19):close?10:17;
+  for(let j=0;j<d.pilots.length;j++){
+   const b=d.pilots[j];
    if(i===j||p.arena.units[j].dead)continue;
    const dx=r.x-b.x,dz=r.z-b.z;
+   if(dx*dx+dz*dz>=space*space)continue;
    const gap=Math.hypot(dx,dz);
-   if(gap<17){const f=(17-gap)/Math.max(1,gap);vx+=dx*f;vz+=dz*f}
+   if(gap<space){const f=(wide?1.45:1)*(space-gap)/Math.max(1,gap);vx+=dx*f;vz+=dz*f}
   }
   const blend=1-Math.exp(-dt*(disabled?18:surge?25:5.7));
   const load=disabled?.032:charging?.47:1;
   r.vx+=(vx*load-r.vx)*blend;r.vz+=(vz*load-r.vz)*blend;r.vy+=(vy*load-r.vy)*blend;
-  r.x=Math.max(-bound,Math.min(bound,r.x+r.vx*dt));r.z=Math.max(-bound,Math.min(bound,r.z+r.vz*dt));
+  r.x=Math.max(-bound,Math.min(bound,r.x+r.vx*dt));r.z=Math.max(-depth,Math.min(depth,r.z+r.vz*dt));
   r.y=Math.max(5.6,Math.min(31,r.y+r.vy*dt));
   r.bank+=((disabled?0:.025*side+.045*Math.sin(phase))-r.bank)*(1-Math.exp(-dt*9));
   r.stage=disabled?'reel':charging?'charge':surge?'evade':radial< -6?'close':radial>3?'retreat':'orbit';

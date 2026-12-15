@@ -1,8 +1,12 @@
-"""Offline playthrough of Operation BREAKWATER with browser input."""
-import os
+"""Offline playthrough of BREAKWATER, RIPTIDE and SKYWAY with browser input."""
+import math,os
 from pathlib import Path as P
 from playwright.sync_api import sync_playwright
 
+sky=os.getenv('SKYWAY')=='1'
+rush=os.getenv('RUSH')=='1'
+count=18 if rush else 9
+course='rush' if rush else 'mission'
 sizes=[(1440,810),(1120,630),(990,660),(960,540),(844,390),(667,375),(568,320),(640,360),
        (600,800),(430,932),(390,844),(375,667),(320,568)]
 mock=P('test/pulse.py').read_text().split('mock="""')[1].split('"""')[0]
@@ -22,6 +26,7 @@ with sync_playwright() as pw:
  def layout(state):
   bad=[]
   boxes=['#sortieMenu header','#sortieMenu footer','#sortieBrief','#sortieResult'] if state!='combat' else ['#guardHud','#cueBand','#aceHud','#kiteRack','#courseBox','.pnav','.pbrand','#cockpit .pad.left','#cockpit .pad.right','#cockpit .track']
+  if state=='combat':boxes+=['#skyGuide']
   for w,h in sizes:
    resize(w,h)
    errors=js("""names=>{
@@ -42,14 +47,93 @@ with sync_playwright() as pw:
  p.add_init_script("""window.links=0;
  const gl=WebGL2RenderingContext.prototype, link=gl.linkProgram;
  gl.linkProgram=function(program){window.links++; return link.call(this,program)};""")
- p.goto(url+'?test=1&openExternalBrowser=1')
+ p.goto(url+'?test=1&openExternalBrowser=1'+('' if sky else '&course='+course))
  js('meridian.pilot.enter()')
- assert js('meridian.version')=='1.24.1'
+ assert js('meridian.version')=='1.26.1'
+ if sky:
+  a=step(30);m=a['mission']
+  assert a['t']==0 and m['phase']=='brief' and m['wide'] and m['total']==96
+  assert a['width']==640 and a['depth']==960 and p.input_value('#pilotCourse')=='skyway'
+  assert p.inner_text('#briefTitle')=='SKYWAY'
+  p.wait_for_timeout(550)
+  bad=layout('brief')
+  p.keyboard.press('Enter')
+  assert step()['mission']['live']==24
+  for target in range(1,24):
+   p.keyboard.press('y');assert step(.01)['focus']==target
+  p.keyboard.press('r')
+  p.mouse.move(420,200);p.mouse.down();a=step(1.8);p.mouse.up()
+  assert a['mission']['kills'] and a['attackHeld']
+  bad+=layout('combat')
+  p.keyboard.press('r')
+  p.tap('#pilotDemo')
+  a=step(9.6);assert a['mission']['phase']=='transit' and show('skyGuide')
+  assert show('skyBlip') and 'B 区' in p.inner_text('#skyWaypoint')
+  assert str(math.ceil(a['mission']['distance']-66))+' m' in p.inner_text('#skyWaypoint')
+  bad+=layout('combat')
+  p.tap('#pilotDemo');assert not step()['demo']
+  p.keyboard.down('w');a=step(1);p.keyboard.up('w')
+  assert a['mission']['cruise']>.8 and a['velocity']>80
+  p.keyboard.press('r');p.tap('#pilotDemo')
+  a=step(14.3);assert a['mission']['group']==1 and a['mission']['wrecks']>=24 and not show('skyGuide')
+  a=step(6.88);assert a['mission']['phase']=='transit' and show('skyGuide')
+  assert 'C 区' in p.inner_text('#skyWaypoint') and '右へ旋回' in p.inner_text('#skyDrive')
+  assert js("document.querySelector('#skyGuide').classList.contains('outside')")
+  a=step(5.82);assert a['mission']['live']==48 and a['mission']['kills']==48
+  assert p.locator('.map i:visible').count()==48
+  assert p.locator('.kitePick:visible').count()<=7
+  js('''()=>{window.batchCounts=[];const g=WebGL2RenderingContext.prototype,draw=g.drawElementsInstanced;
+    g.drawElementsInstanced=function(...args){batchCounts.push(args[4]);return draw.apply(this,args)}}''')
+  js('pilotRender()')
+  links=js('window.links')
+  assert links>0
+  a=step(14.4)
+  assert a['mission']['phase']=='alarm' and a['mission']['kills']==96 and show('sortieCall')
+  assert a['mission']['wrecks']>=48
+  assert a['mission']['incoming']['brake']<0 and a['focus']==-1 and not a['rival']
+  counts=js('()=>{batchCounts=[];pilotRender();return batchCounts}')
+  assert counts.count(48)>=15,counts
+  print('48 hulls / instanced draws including reflections',counts.count(48),flush=True)
+  a=step(.54)
+  flight=a['mission']['incoming']
+  assert flight['brake']>0 and flight['y']<1.1 and a['focus']==-1 and not a['rival']
+  js('pilotRender()')
+  a=step(1.86);assert a['mission']['phase']=='boss' and a['rival']['ai']=='tactical'
+  js('pilotRender()')
+  assert links==js('window.links'),'Unexpected late shader link'
+  a=step(14);r=a['mission']['report']
+  print('03',r,flush=True)
+  assert r['win'] and r['best']==48 and r['kills']==96 and r['rank']=='S'
+  assert show('sortieResult') and '70秒' in p.inner_text('#rankNote')
+  p.wait_for_timeout(570)
+  bad+=layout('report')
+  p.tap('#sortieAgain');a=step()
+  assert not a['demo'] and a['mission']['live']==24 and a['mission']['wrecks']==0
+  for course,total in [('mission',9),('rush',18),('skyway',96)]:
+   p.select_option('#sortieSelect' if show('sortieSelect') else '#pilotCourse',course)
+   a=step();assert a['mission']['total']==total and a['depth']==(960 if total==96 else 320)
+  js(mock)
+  def pad(t,b):return js('args=>input(args)',[b,[0,0,0,0],t])
+  pad(.02,[]);a=pad(.02,[0])
+  assert a['mission']['phase']=='sweep' and a['gamepad']=='DS4'
+  pad(.02,[]);a=pad(.31,[2]);assert a['shots']>0
+  assert not errors,errors
+  assert not bad,bad
+  print('SKYWAY controls, cruise, handoff, rendering, retry and mode switch OK')
+  b.close();raise SystemExit(0)
  a=step(30);assert a['t']==0 and a['mission']['phase']=='brief' and a['width']==320
+ assert a['mission']['rush']==rush and a['mission']['total']==count
+ assert p.input_value('#pilotCourse')==course
+ assert p.inner_text('#briefTitle')==('RIPTIDE' if rush else 'BREAKWATER')
  p.wait_for_timeout(550)
  bad=layout('brief')
  p.keyboard.press('Enter')
  assert not show('sortieMenu')
+ if rush:
+  assert len(step()['arena']['units'])==6
+  for target in [1,2,3,4,5,0]:
+   p.keyboard.press('y');assert step(.01)['focus']==target
+  p.keyboard.press('r')
  p.mouse.move(405,200);p.mouse.down();a=step(1.78)
  assert a['mission']['kills']>=1 and a['attackHeld'] and a['focus']>0
  p.mouse.up()
@@ -60,8 +144,14 @@ with sync_playwright() as pw:
  assert a['mission']['phase']=='failed' and a['mission']['report']['kills']==0
  assert show('sortieResult') and not show('offlineHull')
  p.tap('#sortieBack');assert show('sortieLaunch')
- p.tap('#sortieWatch');a=step(16.9)
- assert a['demo'] and a['mission']['phase']=='alarm' and a['mission']['kills']==9 and show('sortieCall')
+ p.tap('#sortieWatch')
+ if rush:
+  a=step(1.92);assert a['mission']['kills']>=4 and a['mission']['peak']==3
+  a=step(3.61);assert a['mission']['pierced']==2 and a['mission']['kills']==12
+  assert '貫通' in p.inner_text('#killNote')
+  a=step(6.12);assert a['mission']['relays']==5 and a['mission']['best']==18
+ else:a=step(16.9)
+ assert a['demo'] and a['mission']['phase']=='alarm' and a['mission']['kills']==count and show('sortieCall')
  assert not a['rival'] and all(u['state']=='out' for u in a['arena']['units'])
  js('pilotRender()')
  links=js('window.links')
@@ -73,13 +163,13 @@ with sync_playwright() as pw:
  a=step(1.2)
  assert a['rival']['ai']=='tactical' and a['duel']['cuts']>0 and a['mission']['phase']=='boss'
  js('pilotRender()');a=step(13.4)
- assert a['mission']['report']['rank']=='S' and a['mission']['report']['cuts']==7
- assert show('sortieResult') and not show('aceEnd') and p.inner_text('#finalKills')=='9 / 9'
+ assert a['mission']['report']['rank']=='S' and a['mission']['report']['cuts']==(6 if rush else 7)
+ assert show('sortieResult') and not show('aceEnd') and p.inner_text('#finalKills')==f'{count} / {count}'
  p.wait_for_timeout(560)
  bad+=layout('report')
  p.tap('#sortieAgain');a=step()
  assert not a['demo'] and a['mission']['kills']==0 and a['duel']['hp']==120 and not a['rival']
- p.tap('#pilotDemo');a=step(7.46); assert a['demo'] and a['mission']['group']==1
+ p.tap('#pilotDemo');a=step(4.75 if rush else 7.46); assert a['demo'] and a['mission']['group']==1
  p.tap('#pilotDemo');a=step(.02)
  assert not a['demo'] and a['mission']['kills']>=3 and not a['charge']
  p.select_option('#pilotCourse','training');a=step()
@@ -88,7 +178,11 @@ with sync_playwright() as pw:
  for course,width in [('compact',208),('rival',320),('classic',208),('field',208),('duel',208)]:
   p.select_option('#sortieSelect' if show('sortieSelect') else '#pilotCourse',course)
   a=step(.03);assert not a['mission'] and a['width']==width and p.input_value('#pilotCourse')==course,(course,a['width'])
- p.select_option('#pilotCourse','mission');js(mock)
+ p.select_option('#pilotCourse','mission')
+ if rush:
+  assert not step()['mission']['rush']
+  p.select_option('#sortieSelect','rush');assert step()['mission']['rush']
+ js(mock)
  def pad(t,b):return js('args=>input(args)',[b,[0,0,0,0],t])
  pad(.02,[]);a=pad(.02,[0])
  assert a['mission']['phase']=='sweep' and a['gamepad']=='DS4'

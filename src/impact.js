@@ -74,7 +74,7 @@ function advanceImpact(p,i,dt){
  const travel=h.travel*(slide(a)-slide(b));
  const sx=p.x,sz=p.z;
  p.x=Math.max(-p.bound,Math.min(p.bound,sx+h.dx*travel));
- p.z=Math.max(-p.bound,Math.min(p.bound,sz+h.dz*travel));
+ p.z=Math.max(-(p.depth??p.bound),Math.min(p.depth??p.bound,sz+h.dz*travel));
  k.travel+=Math.hypot(p.x-sx,p.z-sz);
 }
 // Add a torsional recoil to the pelvis first, let the upper chassis and

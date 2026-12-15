@@ -242,7 +242,7 @@ function makePulses(parent){
   b.waves.forEach((w,j)=>pressureFront(w,j,clock,fx));
   const age=(b.tick-beamDelay)*rangeStep;
   const hold=beamLevel(age);
-  const end=b.target>=0?dronePoint(p,b.target):b.end;
+  const end=b.exit||(b.target>=0?dronePoint(p,b.target):b.end);
   const source=tip||b.start;
   if(hold>.001){
    const peak=Math.exp(-age*15);
@@ -281,6 +281,12 @@ function makePulses(parent){
    }
   }
   if(b.target>=0){
+   const end=b.exit?b.end:dronePoint(p,b.target);
+   if(b.contacts)for(let j=1;j<b.contacts.length;j++){
+    const q=b.contacts[j],u=gaitSat((age-.035*j)/.35);
+    add(q,q,4+u*16,4+u,mint,(1-u)*level);
+    add(q,q,6,1,ice,hold*level);
+   }
    // Small recurring flares track the contact during sustain without
    // additional gameplay hits or repeated hit-stop.
    if(fx&&hold>0){
@@ -465,6 +471,7 @@ function makePulses(parent){
   uniforms.burstLight.value.w=lamp.w=impact.w=0;
   syncGuard(p,fx);
   rivalTrail(p.ace?.unit||emptyTrail,fx);
+  if(p.mission?.approach)drawApproach(p,add,fx,impact);
   if(p.duel)drawDuel(p,add,fx);
   if(p.impact?.enabled)drawContacts(p,add,fx);
   const tip=f.raise>.02?(p.fireSocket||pulseSocket)(p,lab.frame):null;

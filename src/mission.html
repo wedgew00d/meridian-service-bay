@@ -125,27 +125,71 @@
  #sortieCall{top:37%}
 }
 @media(prefers-reduced-motion:reduce){#sortieMenu article{animation:none}}
+#cockpit.squad.rush:not(.wide) #aceHud i{display:flex;justify-content:space-between;background:none}
+#cockpit.squad.rush:not(.wide) #aceHud i:before,#cockpit.squad.rush:not(.wide) #aceHud i:after{width:47%;height:100%;content:"";display:block;background:linear-gradient(90deg,currentColor var(--a),#ffffff26 var(--a));transform:none}
+#cockpit.squad.rush:not(.wide) #aceHud i:after{background:linear-gradient(90deg,currentColor var(--b),#ffffff26 var(--b))}
+#cockpit.squad.rush #killNote:not([hidden]){top:22%;white-space:nowrap;padding:4px 16px;gap:10px;pointer-events:none;background:linear-gradient(90deg,transparent,#021320d9 18% 82%,transparent);border:0;color:#94fff0}
+#cockpit.squad.rush #victim{font:bold 13px/1.25 monospace;letter-spacing:.07em;color:#ffdb97}
+#cockpit.squad.rush #killType{font-size:11px;letter-spacing:.09em}
+#cockpit.squad.rush #killNote b:empty{display:none}
+#cockpit.squad.rush #killNote.ready{color:#fff}
+@media(max-height:490px){#cockpit.squad.rush #killNote:not([hidden]){top:30%;zoom:.88}}
+@media(max-width:500px) and (orientation:portrait){#cockpit.squad.rush #killNote:not([hidden]){top:26%}}
+#skyGuide{position:absolute;transform:translate(-50%,-50%);pointer-events:none;z-index:4;white-space:nowrap;text-align:center;letter-spacing:.08em;color:#ffe99f;text-shadow:0 1px 3px #080e18;font:700 clamp(12px,1.1vw,17px) monospace;filter:drop-shadow(0 2px 4px #2912007a)}
+#skyGuide[hidden],#skyBlip[hidden]{display:none!important}
+#skyGuide .destination{color:white;position:relative;min-width:9em;display:grid;gap:.22em;line-height:1.24;background:linear-gradient(100deg,#100f13ce,#292215f5);padding:.45em .96em .55em;border:1px solid #ffdb8ba1;clip-path:polygon(0 0,100% 0,100% 80%,93% 100%,0 100%)}
+#skyGuide .destination:after{content:"";position:absolute;inset:auto 0 0;height:3px;background:#ffbd44;transform-origin:left;transform:scaleX(var(--travel))}
+#skyGuide b{color:#ffda75;font-size:1.1em}
+#skyDrive{font:600 .81em system-ui,sans-serif}
+#skyDir{width:2.75em;height:2.75em;display:block;margin:.25em auto 0;overflow:visible;filter:drop-shadow(0 0 4px #ff9600af)}
+#skyDir .bearing{transform-origin:20px 20px;transform:rotate(var(--pointer))}
+#skyGuide.outside #skyDir{filter:drop-shadow(0 0 6px #ff9400)}
+#skyBlip{position:absolute;width:10px;height:10px;transform:translate(-50%,-50%) rotate(45deg);background:#ffb327;box-shadow:0 0 9px #ffa234;border:2px solid #fffad3}
+#cockpit.route #aceHud:not([hidden]){border-color:#ffcb69;box-shadow:inset 2px 0 #ffcb69}
+#cockpit.route #aceHud :is(#aceState,#aceCall,i){color:#ffda83}
+#cockpit.squad.wide .map i:not(.chosen):not(.threat){width:3px;height:3px;opacity:.8;box-shadow:none}
+@media(max-width:1100px){#cockpit.wide #courseBox>div+div{display:none}}
+@media(max-height:490px){#skyGuide{font-size:10.5px}#skyGuide .destination{padding:.3em .68em .42em}#skyDir{width:2.15em;height:2.15em}}
+@media(max-width:660px) and (min-height:491px){
+ #cockpit.field.ace.squad.route #aceHud:not([hidden]){display:none}
+ #skyGuide{font-size:11px}#cockpit:has(.expanded) #skyGuide{top:calc(var(--top) + 290px)!important}}
+
+#sortieCall.warning.arrival{top:71%;min-width:min(31vw,380px);font-size:clamp(9px,.85vw,13px);padding:.55em 3.1em;background:linear-gradient(90deg,transparent,#2b070cde 19% 81%,transparent)}
+#sortieCall.warning.arrival strong{font-size:1.64em;letter-spacing:.24em;color:#fff0dd}
+#sortieCall.warning.arrival strong:before,#sortieCall.warning.arrival strong:after{content:'';display:inline-block;width:1.2em;height:.67em;transform:skew(-22deg);background:repeating-linear-gradient(90deg,#ff4d40 0 .24em,transparent .24em .42em);margin:0 .72em}
+@media(max-height:490px){#sortieCall.warning.arrival{top:61%;padding:.5em 2em}#sortieCall.warning.arrival span{display:none}}
+@media(orientation:portrait){#sortieCall.warning.arrival{top:65%}}
 </style>
 <section id="sortieMenu" hidden aria-label="実戦ミッション">
  <header>
   <svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg>
-  <strong>MERIDIAN</strong><small>v1.24.1</small>
+  <strong>MERIDIAN</strong><small>v1.26.1</small>
   <div class="commands"><button id="sortieSound" data-action="sound">音声 OFF</button>
    <label class="pick">モード選択<select id="sortieSelect" aria-label="別のモードを選ぶ"><option value="" disabled selected>モード選択</option></select></label>
   </div>
  </header>
  <article id="sortieBrief">
-  <div class="op">MISSION　01　 /　 ORBITAL DEFENSE</div>
-  <h1>BREAKWATER</h1>
-  <h2>薄明の迎撃線</h2>
+  <div class="op" id="briefCode">MISSION　01　 /　 ORBITAL DEFENSE</div>
+  <h1 id="briefTitle">BREAKWATER</h1>
+  <h2 id="briefName">薄明の迎撃線</h2>
   <div class="opPlan">
-   <svg viewBox="0 0 96 80" fill="none" aria-hidden="true">
+   <svg id="planSky" viewBox="0 0 96 80" fill="none" aria-hidden="true">
+    <path d="M20 3H76V77H20Z M20 28H76M20 51H76" stroke="#abeaff" opacity=".36"/>
+    <path d="M48 71L48 60 37 39 58 14" stroke="#83fff0" stroke-width="1.6" stroke-dasharray="3 2"/>
+    <g stroke="#8aece8"><circle cx="48" cy="60" r="5"/><circle cx="37" cy="39" r="6"/><circle cx="58" cy="14" r="9"/></g>
+    <path d="M48 55l4 8-4-2-4 2Z" fill="#83fff0"/>
+    <path d="M34 38l3-3 3 3-3 3ZM50 13l3-3 3 3-3 3ZM60 13l3-3 3 3-3 3Z" fill="#ffbc70"/>
+   </svg>
+   <svg id="planShort" viewBox="0 0 96 80" fill="none" aria-hidden="true">
     <g stroke="#abeaff" opacity=".35"><path d="M10 4H86V76H10Z M48 4V76M10 40H86"/><circle cx="48" cy="40" r="25"/><circle cx="48" cy="40" r="14"/></g>
     <path d="M41 68L48 53L55 68L48 65Z" fill="#87ffef"/>
+    <path id="extraWing" d="M15 25l4 4-4 4-4-4Z M81 25l4 4-4 4-4-4Z M48 6l4 4-4 4-4-4Z" fill="#ffae74"/>
     <path d="M30 14L34 18L30 22L26 18ZM48 22L52 26L48 30L44 26ZM66 14L70 18L66 22L62 18Z" fill="#ffae74"/>
     <path d="M31 25L41 42M48 34V46M65 25L55 42" stroke="#ffae74" stroke-dasharray="3 3"/>
    </svg>
-   <p>第七甲板に敵編隊が接近中。<br>増援を含む <b>KITE 9機</b> を迎撃し、甲板を守れ。</p>
+   <p id="skyPlan" hidden>全3区画、<b>24 → 24 → 48機</b> を掃討せよ。<br>区画間は前進を続けると高速巡航に移る。</p>
+   <p id="rushPlan" hidden>第七甲板に <b>KITE 18機</b> が進入。<br>連動射撃で散らし、照射で編隊を貫け。</p>
+   <p id="classicPlan">第七甲板に敵編隊が接近中。<br>増援を含む <b>KITE 9機</b> を迎撃し、甲板を守れ。</p>
   </div>
   <div class="launch"><button data-action="deploy" id="sortieLaunch">出撃する <kbd id="briefKey">ENTER</kbd></button>
    <button data-action="missionDemo" id="sortieWatch">作戦実演 <kbd id="watchKey">I</kbd></button></div>
@@ -161,6 +205,14 @@
   <div class="launch"><button id="sortieAgain" data-action="retry">再出撃 <kbd id="retryKey">R</kbd></button>
    <button data-action="brief" id="sortieBack">作戦概要へ</button></div>
  </article>
- <footer><span>MERIDIAN　 /　 DECK 07</span><i></i>320 × 320 M<i></i><b>AT–12 S</b></footer>
+ <footer><span>MERIDIAN　 /　 DECK 07</span><i></i><strong id="briefSize">320 × 320 M</strong><i></i><b>AT–12 S</b></footer>
 </section>
+<div id="skyGuide" hidden>
+ <div class="destination"><b id="skyWaypoint"></b><span id="skyDrive"></span></div>
+ <svg id="skyDir" viewBox="0 0 40 40" aria-hidden="true">
+  <path d="M20 1 39 20 20 39 1 20Z" fill="#141108dd" stroke="#fff6bf" stroke-width="2"/>
+  <path d="M20 4 36 20 20 36 4 20Z" fill="none" stroke="#ffad20" stroke-width="2.5"/>
+  <path class="bearing" d="M20 10 29 27 20 23 11 27Z" fill="#ffde76"/>
+ </svg>
+</div>
 <div id="sortieCall" hidden><strong id="sortieNotice"></strong><span id="sortieMsg"></span></div>

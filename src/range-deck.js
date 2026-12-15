@@ -41,13 +41,18 @@ function buildRange(){
   c=mix(c,vec3(.084,.147,.214)*(.75+.39*sat(p.y*.033)),min(.92,fog));
   gl_FragColor=vec4(c,1.);
  }`);
- const beacons=kiteNames.map(()=>V());
- uniforms.kiteSpots={value:beacons};
+ const beacons=kiteSlots.map(()=>V());
+ uniforms.kiteSpots={value:beacons.slice(0,kiteLights)};
  uniforms.apronEdge={value:fieldLimit};
  uniforms.apronSignal={value:0};
+ uniforms.apronDepth={value:fieldLimit};
+ uniforms.navGate={value:new T.Vector4()};
+ uniforms.sectors={value:skyStations.map(a=>new T.Vector2(a.x,a.z))};
  const floorMat=material(`
- uniform float apronEdge,apronSignal;
- uniform vec3 kiteSpots[3];
+ uniform float apronEdge,apronSignal,apronDepth;
+ uniform vec2 sectors[3];
+ uniform vec4 navGate;
+ uniform vec3 kiteSpots[${kiteLights}];
 
  float lineAA(float d,float w){float a=max(fwidth(d)*.62,.004);return 1.-smoothstep(w-a,w+a,abs(d));}
  float foot(vec4 shoe,float h){
@@ -70,15 +75,18 @@ function buildRange(){
   float vent=lineAA(q.x-2.69,.119)*lineAA(q.y-1.83,.48);
   plate*=1.-.79*vent*(.5+.5*lineAA(mod(q.y,.171)-.085,.052));
   vec3 c=mix(vec3(.061,.093,.131),vec3(.168,.221,.275),smoothstep(.34,.72,cell)*.73);
-  float mark=max(lineAA(abs(p.x)-8.,.087),lineAA(abs(p.y)-8.,.087));
+  bool skyway=apronDepth>apronEdge;
+  vec2 bLocal=skyway?p-sectors[p.y>179.?0:p.y> -130.?1:2]:p;
+  if(skyway)r=length(bLocal);
+  float mark=max(lineAA(abs(bLocal.x)-8.,.087),lineAA(abs(bLocal.y)-8.,.087));
   mark=max(mark,lineAA(r-29.,.19)+.57*lineAA(r-30.,.06));
   float dash=lineAA(mod(p.y+3.,6.)-3.,1.52)*lineAA(p.x,.21);
   dash=max(dash,lineAA(mod(p.x+3.,6.)-3.,1.52)*lineAA(p.y,.21));
   mark=max(mark,dash);
-  float rim=m-apronEdge;
+  float rim=max(abs(p.x)-apronEdge,abs(p.y)-apronDepth);
   float amber=lineAA(rim+2.,.19)+lineAA(rim+1.,.04);
   amber=max(amber,lineAA(rim-1.,1.2)*step(.49,fract((p.x+p.y)*.39)));
-  amber=max(amber,lineAA(r-32.,.58)*step(.69,fract(atan(p.y,p.x)*15.2789)));
+  amber=max(amber,lineAA(r-32.,.58)*step(.69,fract(atan(bLocal.y,bLocal.x)*15.2789)));
   float inset=lineAA(abs(mod(p.x+24.,48.)-24.)-14.,.33);
   c*=1.-inset*.66;
   float scrape=smoothstep(.18,.45,grain*.63+w*.37);
@@ -100,20 +108,53 @@ function buildRange(){
   c+=vec3(.97,.34,.037)*lineAA(rim+.25,.065)*2.35;
   if(apronEdge>110.){
    float arc=lineAA(r-90.,.14)+.54*lineAA(r-91.,.055);
-   float seg=fract(atan(p.y,p.x)*20.37183);
+   float seg=fract(atan(bLocal.y,bLocal.x)*20.37183);
    float border=lineAA(rim+5.,.31)*step(.48,fract((p.x+p.y)*.125));
    float travel=smoothstep(.06,.91,fract((abs(p.y)-abs(p.x))*.08));
    vec3 beacon=mix(vec3(.035,.71,1.25),vec3(2.,.065,.044),apronSignal);
    c+=beacon*(arc*(.34+.84*step(.18,seg))+border*(.5+travel)+
-    .68*lineAA(abs(p.x)-9.,.12)*lineAA(mod(p.y+4.,8.)-4.,1.43));
+    .68*lineAA(abs(bLocal.x)-9.,.12)*lineAA(mod(p.y+4.,8.)-4.,1.43));
    c+=vec3(1.,.17,.015)*smoothstep(-17.,0.,rim)*.25;
+  }
+  if(skyway){
+   // Delineate the three decks with cross-strips, sector colours and a
+   // pair of uninterrupted guide rails following the actual rendezvous.
+   float along=clamp((sectors[1].y-p.y)/(sectors[1].y-sectors[2].y),0.,1.);
+   float lane=p.x-mix(mix(sectors[0].x,sectors[1].x,clamp((sectors[0].y-p.y)/(sectors[0].y-sectors[1].y),0.,1.)),sectors[2].x,along);
+   float j=abs(lane),rail=lineAA(j-18.,.25);
+   float bars=lineAA(mod(p.y,16.)-8.,4.75);
+   vec3 route=p.y>179.?vec3(.07,1.1,1.64):p.y> -130.?vec3(1.7,.74,.1):vec3(.4,.58,1.9);
+   float crossLane=min(abs(p.y-179.),abs(p.y+130.));
+   float bands=lineAA(crossLane-6.,.35)+lineAA(crossLane-.6,.63)*step(.35,fract(p.x/6.));
+   float arrow=lineAA(mod(p.y-.55*j+12.,24.)-12.,.54)*(1.-smoothstep(4.,5.,j));
+   c*=1.-.28*lineAA(j-18.,1.2);
+   c+=route*((.29+.77*bars)*rail+bands+.34*arrow);
+   if(navGate.z>0.){
+    vec2 course=normalize(navGate.xy-yardOffset);
+    vec2 ahead=p-yardOffset;
+    float s=dot(course,ahead);
+    float l=abs(dot(vec2(course.y,-course.x),ahead));
+    float remaining=length(navGate.xy-p);
+    // Range-locked chevrons leave a continuous path to the actual gate,
+    // including when the pilot rejoins the route from either flank.
+    float flow=smoothstep(.15,1.,fract(-remaining/48.-tm*.97));
+    float head=lineAA(mod(remaining-.71*l+8.,16.)-8.,.66)*(1.-smoothstep(4.7,5.4,l));
+    float rails=lineAA(l-7.2,.18)+.58*lineAA(l-7.85,.08);
+    float lacquer=(.52+.48*flow)*lineAA(l-7.2,.76)*.38;
+    float guide=smoothstep(0.,7.,s)*smoothstep(63.,68.,remaining)*step(s,length(navGate.xy-yardOffset));
+    float ring=lineAA(remaining-66.,.58)+.62*lineAA(remaining-64.8,.21);
+    float cycle=.55+.45*sin(4.5*tm);
+    vec3 gold=vec3(2.5,1.08,.075);
+    c*=1.-.39*guide*(1.-smoothstep(7.,8.,l))*navGate.z;
+    c+=gold*navGate.z*((1.6+cycle)*ring+guide*(lacquer+(.26+.8*flow)*rails+head*(.7+flow*1.6)));
+   }
   }
   c+=boostLight(pos)*(.31+wet*.37);
   float grainBounce=(.25+wet*.4)*plate;
   if(pulseContact.w>.001)c+=vec3(.9,.23,.025)*pulseLight(pulseContact,pos,n,.022)*grainBounce;
   if(burstLight.w>.001)c+=vec3(1.36,.41,.056)*pulseLight(burstLight,pos,n,.0032)*grainBounce;
   if(pulseSource.w>.001)c+=vec3(.04,.36,.89)*pulseLight(pulseSource,pos,n,.022)*grainBounce;
-  for(int j=0;j<3;j++){
+  for(int j=0;j<${kiteLights};j++){
    vec3 b=kiteSpots[j];
    if(b.z<0.)continue;
    vec2 offset=p-b.xy;
@@ -193,9 +234,81 @@ function buildRange(){
  }
  const perimeter=finish('mooring towers',horizon,worksMat);
  // Only the static meshes change footprint. KITE, debris and trails stay in metres.
- function resize(bound,signal){
+ // High suspension galleries, with all supports beyond the flight envelope.
+ begin();
+ for(const [k,z] of [404,179,-130,-393].entries()){
+  const lampColor=[cool,led,lamp,cool][k],y=k%2?68:82;
+  for(const s of [-1,1]){
+   const x=336*s;
+   box(x,64,z,17,145,23,iron);
+   box(x,88,z,21,27,28,steel);
+   box(x,134,z,18,3,24,white2);
+   for(const t of [-1,1]){
+    beam([x,130,z+t*8],[s*116,y+3,z+t*4],.74,.8,steel);
+    beam([x,103,z+t*8],[s*198,y+2,z+t*4],1.1,.8,black);
+    box(x+s*4,139,z+t*8,1.9,3,1.9,ruby,8);
+    beam([x,4,z+t*6],[s*211,y,z+t*5],6,5,steel);
+   }
+   box(s*285,y-21,z,28,23,17,iron);
+   box(s*285,y-21,z+9,22,3,1,lampColor,4);
+  }
+  box(0,y,z,676,5,14,iron);
+  box(0,y+4,z,674,3,16,steel);
+  for(let i=-11;i<=11;i++){
+   const x=i*28,h=i%4===0?12:5;
+   box(x,y-h*.5,z,18,h,13,i%4?ink:steel);
+   box(x,y-h,z,13,.78,9,lampColor,4);
+   for(const s of [-1,1]){
+    box(x,y+2,z+s*8,18,.84,1.2,lampColor,3);
+    beam([x-14,y-2,z+s*7],[x,y+7,z+s*7],1.3,1.3,charcoal);
+    if(i%4===0){
+     box(x,y-6,z+s*7.5,6,8,1.5,ochre);
+     box(x,y-6,z+s*8.37,3,3,.35,lamp,4);
+    }
+   }
+  }
+ }
+ // The edge skyline is authored in metres to avoid stretching the older deck.
+ for(const s of [-1,1])for(let i=-9;i<=9;i++){
+  const x=s*(350+33*rnd()),h=26+rnd()*102,z=i*50;
+  box(x,h*.5-8,z,27,h+16,34,iron);
+  box(x-s*11,h*.55,z,9,h*.91,21,white2);
+  box(x-s*16,h*.55,z,.92,h*.65,1.36,cool,4);
+  box(x,h,z,31,4,38,steel);
+  box(x,h+4,z,12,5,20,ink);
+  for(let k=0;k<3;k++)box(x,h-6-4*k,z,29,1.22,35,k?steel:lamp,k?1:3);
+  box(x,h+8,z,1,2,1,ruby,8);
+ }
+ const galleries=finish('SKYWAY / suspension galleries',horizon,worksMat);
+ const gateMat=material(`
+ uniform vec4 navGate;
+ void main(){
+  vec3 q=pos+vec3(yardOffset.x,0.,yardOffset.y)-vec3(navGate.x,0.,navGate.y);
+  float t=q.y/82.,a=atan(q.z,q.x);
+  float ribbons=pow(abs(cos(a*3.+tm*.44)),24.);
+  float cut=pow(1.-fract(t*3.-tm*1.27),9.);
+  float strength=(.43+.79*ribbons+.83*cut)*(1.-smoothstep(.37,1.,t));
+  float rim=pow(1.-abs(dot(normalize(cameraPosition-pos),normalize(nrm))),3.);
+  strength+=rim*(1.-t)*1.28;
+  gl_FragColor=vec4(vec3(2.52,1.01,.056),strength*navGate.z);
+ }`);
+ gateMat.transparent=true;gateMat.side=T.FrontSide;gateMat.depthWrite=false;gateMat.blending=T.AdditiveBlending;
+ begin();tube(0,41,0,6,82,cool,3,24);
+ const gate=finish('SKYWAY / next sector',horizon,gateMat);
+ function resize(bound,signal,depth=bound,mission){
   const f=(bound+6)/(fieldLimit+6);
-  floor.scale.set(f,1,f);perimeter.scale.set(f,1,f);
+  const dim=(depth+6)/(fieldLimit+6);
+  floor.scale.set(f,1,dim);perimeter.scale.set(f,1,dim);
+  galleries.visible=depth>bound;
+  // Keep even the diagonal ray of the cubical sky inside the 680 m far plane.
+  sky.scale.setScalar(galleries.visible?1.07:1);
+  uniforms.apronDepth.value=depth;
+  const dst=mission?.nav;
+  gate.visible=!!dst;
+  if(dst){
+   gate.position.set(dst.x,0,dst.z);
+   uniforms.navGate.value.set(dst.x,dst.z,gaitEase((mission.distance-66)/13),0);
+  }else uniforms.navGate.value.z=0;
   uniforms.apronEdge.value=bound;uniforms.apronSignal.value=signal;
  }
  return {yard,horizon,resize,floor,sky,kites:buildKites(horizon,material),beacons,pulses:makePulses(horizon)};

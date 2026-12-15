@@ -128,19 +128,19 @@ def flight_gallery(directory, stills, subject):
     return lab_body
 
 
-mission_stills = [(0, '迎撃', '薄明の迎撃線　／　KITE を迎撃'),
-                  (1, '出撃', 'AT–12 S　／　第七甲板に出撃'),
-                  (2, '上空', '第二波　／　上空から増援'),
-                  (3, '低空', '第三波　／　低空から迫る編隊'),
-                  (4, '乱入', 'CARMINE　／　高機動機と交戦'),
-                  (5, '駆動', 'CARMINE II　／　限界駆動'),
-                  (6, '決着', 'CARMINE 撃破　／　作戦完了')]
-lab_body = flight_gallery('mission', mission_stills, '作戦 01')
+sky_stills = [(0, '大群', '暁の回廊　／　Ｃ区の48機'),
+              (1, '出撃', 'Ａ区　／　左右に広がる編隊'),
+              (2, '巡航', '金色の光柱へ　／　交戦までの残り距離'),
+              (3, '縦列', 'Ｂ区　／　隊列を崩す連動射撃'),
+              (4, '掃討', 'Ｃ区　／　連動射撃で後衛を狙う'),
+              (5, '乱入', 'CARMINE　／　降下からの急制動'),
+              (6, '決着', 'CARMINE 撃破　／　作戦完了')]
+lab_body = flight_gallery('skyway-1261', sky_stills, '作戦 03')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.24.1', 'AT-12 FLIGHT DECK · v1.24.1', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.26.1', 'AT-12 FLIGHT DECK · v1.26.1', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
-assert '薄明の迎撃線　／　KITE を迎撃' in motion
+assert sky_stills[0][2] in motion
 output('motion.html', motion)
 replay = motion.replace('data-lab="1"', 'data-lab="1" data-beam-demo="1"', 1)
 replay = replay.replace(lab_body, flight_gallery('air', air_stills, '一騎打ち'), 1)

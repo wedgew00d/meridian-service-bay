@@ -26,14 +26,40 @@ function buildRival(world){
  }));
  contact.rotation.x=-Math.PI/2;contact.position.y=.062;root.add(contact);
  const scatter=makeRivalDebris(root,kit);
+ // The briefing prewarms this rig too. It shares the live articulated
+ // mesh, with a separate pose so approach effects never touch the AI.
+ const guest=rangeState(1,-1,true);
+ guest.rig=createBiped(T,at12Profile(1.16,true));guest.scale=guest.rig.profile.scale;
+ attachKit(guest);
+ function arrivalPose(h,t){
+  const e=guest;
+  Object.assign(e,{x:h.x,y:h.y,z:h.z,time:t,yaw:h.facing,air:true,arc:'coast',
+   v:47*h.drive,vy:-34*h.drive+18*h.recoil,vent:.5+.5*h.drive,streak:h.drive,
+   hullBank:h.bank,hullDrive:h.drive,braking:h.recoil,brace:.75*h.recoil,
+   coastPose:h.drive,glide:h.drive});
+  e.kit.fan=h.drive;
+  e.pose=rangePose(e,0,0);
+  // Pitch into the dive then show both soles on the reverse burn.
+  const c=e.pose.commands;
+  c.pitch+=22*h.drive-9*h.recoil;c.nod-=12*h.drive;
+  c.lean+=18*h.bank;
+  for(const s of [-1,1]){
+   c['shoulder'+s]-=29*h.drive+10*h.recoil;
+   const leg=e.pose.targets[s];
+   leg.lift+=(s===1?.19:.06)*h.recoil;
+   leg.step+=s*(.12*h.drive-.10*h.recoil);
+  }
+  return e;
+ }
  function sync(p){
-  const a=p.ace,e=a.unit,t=p.time;
-  const s=e.cpu.plan;
+  const a=p.ace,t=p.time,h=p.mission?.approach;
+  const e=a?a.unit:arrivalPose(h,t);
+  const s=e.cpu?.plan;
   const age=s?.hot>=0?t-s.hot:-1;
   u.aceHeat.value.set(age>=0?gaitEase(age/.25)*(1+.11*Math.sin(age*11)):0,
    age>=0&&age<.68?-2+age*26:-15);
-  const burst=fullBurst(p)&&a.burst;
-  const whole=!burst&&(a.result!=='win'||t-a.finish<.56);
+  const burst=!!a&&fullBurst(p)&&a.burst;
+  const whole=!burst&&(a?.result!=='win'||t-a.finish<.56);
   body.visible=contact.visible=whole;
   if(!whole)kit.root.visible=false;
   const scattered=scatter(p,burst);
@@ -49,9 +75,80 @@ function buildRival(world){
   u.inRestPose.value.makeRotationY(-body.rotation.y).multiply(new T.Matrix4().makeTranslation(p.x-e.x,0,p.z-e.z));
   contact.material.uniforms.density.value=.67/(1+e.y*.31);
   contact.scale.setScalar(1+e.y*.024);
-  syncGuard(e,cockpit.motion,u);
+  if(a)syncGuard(e,cockpit.motion,u);
+  else{u.guardPulse.value.x=0;u.scarCount.value=0;u.breachAge.value=-1}
  }
  return {root,sync};
+}
+// Dual trails follow the actual path at 60 Hz. Their oldest points stay on
+// the deck when the pilot turns or boosts sideways during the warning.
+function drawApproach(p,add,fx,light){
+ const h=p.mission?.approach;
+ if(!h||p.time>h.at+1.24)return;
+ const t=p.time-h.at,gain=fx?1:.26;
+ const ruby=[5.5,.022,.068],rose=[5.,.28,.16],white=[5.,2.59,1.31];
+ const current={x:h.x,y:h.y+8.2,z:h.z};
+ const ignite=gaitEase((t+1.30)/.14)*(1-gaitEase((t-.53)/.31));
+ const burn=(.54+.65*h.drive+1.55*Math.exp(-12*Math.abs(t)))*ignite*gain;
+ const tip=(q,s)=>({x:q.x+s*q.cs*2.38+q.sn*1.6,y:q.y+s*q.bank*2.9,z:q.z-s*q.sn*2.38+q.cs*1.6});
+ for(const s of [-1,1]){
+  let prev;
+  for(const q of h.trail){
+   const age=p.time-q.time;
+   if(age>.52)continue;
+   const end=tip(q,s),power=(1-age/.52)**1.52*gain;
+   if(prev){
+    add(prev,end,1.72+1.44*age,-.5,ruby,power*.82);
+    add(prev,end,.37,-.5,white,power*1.14);
+   }
+   if(fx){
+    const w=3.4+age*10;
+    end.out={x:end.x+q.cs*s*w,y:end.y+1.6+age*4,z:end.z-q.sn*s*w};
+    if(prev)add(prev.out,end.out,.11,-.5,rose,power*.89);
+   }
+   prev=end;
+  }
+  if(prev){
+   add(prev,prev,4.3,1,ruby,burn);
+   add(prev,prev,1.52,1,white,burn);
+  }
+ }
+ if(h.drive>.02){
+  const flare=burn*h.drive;
+  add(current,current,13,1,ruby,flare*.57);
+  const dx=Math.cos(h.yaw)*15,dz=-Math.sin(h.yaw)*15;
+  add({x:h.x-dx,y:current.y,z:h.z-dz},{x:h.x+dx,y:current.y,z:h.z+dz},.17,-.5,rose,flare*.89);
+ }
+ const c=h.touch;
+ if(!c||t<0)return;
+ const pulse=Math.exp(-t*6)*gain;
+ if(light.w<6*pulse)light.set(c.x-p.x,3.1,c.z-p.z,6*pulse);
+ const up={x:c.x,y:c.y+1,z:c.z};
+ for(const d of [0,.125]){
+  const a=t-d;
+  if(a<0||a>.96)continue;
+  const r=2+(d?25:39)*(1-Math.exp(-a*4.1));
+  add(c,up,r,40+a,d?ruby:rose,1.46*(1-a/.96)**2*gain);
+ }
+ add(c,c,12+7*t,1,ruby,1.14*pulse);
+ add(c,c,4+5*t,1,white,pulse);
+ for(let i=0;i<(fx?72:14);i++){
+  const seed=37*i+4.4,angle=i*2.39996;
+  const age=t-wreckHash(seed)*.13;
+  if(age<0||age>.85)continue;
+  const v=19+46*wreckHash(seed+1),lift=3+14*wreckHash(seed+4);
+  const x=Math.cos(angle),z=Math.sin(angle);
+  const at=k=>{
+   const r=1.7+v*(1-Math.exp(-2.25*k))/2.25;
+   return {x:c.x+x*r,y:.25+k*(lift-20*k),z:c.z+z*r};
+  };
+  const q=at(age);
+  if(q.y>0)add(at(Math.max(0,age-.06)),q,.096,0,i%3?rose:white,1.73*gain*(1-age/.85));
+  if(i%3===0&&fx){
+   const d=at(age*1.32);d.y=.45+age*2.6;
+   add(d,d,2.4+5.4*age,21+angle+age,[.61,.33,.21],.54*(1-age/.85));
+  }
+ }
 }
 function drawRival(p,add,fx){
  const a=p.ace,e=a.unit,t=p.time,d=p.duel,w=d.warning,f=e.combat;

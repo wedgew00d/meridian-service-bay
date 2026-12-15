@@ -1,11 +1,12 @@
-// KITE telemetry craft. One indexed batch shared by all three hulls.
+// KITE telemetry craft. One indexed batch shared by all live hulls.
 // No extra image loads. The hull participates in the same reflected view.
 function buildKites(horizon,material){
  const paint=0xf45b16,flank=0xf1a348,hull=0x252e39;
- uniforms.kiteHeat={value:kiteNames.map(()=>new T.Vector4())};
+ const heat=kiteSlots.map(()=>new T.Vector4());
+ uniforms.kiteHeat={value:heat.slice(0,kiteLights)};
  const bodyPaint=alpha=>`
- uniform vec3 kiteSpots[3];
- uniform vec4 kiteHeat[3];
+ uniform vec3 kiteSpots[${kiteLights}];
+ uniform vec4 kiteHeat[${kiteLights}];
  void main(){
   vec3 n=normalize(nrm),v=normalize(cameraPosition-pos);
   vec3 key=normalize(vec3(-.46,.87,-.38));
@@ -17,7 +18,7 @@ function buildKites(horizon,material){
   if(code>2.5)c=base*(code<4.?1.85:code<5.?4.5:8.);
   if(code>5.5)c=base*(1.6+.13*sin(tm*19.))*(.7+.3*abs(dot(v,n)));
   float highlight=0.,heat=0.;
-  for(int j=0;j<3;j++){
+  for(int j=0;j<${kiteLights};j++){
    vec3 spot=kiteSpots[j];
    vec4 fire=kiteHeat[j];
    vec3 ds=pos-fire.xyz;
@@ -91,7 +92,7 @@ function buildKites(horizon,material){
  },s);
  split();
  const first=finish('KITE 01',horizon,mat);
- const kites=kiteNames.map((name,id)=>{
+ const kites=kiteSlots.map((name,id)=>{
   const mesh=id?first.clone():first;
   if(id)horizon.add(mesh);
   mesh.name=name;
@@ -105,12 +106,13 @@ function buildKites(horizon,material){
   ghost.transparent=true;ghost.depthWrite=false;ghost.side=T.FrontSide;
   mesh.userData.sight={opaque:mat,ghost};
  }
+ kites.heat=heat;
  kites.wrecks=makeWrecks(horizon,first.geometry,cuts,material);
  return kites;
 }
 function flyKites(p){
  const deck=cockpit.yard;
- if(p.ace){
+ if(p.ace||p.mission?.phase==='alarm'&&p.mission.approach){
   deck.rival??=buildRival(deck.horizon);
   deck.rival.sync(p);
  }else if(deck.rival)deck.rival.root.visible=false;
@@ -120,7 +122,11 @@ function flyKites(p){
    const q=cockpitCenter(p.ace.unit);
    hull.position.set(q.x,q.y,q.z);hull.visible=false;
    deck.beacons[id].set(q.x,q.z,id===0&&!p.ace.result?1:-1);
-   uniforms.kiteHeat.value[id].set(0,0,0,0);continue;
+   deck.kites.heat[id].set(0,0,0,0);continue;
+  }
+  if(id>=contactCount(p)){
+   hull.visible=false;deck.beacons[id].set(0,0,-1);
+   deck.kites.heat[id].set(0,0,0,0);continue;
   }
   hull.visible=!dead?.burst;
   const a=dronePoint(p,id),dx=p.x-a.x,dz=p.z-a.z;
@@ -140,10 +146,21 @@ function flyKites(p){
     hull.rotation.y+=u.roll*contact*.74;
    }
   }
-  uniforms.kiteHeat.value[id].set(a.x-p.x,a.y,a.z-p.z,!u?0:dead?
+  deck.kites.heat[id].set(a.x-p.x,a.y,a.z-p.z,!u?0:dead?
    Math.max(0,1.18+2.64*gaitEase((p.time-dead.blast+.185)/.185)-9*Math.max(0,p.time-dead.blast)):
    u.heat+(p.time<u.until?.33+.11*Math.cos(p.time*19):0));
   deck.beacons[id].set(a.x,a.z,dead?-1:id===p.focus?1:0);
+ }
+ // Budget six nearby contact shadows and heat sources, including the target.
+ // All other hulls retain the same mesh, aim and hit testing.
+ const lights=p.mission?.wide&&!p.ace?p.arena.units.map((u,i)=>{
+  const q=deck.kites.heat[i];
+  return {i,d:i===p.focus?-1e6:u.dead&&q.w<.01?1e6:q.x*q.x+q.z*q.z-q.w*2900};
+ }).sort((a,b)=>a.d-b.d):null;
+ for(let j=0;j<kiteLights;j++){
+  const id=lights?lights[j].i:j;
+  uniforms.kiteSpots.value[j]=deck.beacons[id];
+  uniforms.kiteHeat.value[j]=deck.kites.heat[id];
  }
  deck.kites.wrecks(p);
 }
@@ -153,13 +170,14 @@ function projectKites(p){
  cam.updateMatrixWorld();
  const focal=innerHeight*.5*cam.projectionMatrix.elements[5];
  cockpit.spots=cockpit.yard.kites.map((hull,id)=>{
+  if(id>=contactCount(p))return {id,visible:false};
   const a=hull.position,q=V(a.x-p.x,a.y,a.z-p.z).applyMatrix4(cam.matrixWorldInverse);
   const depth=-q.z,dir=q.x<0?-1:1;
   const {opaque,ghost}=hull.userData.sight;
   const fade=p.duel&&p.focus!==id?gaitEase((q.length()-11)/6):1;
   ghost.uniforms.sight.value=fade;
   hull.material=fade<.999?ghost:opaque;
-  hull.visible=!p.ace&&fade>.001&&!p.arena?.units[id].dead?.burst;
+  hull.visible=!p.ace&&id<contactCount(p)&&fade>.001&&!p.arena?.units[id]?.dead?.burst;
   q.applyMatrix4(cam.projectionMatrix);
   const x=depth>0?(1+q.x)*innerWidth/2:innerWidth*(.5+.52*dir);
   const y=depth>0?(1-q.y)*innerHeight/2:innerHeight*.44;
@@ -185,13 +203,16 @@ function kiteHover(p){
  const m=cockpit.hover;
  const target=m&&!cockpit.pan&&!paused?pickKite(m.x,m.y):-1;
  $('cockpit').classList.toggle('pointing',target>=0);
+ const near=p.mission?.wide?new Set(cockpit.spots.filter(q=>q.visible&&q.id!==p.focus)
+   .sort((a,b)=>a.depth-b.depth).slice(0,6).map(q=>q.id)):null;
  for(const a of cockpit.spots){
   const marker=$('pick'+a.id);
+  const hover=target===a.id;
+  const hide=!a.visible||a.id===p.focus||a.y<58||a.y>innerHeight-25||!!near&&!hover&&!near.has(a.id);
+  if(marker.hidden!==hide)marker.hidden=hide;
+  if(hide)continue;
   const tag=marker.querySelector('b'),name=p.ace?rivalName:contactName(p,a.id);
   if(tag.textContent!==name)tag.textContent=name;
-  const hover=target===a.id;
-  marker.hidden=!a.visible||a.id===p.focus||a.y<58||a.y>innerHeight-25;
-  if(marker.hidden)continue;
   marker.classList.toggle('lit',hover);
   marker.style.left=a.x+'px';
   marker.style.top=(a.y-a.h+6)+'px';
@@ -205,12 +226,18 @@ function syncKiteHUD(p){
  label(toggle.querySelector('span'),active?'解除':p.autoFocus?'探索中':'ロック');
  label(toggle.querySelector('kbd'),pad?'R3':'T');
  label(cycle.querySelector('kbd'),pad?'L3':'Y');
- if(!pad)label($('courseHint'),p.ace?(active?'Z で誘導を切る　右長押しで解除':'右クリックでロック　右ドラッグで視点移動'):active?'右クリックで指定・送り　右長押しで解除':'右クリックで指定・最寄り　右ドラッグで視点移動');
+ if(!pad&&p.mission?.wide&&matchMedia('(pointer:coarse)').matches)
+  label($('courseHint'),p.mission.nav?'金色の光柱へ　左パッドを上へ':'敵をタップでロック　／　ドラッグで視点移動');
+ else if(!pad)label($('courseHint'),p.ace?(active?'Z で誘導を切る　右長押しで解除':'右クリックでロック　右ドラッグで視点移動'):active?'右クリックで指定・送り　右長押しで解除':'右クリックで指定・最寄り　右ドラッグで視点移動');
  cycle.disabled=!active||!!p.ace;
- for(let i=0;i<3;i++){
-  const a=kiteGuide(p,i),marker=$('blip'+i);
-  marker.hidden=!kiteLive(p,i);
-  marker.style.left=(50+a.x/p.bound*41)+'%';marker.style.top=(50+a.z/p.bound*41)+'%';
+ for(let i=0;i<kiteSlots.length;i++){
+  const marker=$('blip'+i);
+  const hide=!kiteLive(p,i);if(marker.hidden!==hide)marker.hidden=hide;
+  if(marker.hidden)continue;
+  const a=kiteGuide(p,i);
+  const wide=p.mission?.wide,x=wide?a.x-p.x:a.x,z=wide?a.z-p.z:a.z;
+  const radius=wide?Math.max(137,Math.abs(x),Math.abs(z)):p.bound;
+  marker.style.left=(50+x/radius*41)+'%';marker.style.top=(50+z/radius*41)+'%';
   marker.classList.toggle('chosen',i===p.focus);
  }
  projectKites(p);kiteHover(p);syncDrillHUD(p);
@@ -247,8 +274,14 @@ function syncDrillHUD(p){
  write('drillScore',a?'撃破 / '+String(a.kills).padStart(2,'0'):'FD / 208 M');
  note.hidden=dt>1.14;
  if(!note.hidden){
-  write('victim',contactName(p,a.victim));
-  note.style.opacity=gaitEase(dt/.07)*gaitEase((1.14-dt)/.32);
+  const m=p.mission,rush=m?.rush,b=p.combat.beam;
+  const relay=relayTarget(p)>=0;
+  const pierce=rush&&b?.contacts?.length>1&&p.time-b.birth<.75;
+  const caption=pierce?'貫通 ×'+b.contacts.length:relay?'再入力で追撃':m?.chain>1?'連続撃破':'撃破';
+  note.classList.toggle('ready',relay);
+  write('victim',rush?String(m.chain).padStart(2,'0')+' CHAIN':contactName(p,a.victim));
+  write('killType',rush?caption:'撃破');
+  note.style.opacity=(rush&&m.chain>1?1:gaitEase(dt/.07))*gaitEase((1.14-dt)/.32);
  }
  if(!u)return;
  const stability=broken?(u.until-p.time)/breakWindow:u.strain/kiteLimit;

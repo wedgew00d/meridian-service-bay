@@ -66,7 +66,7 @@ function armMount(p,r){
  const base=elbow.clone().addScaledVector(axis,1.52).addScaledVector(outside,.97);
  // Allow the pivot to follow the contact while the wrist is still damping.
  const ray=isBraced(f),lock=ray?f.beam.lock:p.focus;
- const q=lock>=0?partVector(p,dronePoint(p,lock)).sub(base).normalize():V(0,-.025,1);
+ const q=ray&&f.beam.exit?partVector(p,f.beam.exit).sub(base).normalize():lock>=0?partVector(p,dronePoint(p,lock)).sub(base).normalize():V(0,-.025,1);
  const gain=gaitEase((f.raise-.05)/.78)*.98;
  const z=axis.clone().lerp(q,gain).normalize();
  const y=V().crossVectors(z,outside).normalize(),x=V().crossVectors(y,z).normalize();

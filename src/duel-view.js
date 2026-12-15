@@ -96,7 +96,11 @@ function syncDuelHUD(p,label){
  box.hidden=!d;
  $('pilotStepButton').classList.toggle('alert',id>=0);
  scope.classList.toggle('warning',id>=0&&id===p.focus);
- for(let i=0;i<3;i++)$('blip'+i).classList.toggle('threat',id===i);
+ if(cockpit.threat!==id){
+  if(cockpit.threat>=0)$('blip'+cockpit.threat).classList.remove('threat');
+  if(id>=0)$('blip'+id).classList.add('threat');
+  cockpit.threat=id;
+ }
  down.hidden=!!p.mission||!!p.ace||!d||d.down<0;
  tint.hidden=!d||p.time-d.lastHit>.44;
  if(!d)return;

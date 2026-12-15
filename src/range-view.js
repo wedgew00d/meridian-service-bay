@@ -44,7 +44,8 @@ function rangeCamera(p,film){
  const finishView=fx&&p.ace&&fullBurst(p)?gaitEase((t-p.ace.finish-.24)/.48):0;
  const yaw=y+finishView*blend*(.197-.117*portrait)+blend*gunView*(.13+.21*maxYaw)+cockpit.az*(1-blend)+blend*(.505-.19*portrait+.27*p.nearFocus+p.panBias)+crossView;
  const az=yaw+Math.PI;
- const along=(1-blend)*1.74*Math.min(1,cam.aspect*.72)+blend*(5.9-2.53*portrait);
+ const transit=p.mission?.nav?gaitEase((t-p.mission.entry)/.69)*gaitEase((p.mission.distance-66)/48):0;
+ const along=(1-blend)*(1.74+transit*6.15)*Math.min(1,cam.aspect*.72)+blend*(5.9-2.53*portrait);
  const f=p.streak,speed=gaitSat(p.v/30),rush=gaitSat((p.v-29)/29);
  const distance=18.7+3.8*high+2.55*speed+1.25*rush+blend*p.nearFocus*1.6;
  const punch=1.45*land+.45*brake;
@@ -83,8 +84,9 @@ function rangeCamera(p,film){
   }
   if(p.arena){
    const t=p.time-p.arena.lastBlast;
-   cam.rotateX(.013*Math.sin(36*t)*Math.exp(-t*9));
-   cam.rotateZ(.008*Math.sin(28*t)*Math.exp(-t*11));
+   const shake=p.mission?.rush&&!p.ace ? .32 : 1;
+   cam.rotateX(shake*.013*Math.sin(36*t)*Math.exp(-t*9));
+   cam.rotateZ(shake*.008*Math.sin(28*t)*Math.exp(-t*11));
   }
   if(p.impact?.enabled)impactCamera(p,cam);
   const ray=p.combat.beam;
@@ -103,6 +105,12 @@ function rangeCamera(p,film){
  const room=1+.27*gaitEase((.9-cam.aspect)/.4)*gaitEase(p.combat.fanView);
  cam.fov=2*Math.atan((size*room+lift*.77+bump+cutKick+raised*2.95)/(2*distance))*180/Math.PI;
  if(fx&&p.ace&&fullBurst(p))burstCamera(p,cam);
+ if(fx&&p.mission?.approach){
+  const q=t-p.mission.approach.at;
+  // Give the incoming silhouette headroom, then restore the same tracking
+  // camera as the duel takes over. The orbit and input never change owners.
+  cam.rotateX(.083*gaitEase((q+1.30)/.65)*(1-gaitEase((q-.59)/.72)));
+ }
  if(p.mission)launchCamera(p);
  cam.updateProjectionMatrix();uniforms.shotFocus.value=distance;dirty=true;
 }

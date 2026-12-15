@@ -40,7 +40,7 @@ assert tape in ('mission','rival','dodge','guard','break','burn','inertia','acti
 if tape in ('mission','rival','dodge','guard'):
  # Use the same instrumented AT-12 rig as the interactive game for contact timing.
  classic=os.getenv('AI')=='base' or os.getenv('BLAST')=='base'
- ticks=330 if tape=='mission' else (166 if classic else 178) if tape=='rival' else 60 if tape=='dodge' else 82
+ ticks=580 if tape=='mission' and os.getenv('SKYWAY')=='1' else 330 if tape=='mission' else (166 if classic else 178) if tape=='rival' else 60 if tape=='dodge' else 82
  src=src.replace('[(0,0,48)]','[(0,0,'+str(ticks)+')]').replace('rate*4.8','rate*'+str(ticks/10))
  parts='\n'.join(P('src/'+name+'.js').read_text() for name in ['arms','legs','encounter','sparring','impact','rival','mission','rig-at12','kit'])
  parts+='\n'+P('src/pulse-view.js').read_text().split('// One instanced HDR pass')[0]
@@ -52,7 +52,7 @@ if tape in ('mission','rival','dodge','guard'):
  pil.socket=pulseSocket;pil.backSocket=dorsalSocket;pil.auxSocket=shoulderSocket;
  attachKit(pil);openDuel(pil);pil.autoFocus=true""")
  if tape=='mission':
-  src=src.replace('openDuel(pil);','openMission(pil,false);').replace('actionTape(tick++)','(tick++,missionInput(pil))')
+  src=src.replace('openDuel(pil);','openMission(pil,false,true,true,true);' if os.getenv('SKYWAY')=='1' else 'openMission(pil,false,true,true);' if os.getenv('RUSH')=='1' else 'openMission(pil,false);').replace('actionTape(tick++)','(tick++,missionInput(pil))')
  if tape=='rival':
   burst='false' if os.getenv('BLAST')=='base' else 'true'
   src=src.replace('openDuel(pil);','openDuel(pil);openRival(pil);pil.ace.fullBurst='+burst+';')

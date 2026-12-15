@@ -24,7 +24,7 @@ function bladeTarget(p){
  const inReach=id=>kiteLive(p,id)&&kiteRange(p,id)<=bladeRange&&Math.abs(dronePoint(p,id).y-p.y-7.6)<=10;
  if(p.focus>=0)return inReach(p.focus)?p.focus:-1;
  let best=-1,score=Infinity;
- for(let id=0;id<kiteNames.length;id++){
+ for(let id=0;id<contactCount(p);id++){
   if(!inReach(id))continue;
   const a=kiteGuide(p,id),x=a.x-p.x,z=a.z-p.z,d=Math.hypot(x,z);
   const dot=(Math.sin(p.yaw)*x+Math.cos(p.yaw)*z)/(d||1);
@@ -33,6 +33,19 @@ function bladeTarget(p){
   if(cost<score){best=id;score=cost}
  }
  return best;
+}
+// A relay extends one new press only. Holding a gun command (or releasing
+// charge) still uses the original 20 m decision, including in a close pack.
+function relayTarget(p){
+ const m=p.mission,id=p.focus;
+ if(!m?.rush||p.ace||m.linkUntil<=p.time||!kiteLive(p,id))return -1;
+ return kiteRange(p,id)<=38&&Math.abs(dronePoint(p,id).y-p.y-7.6)<=9?id:-1;
+}
+function relayCut(p,id){
+ const m=p.mission;
+ startCut(p,id,m.linkStage,false,true);
+ m.linkUntil=-1;
+ rangeEmit(p,1,.76);
 }
 function attackEdge(p,input){
  const f=p.combat,held=!!input.attackHeld;
@@ -43,20 +56,29 @@ function attackEdge(p,input){
   f.release={near:bladeTarget(p),lock:p.focus,heading:bodyYaw(p)};
  }
  if(down&&!f.release&&!isBraced(f)){
-  const id=bladeTarget(p);
+  const relay=relayTarget(p);
+  // Buffer a tap during the brief transfer, including the hit-stop frames.
+  if(p.mission?.linkUntil>p.time&&f.blade?.scored&&p.focus<0&&p.autoFocus&&p.arena.transfer>=0){
+   f.buffer=1;f.wasHeld=held;return;
+  }
+  const id=relay>=0?relay:bladeTarget(p);
   f.kind=id>=0?'blade':'pulse';
   if(id>=0){
    f.chargeTicks=0;f.readyAt=-10;f.queue=0;
-   if(!f.blade)startCut(p,id,1,false);
+   if(relay>=0){
+    if(f.blade)f.buffer=1;
+    else relayCut(p,id);
+   }else if(!f.blade)startCut(p,id,1,false);
    else if(f.blade.target===id&&!f.blade.heavy&&f.blade.stage+f.buffer<3)f.buffer++;
   }else f.queue=.335;
  }
  f.wasHeld=held;
 }
-function startCut(p,target,stage,heavy){
+function startCut(p,target,stage,heavy,relay=false){
  const f=p.combat;
- const hit=heavy?35:stage===3?29:stage===2?22:25;
- f.blade={id:++f.swings,stage,target,heavy,tick:0,hit,hold:0,scored:false,
+ const hit=relay?Math.max(stage===3?29:24,Math.ceil((kiteRange(p,target)-10)*120/94)+7):
+  heavy?35:stage===3?29:stage===2?22:25;
+ f.blade={id:++f.swings,stage,target,heavy,relay,tick:0,hit,hold:0,scored:false,
   life:hit+(heavy?42:stage===3?36:28),chain:hit+13};
  f.queue=f.raise=f.ready=f.reload=0;f.run=0;
  if(heavy)f.chargedCuts++;
@@ -83,6 +105,9 @@ function advanceCut(p){
  if(!b)return;
  if(b.hold>0){b.hold--;return}
  b.tick++;
+ if(f.buffer&&b.scored&&b.tick>=b.chain&&relayTarget(p)>=0){
+  f.buffer=0;relayCut(p,p.focus);return;
+ }
  if(f.buffer&&kiteLive(p,b.target)&&b.tick>=b.chain){
   f.buffer--;
   startCut(p,b.target,b.stage+1,false);
@@ -97,10 +122,10 @@ function cutPhase(b){
 }
 function cutDrive(p,b){
  const a=dronePoint(p,b.target),dx=a.x-p.x,dz=a.z-p.z;
- const d=Math.hypot(dx,dz)||1,limit=b.heavy?94:70;
+ const d=Math.hypot(dx,dz)||1,limit=b.relay?108:b.heavy?94:70;
  // Drive up to the contact ring and keep tangential momentum on recovery.
  const speed=b.tick<=b.hit?Math.min(limit,Math.max(0,(d-10.3)*(b.heavy?28:19))):0;
- return [dx/d*speed,dz/d*speed,b.heavy?1300:650];
+ return [dx/d*speed,dz/d*speed,b.relay?1560:b.heavy?1300:650];
 }
 function cutPose(p,b,cmd,targets){
  const {stroke:t,weight:w}=cutPhase(b),side=b.stage===2?-1:1;
@@ -151,6 +176,7 @@ function sampleCut(p){
  if(d>reach+3.2||!kiteLive(p,b.target))return;
  const id=b.target,amount=b.heavy?32:[0,7,9,15][b.stage];
  b.hold=b.heavy?9:b.stage===3?7:4;
+ if(b.relay)p.mission.relays++;
  f.cutHits++;f.power[id]+=amount;f.cutAt=p.time;f.cutPower=amount;f.cutTarget=id;
  f.flash[id]=f.stops[id]=f.accent=p.time;
  f.kicks[id]=b.stage===2?-1:1;
@@ -268,7 +294,7 @@ function releaseBeam(p){
  else{
   const x=Math.sin(b.heading),z=Math.cos(b.heading);
   let distance=220;
-  for(let j=0;j<kiteNames.length;j++){
+  for(let j=0;j<contactCount(p);j++){
    if(!kiteLive(p,j))continue;
    const a=dronePoint(p,j),dx=a.x-tip.x,dz=a.z-tip.z,d=dx*x+dz*z;
    if(d>0&&d<distance&&Math.hypot(dx*z-dz*x,(a.y-tip.y)*1.22)<4.1){
@@ -278,8 +304,31 @@ function releaseBeam(p){
   b.end={x:tip.x+x*distance,y:tip.y,z:tip.z+z*distance};
  }
  f.beams++;
- if(b.target>=0){
-  const id=b.target,q=b.end;
+ let hits=b.target>=0?[{id:b.target,q:b.end}]:[];
+ if(p.mission?.rush&&!p.ace){
+  // Intersect one world-space cylinder on the fire tick. Behind-camera and
+  // off-axis hulls never receive damage. The beam holds this line in space
+  // even if the current target is destroyed or the pilot switches lock.
+  const x=b.end.x-tip.x,y=b.end.y-tip.y,z=b.end.z-tip.z;
+  const len=Math.hypot(x,y,z)||1,dx=x/len,dy=y/len,dz=z/len;
+  const reach=Math.min(Math.max(172,len+25),dy<0?(tip.y-.2)/-dy:Infinity);
+  b.exit={x:tip.x+dx*reach,y:tip.y+dy*reach,z:tip.z+dz*reach};
+  hits=[];
+  for(let id=0;id<contactCount(p);id++){
+   if(!kiteLive(p,id))continue;
+   const q=dronePoint(p,id),x=q.x-tip.x,y=q.y-tip.y,z=q.z-tip.z;
+   const depth=x*dx+y*dy+z*dz;
+   if(depth>0&&depth<=reach&&Math.hypot(x-depth*dx,y-depth*dy,z-depth*dz)<=6.15)
+    hits.push({id,q,depth});
+  }
+  hits.sort((a,b)=>a.depth-b.depth);
+  b.contacts=hits.map(h=>h.q);
+  if(hits.length){
+   b.target=hits[0].id;b.end=hits[0].q;
+   p.mission.pierced+=hits.length-1;
+  }else b.target=-1;
+ }
+ for(const {id,q} of hits){
   f.beamHits++;f.power[id]+=beamPower;
   if(p.arena)strikeKite(p,id,'beam',beamPower);
   f.stops[id]=f.flash[id]=f.accent=p.time;f.kicks[id]=1;
@@ -294,9 +343,10 @@ function moveInField(p,target,dt){
  // A soft fence kills only the normal component. Tangential speed survives.
  for(const axis of ['x','z']){
   const key='v'+axis;
-  const safe=Math.sqrt(2*86*Math.max(0,p.bound-Math.sign(p[key])*p[axis]));
+  const limit=axis==='z'?(p.depth??p.bound):p.bound;
+  const safe=Math.sqrt(2*86*Math.max(0,limit-Math.sign(p[key])*p[axis]));
   p[key]=Math.sign(p[key])*Math.min(safe,Math.abs(p[key]));
-  p[axis]=Math.max(-p.bound,Math.min(p.bound,p[axis]+p[key]*dt));
+  p[axis]=Math.max(-limit,Math.min(limit,p[axis]+p[key]*dt));
  }
  p.v=Math.hypot(p.vx,p.vz);
 }
@@ -346,7 +396,7 @@ function emitBeam(p){
  // snap back to the moving hand or chase a different target.
  if(waveTicks.includes(b.tick-beamDelay)){
   const origin=!b.waves.length?b.start:p.fireSocket?p.fireSocket(p):p.socket?p.socket(p):{x:p.x,y:p.y+9,z:p.z};
-  const end=b.target>=0?dronePoint(p,b.target):b.end;
+  const end=b.exit||(b.target>=0?dronePoint(p,b.target):b.end);
   b.waves.push({origin,end,birth:p.time});
  }
 }
@@ -398,17 +448,42 @@ function launchPulse(p,action){
 // own world positions, then draw staggered arcs through the recorded scene.
 const fanRange=72,fanLife=.36,echoStage=beamDelay+36;
 const echoLaunch=beamDelay+Math.ceil(beamDuration/rangeStep);
+// Assign pairs from the dorsal banks, leaving the locked unit to the arm
+// and waist. Prefer opposite flanks and avoid repeating the first pair.
+function wingSpread(p,id,count,previous=[]){
+ if(!p.mission?.rush||p.ace)return Array(count).fill(id);
+ const seen=[],q=kiteGuide(p,id),yaw=Math.atan2(q.x-p.x,q.z-p.z);
+ for(let j=0;j<contactCount(p);j++){
+  if(!kiteLive(p,j)||j===id)continue;
+  const r=kiteGuide(p,j),d=kiteRange(p,j);
+  const angle=arcDelta(Math.atan2(r.x-p.x,r.z-p.z)-yaw);
+  if(d<8||d>123||Math.abs(angle)>1.12)continue;
+  seen.push({id:j,angle,cost:Math.abs(Math.abs(angle)-.34)+d*.003+(previous.includes(j)?2:0)});
+ }
+ const targets=[];
+ for(let i=0;i<count;i++){
+  const cost=b=>b.cost+(i===1&&Math.sign(b.angle)===Math.sign(targets[0]?.angle)?.6:0);
+  seen.sort((a,b)=>cost(a)-cost(b)||a.id-b.id);
+  targets.push(seen.shift()||{id});
+ }
+ const ids=targets.map(q=>q.id);
+ const n=new Set([id,...ids]).size;
+ p.mission.peak=Math.max(n,p.mission.peak);
+ if(n>1)p.mission.spread++;
+ return ids;
+}
 function wingVolley(p){
  const f=p.combat,id=p.focus;
  if(!f.support||id<0||!f.wasHeld||f.run<3||p.time<f.wingNext)return;
  const d=kiteRange(p,id),near=d<=30,high=d>=45;
  const serial=++f.salvos;
- f.wingNext=p.time+(near?.56:1.46);
+ f.wingNext=p.time+(near?.56:p.mission?.wide&&!p.ace?1.12:1.46);
  if(d>=fanRange){
   // Each pair takes its origin from the current pose at its birth tick.
   // Store only the lock and the cadence when the burst is requested.
+  const targets=wingSpread(p,id,3);
   for(let lane=0;lane<3;lane++)for(const dir of [-1,1]){
-   f.wings.push({id:++f.auxShots,serial,target:id,fan:true,lane,dir,
+   f.wings.push({id:++f.auxShots,serial,target:targets[lane],fan:true,lane,dir,
     birth:p.time+lane*11*rangeStep,wait:0,flight:.648+.035*lane,
     trail:[],hit:false});
   }
@@ -426,6 +501,8 @@ function wingVolley(p){
 }
 function emitWings(p,id,serial,near,high,follow,between=false){
  const f=p.combat,yaw=bodyYaw(p),side=Math.sin(yaw),front=Math.cos(yaw);
+ const targets=near?[id,id]:wingSpread(p,id,2,follow?f.wingFollow?.targets:[]);
+ if(!near&&!follow&&f.wingFollow)f.wingFollow.targets=targets;
  const x=p.x,z=p.z,top=p.y+(follow?8.9:10.4)*p.scale/5.624;
  for(let n=0;n<4;n++){
   const dir=(n%2?1:-1)*(serial%2?1:-1)*(follow?-1:1),outside=n<2;
@@ -435,7 +512,7 @@ function emitWings(p,id,serial,near,high,follow,between=false){
    at(outside?6.7:3.68,outside?2.05:3.96,outside?.48:1.56);
   const spread=near?0:dir*(follow?(outside?7.8:5.4):(outside?5.1:2.15));
   const wait=near?0:follow?.248+n*.048:.32+n*.061;
-  f.wings.push({id:++f.auxShots,serial,target:id,near,high,follow,between,dir,start,anchor,cell:n>>1,
+  f.wings.push({id:++f.auxShots,serial,target:targets[n>>1],near,high,follow,between,dir,start,anchor,cell:n>>1,
    birth:p.time+n*(between?7*rangeStep:near?.066:follow?.018:.014),wait,trail:[],at:start,hit:false,
    flight:between?.197:near?.155:follow?(high?.456:.38):high?.485:.341,
    arc:near?.48:follow?(outside?-2.7:2.1):high?(outside?9.5:13.5):outside?1.45:4.75,
@@ -482,6 +559,11 @@ function stageEcho(p,id){
    sx:fan*c,sz:-fan*s,arc:upper?6.8:1.7});
  }
 }
+function wingPower(p,b){
+ if(b.near)return 1;
+ if(b.fan||p.mission?.rush&&!p.ace&&!b.echo)return 3;
+ return 2;
+}
 function wingContact(p,b,q){
  const f=p.combat;
  b.hit=true;
@@ -491,8 +573,9 @@ function wingContact(p,b,q){
   if(Math.hypot(a.x-q.x,(a.y-q.y)*.57,a.z-q.z)>2.82)return;
  }
  if(!kiteLive(p,b.target))return;
- if(p.arena)strikeKite(p,b.target,'link',b.near?1:b.fan?3:2,b.dir);
- f.auxHits++;f.power[b.target]+=b.near?1:b.fan?3:2;
+ const power=wingPower(p,b);
+ if(p.arena)strikeKite(p,b.target,'link',power,b.dir);
+ f.auxHits++;f.power[b.target]+=power;
  if(b.fan)f.fanHits++;
  if(b.echo)f.echoHits++;
  f.flash[b.target]=p.time;
@@ -510,7 +593,8 @@ function advanceWings(p,first=0){
   f.hipFollow=null;
  }
  if(next&&(!f.support||p.time+1e-9>=next.time)){
-  if(f.support)emitWings(p,next.id,next.serial,false,next.high,true);
+  const id=kiteLive(p,next.id)?next.id:p.focus>=0?p.focus:nearestKite(p);
+  if(f.support&&id>=0)emitWings(p,id,next.serial,false,next.high,true);
   f.wingFollow=null;
  }
  for(let j=f.wings.length-1;j>=first;j--){
@@ -566,7 +650,7 @@ function resolvePulses(p,i,dt){
   const b=f.rounds[n],next=pulseAt({},b,p.time-b.birth);
   const dx=next.x-b.x,dy=next.y-b.y,dz=next.z-b.z;
   let at=2,contact=-1;
-  for(let id=0;id<kiteNames.length;id++){
+  for(let id=0;id<contactCount(p);id++){
    if(!kiteLive(p,id))continue;
    const q=dronePoint(p,id);
    const x=b.x-q.x,y=(b.y-q.y)*1.32,z=b.z-q.z;
@@ -761,11 +845,22 @@ function rangeTick(p,i){
  if(p.autoFocus&&i.assist!==false)assistKite(p,dt);
  const yaw0=p.yaw;
  // Stay over the same shoulder during a wave break, without a live target.
+ const transit=p.mission?.phase==='transit';
  const framing=p.focus>=0||p.arena?.transfer>=0||(p.autoFocus&&p.mission?.deadline);
  p.lockMix=slew(p.lockMix,framing?1:0,dt*2.9);
  const target=p.focus>=0?trackKite(p,i,dt):null;
  if(!target){
-  p.turn=slew(p.turn,(i.turn||0)*2.38,dt*19);
+  let turn=(i.turn||0)*2.38;
+  if(transit){
+   // The corridor suggests a bearing. Stick / pointer look takes priority.
+   const m=p.mission;
+   if(Math.abs(p.steer)>.003||Math.abs(turn)>.02)m.lookUntil=p.time+1.4;
+   if(p.time>=m.lookUntil&&p.autoFocus){
+    const e=arcDelta(Math.atan2(m.nav.x-p.x,m.nav.z-p.z)-p.yaw);
+    turn=-Math.max(-2.33,Math.min(2.33,e*4.4));
+   }
+  }
+  p.turn=slew(p.turn,turn,dt*19);
   p.yaw-=dt*p.turn;
   // Consume pointer rotation over fixed ticks. Keep some angular lag on the chase mount.
   const delta=Math.max(-.036,Math.min(.036,p.steer*(1-Math.exp(-dt*31))));
@@ -879,6 +974,18 @@ function rangeTick(p,i){
  }else if(p.stepOpen&&!p.air){
   acceleration=130;
  }
+ if(transit){
+  // Forward pressure on the transfer lane spins up the boost. No new
+  // binding, fuel cost or steering override. Braking is also continuous.
+  const m=p.mission;
+  m.press=fw>.54&&!step&&!quick?m.press+dt:0;
+  const lane=gaitEase((m.press-.18)/.44)*gaitEase((m.distance-66)/54);
+  if(lane>.001){
+   const gain=lane*77;
+   goalX=dx*(hoverSpeed+gain);goalZ=dz*(hoverSpeed+gain);acceleration=238;
+  }else if(!step&&!quick&&p.v>26)acceleration=Math.max(acceleration,156);
+  m.cruise=lane;
+ }
  const firing=isBraced(p.combat);
  if(firing&&!quick&&!step&&!p.arc&&p.pending<0&&p.v>.05){
   const glide=beamGlide(p,dx,dz,m,dt,speed);
@@ -935,8 +1042,8 @@ function rangeTick(p,i){
  // still the pads settle together. No alternating foot contacts or taps.
  const moving=p.v>.001||Math.abs(p.yaw-yaw0)>1e-6||Math.abs(arcDelta(p.faceOffset))>.065||Math.abs(p.faceRate)>3;
  const thrust=moving?.245+.14*gaitSat(p.v/hoverSpeed)+.115*p.run:0;
- p.vent=slew(p.vent,step?.95:quick?1:p.lift?.88:p.air?.13+.63*(1-gaitEase(p.jumpAge/.23)):thrust,dt*(quick||step?16:3.35));
- p.streak=slew(p.streak,quick||step?1:0,dt*6);
+ p.vent=slew(p.vent,step?.95:quick?1:transit&&p.mission.cruise>.05?.95:p.lift?.88:p.air?.13+.63*(1-gaitEase(p.jumpAge/.23)):thrust,dt*(quick||step?16:3.35));
+ p.streak=slew(p.streak,quick||step?1:transit?p.mission.cruise:0,dt*6);
  p.glide=slew(p.glide,quick||step||moving?1:0,dt*(moving?6.1:4.9));
  if(p.smokeClock<=0&&(quick||step||p.vent>.32||p.lift)){
   rangeEmit(p,0,step?.81:quick?.96:p.lift?.61:.23+.26*p.run);p.smokeClock=quick||step?.057:.116;

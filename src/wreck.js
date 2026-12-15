@@ -17,7 +17,10 @@ function makeWrecks(parent,source,cuts,material){
   c+=vec3(1.,.19,.02)*pulseLight(pulseContact,pos,n,.082);
   gl_FragColor=vec4(c,1.);
  }`);
- const rig=kiteNames.map(()=>[]);
+ // One instanced draw for each cut, irrespective of the number of hulls.
+ // World-space transforms share the original vertex and index buffers.
+ plate.vertexShader=plate.vertexShader.replaceAll('modelMatrix','(modelMatrix*instanceMatrix)');
+ const trays=[],rig=Array.from({length:skyFlights.flat().length},()=>[]);
  for(let i=0;i<cuts.length-1;i++){
   const start=cuts[i],end=cuts[i+1],g=new T.BufferGeometry();
   for(const [key,attr] of Object.entries(source.attributes))g.setAttribute(key,attr);
@@ -25,13 +28,14 @@ function makeWrecks(parent,source,cuts,material){
   const bounds=new T.Box3(),v=V();
   for(let j=start;j<end;j++)bounds.expandByPoint(v.fromBufferAttribute(source.attributes.position,source.index.getX(j)));
   const center=bounds.getCenter(V()),size=bounds.getSize(V());
-  for(const parts of rig){
-   const obj=new T.Mesh(g,plate);obj.visible=false;obj.name='KITE / detached '+i;
-   parent.add(obj);parts.push({obj,center,size});
-  }
+  const tray=new T.InstancedMesh(g,plate,rig.length);
+  tray.frustumCulled=false;tray.name='KITE / detached '+i;
+  tray.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  tray.count=0;tray.visible=false;trays.push(tray);parent.add(tray);
+  for(const parts of rig)parts.push({obj:new T.Object3D(),center,size});
  }
  const smoke=makePlumeBatch(parent),chips=makeKiteChips(parent),spall=makeSpall(parent);
- function scatter(d,parts){
+ function scatter(d,parts,long){
   const q=throwPoint(d,d.blast),rot=new T.Quaternion().setFromEuler(wreckAngles(d,d.blast));
   for(const [i,h] of parts.entries()){
    const rnd=n=>wreckHash(d.seed+i*27+n),r=h.center.clone().applyQuaternion(rot);
@@ -40,21 +44,27 @@ function makeWrecks(parent,source,cuts,material){
    h.vel=V(r.x*3.85+11*(rnd(13)-.5)+d.dx*5,4+10*rnd(11)+.6*r.y,r.z*3.85+12*(rnd(9)-.5)+d.dz*5);
    h.bounce=(h.vel.y+Math.sqrt(h.vel.y**2+43*2*Math.max(0,h.at.y-.36)))/43;
    h.span=.22+.21*rnd(14);
-   h.life=3.48+.9*rnd(15);
+   h.life=long?18.8+1.2*rnd(15):3.48+.9*rnd(15);
   }
   parts.parent=d;
  }
  const v=V(),m=new T.Matrix3();
  return p=>{
   const a=p.arena;
-  for(let id=0;id<rig.length;id++){
-   const parts=rig[id],d=a?.units[id].dead,age=d?p.time-d.blast:-1;
-   if(age<0||age>4.6){
+  for(const tray of trays)tray.count=0;
+  const rows=a?.scrap??a?.units;
+  for(let id=0;id<(rows?.length||0);id++){
+   const parts=rig[id],current=a.scrap?rows[id]:rows[id].dead;
+   const last=a?.debris,remaining=last?1-gaitEase((p.time-last.at)/.39):0;
+   const reuse=remaining>0&&!current?.burst;
+   const d=reuse?last.parts[id]:current,age=d?p.time-d.blast:-1;
+   if(age<0||age>(a.scrap?20:4.6)){
     if(parts.parent){for(const h of parts)h.obj.visible=false;parts.parent=null}
     continue;
    }
-   if(parts.parent!==d)scatter(d,parts);
-   for(const h of parts){
+   if(parts.parent!==d)scatter(d,parts,!!a.scrap);
+   for(let i=0;i<parts.length;i++){
+    const h=parts[i];
     const o=h.obj,lag=age-h.bounce,s=h.span;
     o.visible=age<h.life;
     if(!o.visible)continue;
@@ -67,8 +77,21 @@ function makeWrecks(parent,source,cuts,material){
     const y=h.at.y+h.vel.y*age-21.5*age*age;
     o.position.y=lag<0?Math.max(base,y+(base-.36)*(age/h.bounce)**4):base+Math.max(0,21.5*lag*(s-lag));
     o.position.y-=gaitEase((age-h.life+.52)/.52)*(base*2.5+.35);
-    o.position.sub(v.copy(h.center).applyQuaternion(o.quaternion));
+    // Keep close-range wreckage out of the sight line while the pilot
+    // dashes through it. Shrink around the part's own rotating centre.
+    const distance=Math.hypot(o.position.x-p.x-cam.position.x,o.position.y-cam.position.y,o.position.z-p.z-cam.position.z);
+    const scale=p.mission?.rush?gaitEase((distance-5)/10):1;
+    const size=scale*(reuse?remaining:1);
+    o.scale.setScalar(size);o.visible=size>.01;
+    if(!o.visible)continue;
+    o.position.sub(v.copy(h.center).multiplyScalar(size).applyQuaternion(o.quaternion));
+    o.updateMatrix();
+    const tray=trays[i];tray.setMatrixAt(tray.count++,o.matrix);
    }
+  }
+  for(const tray of trays){
+   tray.visible=tray.count>0;
+   if(tray.visible)tray.instanceMatrix.needsUpdate=true;
   }
   smoke(p);chips(p);spall(p);
  };
@@ -143,22 +166,31 @@ function makePlumeBatch(parent){
    if(count>=96||fade<=.002)return;
    attrs[0].setXYZW(count,x,y,z,r);attrs[1].setXYZW(count,t,heat,seed%41,fade*fx);count++;
   }
-  if(p.arena)for(const u of p.arena.units){
-   const d=u.dead;
+  const wide=p.mission?.wide,rows=p.arena?.scrap??p.arena?.units;
+  if(rows)for(let k=0;k<rows.length&&count<96;k++){
+   const d=wide?rows[rows.length-1-k]:rows[k].dead;
    if(!d)continue;
    const a=p.time-d.blast;
-   if(cockpit.trail&&a<1.5)for(let i=0;i<10;i++){
-    const at=d.birth+(d.blast-d.birth)*i/10,t=p.time-at;
+   if(a>4.85)continue;
+   const steps=wide?3:p.mission?.rush?6:10;
+   if(cockpit.trail&&a<1.5)for(let i=0;i<steps;i++){
+    const at=d.birth+(d.blast-d.birth)*i/steps,t=p.time-at;
     if(t<0||t>1.46)continue;
     const q=throwPoint(d,at);
     put(q.x+.42*t,q.y+1.8*t,q.z,1.15+1.92*t,t,Math.exp(-t*7)*.82,i+d.seed,.65*(1-t/1.46));
    }
-   plume(throwPoint(d,d.blast),a,d.seed,4.85);
+   plume(throwPoint(d,d.blast),a,d.seed,p.mission?.rush?3.84:4.85);
+  }
+  // Spend the remaining billboards on outgoing smoke only after all live
+  // impacts. Reconstruct from the same seeds so no plume jumps at hand-off.
+  if(p.arena?.debris){
+   const {at,parts}=p.arena.debris,weight=1-gaitEase((p.time-at)/1.08);
+   for(const d of parts)if(d)plume(throwPoint(d,d.blast),p.time-d.blast,d.seed,3.84,weight);
   }
   if(p.impact?.enabled){
    const cloud=fullBurst(p)&&p.ace.burst;
    if(cloud)rivalClouds(cloud,p.time-cloud.birth,put,cockpit.motion,cockpit.trail);
-   else for(const h of p.arena.events)if(h.kind==='blast')plume(h,p.time-h.birth,h.seed,1.82);
+   else if(!wide)for(const h of p.arena.events)if(h.kind==='blast')plume(h,p.time-h.birth,h.seed,1.82);
    if(cockpit.trail)for(const rig of [p,p.ace.unit])for(const h of rig.impact.events){
     const t=p.time-h.birth;
     if(!h.hull||!h.major||t<0||t>.87)continue;
@@ -171,9 +203,9 @@ function makePlumeBatch(parent){
     }
    }
   }
-  function plume(c,a,seed,span){
+  function plume(c,a,seed,span,weight=1){
    if(a<0||a>span)return;
-   for(let i=0;i<14;i++){
+   for(let i=0;i<(wide?8:14);i++){
     const key=seed+i*83,j=wreckHash(key),theta=i*2.4+seed;
     const t=a-(i<5?.008*i:.06+.19*j);
     if(t<0)continue;
@@ -185,7 +217,7 @@ function makePlumeBatch(parent){
     const heat=(i<5?1.19:.49+.56*j)*(1-gaitEase((t-.03)/(.44+.53*j)));
     const fade=gaitEase(t/.06)*(.96-.19*gaitEase(t/.7))*(1-gaitEase(t/life));
     put(c.x+Math.sin(theta)*dist+.8*t,c.y+rise+Math.max(-1,Math.cos(i*3.1)*dist*.76),
-     c.z+Math.cos(theta)*dist,r,t,heat,key,fade);
+     c.z+Math.cos(theta)*dist,r,t,heat,key,fade*weight);
    }
   }
   mesh.visible=count>0;g.instanceCount=count;
@@ -222,7 +254,7 @@ function wreckSparks(p,add,fx,impact){
    const delta=.5+30*t;
    add({x:h.x-delta,y:h.y,z:h.z},{x:h.x+delta,y:h.y,z:h.z},.14,-.5,white,1.6*fade);
   }
-  const n=big?324:blast?108:deck?50:stagger?26:16;
+  const n=big?324:blast?(p.mission?.wide?44:p.mission?.rush?70:108):deck?50:stagger?26:16;
   for(let i=0;i<(fx?n:Math.floor(.4*n));i++){
    const j=h.seed+i*35.33,k=wreckHash(j),a=j*2.4;
    const age=t-(big&&i>120?.345:blast?.15:.038)*wreckHash(j+7),span=(big?1.83:blast?1.58:deck?.74:.44)*(.32+.68*k);
