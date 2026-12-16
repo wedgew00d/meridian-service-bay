@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  js=p.evaluate
  p.goto(url+'?test=1&openExternalBrowser=1')
  js('meridian.pilot.enter()')
- assert js("meridian.version")=='1.31.0'
+ assert js("meridian.version")=='1.32.0'
  def state(t=0):
   return js('(time)=>pilotStep(time)',t)
  def screen(name):
@@ -52,7 +52,14 @@ with sync_playwright() as pw:
  assert not s['mission']['structures'] and not p.locator('#facilities').is_visible()
  p.wait_for_timeout(520)
  layout()
+ assert s['water']['steps']==0
+ assert p.locator('#waterFx').is_visible()
+ p.tap('#waterFx')
+ assert state()['water']==None
+ p.tap('#waterFx')
+ assert state()['water']['steps']==0
  p.tap('#environment')
+ assert not p.locator('#waterFx').is_visible()
  assert not state()['ocean'] and state()['mission']['structures']['broken']==0
  p.wait_for_timeout(520)
  layout()
@@ -65,11 +72,22 @@ with sync_playwright() as pw:
  p.keyboard.down('w');state(.5)
  p.keyboard.down('x')
  s=state(.46);assert s['velocity']>36 and s['z']<360 and s['focus']==-1
+ assert s['water']['dash']==1 and s['water']['steps']>=28
+ p.keyboard.press('.')
+ old=state()
+ assert old['water']==None and old['velocity']==s['velocity']
+ p.keyboard.press('.');assert state()['water']==s['water']
+ p.keyboard.press('c');a=state()
+ assert a['paused'] and state(.55)['water']==a['water']
+ p.keyboard.press('c')
  screen('sail')
  p.keyboard.down('Space');state(.35)
- assert state()['height']>4
+ assert state()['height']>4 and state()['water']['launch']==1
  p.keyboard.up('Space');p.keyboard.up('x');p.keyboard.up('w')
+ s=state(3.5)
+ assert s['water']['landing']==1
  p.keyboard.press('r')
+ assert state()['water']['steps']==0
  assert state()['cruise'] and abs(state()['z']-386)<.001
  p.select_option('#pilotCourse','skyway',force=True)
  p.tap('#sortieLaunch')
@@ -82,7 +100,8 @@ with sync_playwright() as pw:
  screen('transit')
  s=state(51)
  r=s['mission']['report']
- print('Ocean 03:',r,flush=True)
+ print('Ocean 03:',r,s['water'],flush=True)
+ assert s['water']['impact']>0 and abs(r['time']-56.575)<.01
  assert r and r['win'] and r['kills']==96
  p.tap('#sortieBack')
  assert state()['ocean']
@@ -91,7 +110,8 @@ with sync_playwright() as pw:
  p.tap('#sortieWatch')
  s=state(5);screen('titan')
  r=state(19)['mission']['report']
- print('Ocean 04:',r,flush=True)
+ print('Ocean 04:',r,state()['water'],flush=True)
+ assert abs(r['time']-19.342)<.01 and state()['water']['impact']>0
  assert r and r['win']
  p.tap('#sortieBack')
  p.tap('#environment')

@@ -78,7 +78,19 @@ function makeWrecks(parent,frames,material){
     if(parts.parent){for(const h of parts)h.obj.visible=false;parts.parent=null}
     continue;
    }
-   if(parts.parent!==d)scatter(d,parts,!!a.scrap);
+   if(parts.parent!==d){
+    scatter(d,parts,!!a.scrap);
+    if(p.sea&&p.splashPart&&p.time-d.blast<.5){
+     // Select two actual pieces and register their first contact with water.
+     // Reuses the existing drag law, independently of the camera and FPS.
+     for(const index of [0,Math.floor(parts.active*.59)]){
+      if(index>=parts.active)continue;
+      const h=parts[index],drift=(1-Math.exp(-1.36*h.bounce))/1.36;
+      p.splashPart(h.at.x+h.vel.x*drift,h.at.z+h.vel.z*drift,d.blast+h.bounce,
+       Math.min(.93,.32+h.size.length()*.086));
+     }
+    }
+   }
    for(let i=0;i<parts.active;i++){
     const h=parts[i];
     const o=h.obj,lag=age-h.bounce,s=h.span;

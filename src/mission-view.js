@@ -134,6 +134,9 @@ function syncMissionHUD(p,label){
   label('briefName',title);
   $('environment').hidden=!!r;
   $('sail').hidden=!p.sea;
+  $('waterFx').hidden=!p.sea||!!r;
+  $('waterFx').setAttribute('aria-pressed',String(!!cockpit.fluid));
+  label('waterFx',cockpit.fluid?'航跡　流体':'航跡　従来');
   label('environment',p.sea?'甲板へ':'海上へ');
   label('rushPlace',p.sea?'海域に':'第七甲板に');
   label('firstPlace',p.sea?'外洋に敵編隊が接近中。':'第七甲板に敵編隊が接近中。');

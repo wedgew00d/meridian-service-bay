@@ -36,7 +36,7 @@ with sync_playwright() as pw:
    }
    return bad;
   }""")
- assert js('meridian.version')=='1.31.0'
+ assert js('meridian.version')=='1.32.0'
  a=step()
  assert a['rival']['name']=='CARMINE' and a['skin']==118 and a['focus']==0
  assert a['duel']['hp']==a['rival']['hp']==120 and a['rival']['shield']==60

@@ -1,4 +1,4 @@
-// OCEAN FRONT / v1.31.0. All positions below are in world metres.
+// OCEAN FRONT / v1.32.0. All positions below are in world metres.
 // Only the pilot adapter knows about mission state. The swell is decorative:
 // y=0 remains the simulation's stable hover/recharge plane.
 const marineSky = `
@@ -26,7 +26,18 @@ vec3 maritimeSky(vec3 ray,float lod){
  return sky;
 }
 `;
-const marineWave=`
+const surfaceSample=`
+uniform sampler2D motionSea;
+uniform vec4 flowRect;
+vec4 rippleAt(vec2 world){
+ if(flowRect.w<.5)return vec4(0.);
+ vec2 coord=(world-flowRect.xy)*flowRect.z;
+ float end=1.-smoothstep(.395,.489,max(abs(coord.x),abs(coord.y)));
+ vec4 state=textureLod(motionSea,clamp(coord+.5,.0,1.),0.);
+ return (state-vec4(0.,128./255.,128./255.,128./255.))*end;
+}
+`;
+const marineWave=surfaceSample+`
 uniform float seaTime;
 uniform vec2 yardOffset;
 uniform vec4 filmMove;
@@ -59,10 +70,12 @@ void main(){
  h*=1.-smoothstep(155.,360.,d);
  float cushion=exp(-dot(world.xz,world.xz)*.06)*filmMove.w;
  world.y+=1.29*h.z*(1.-.81*cushion)-.46-.23*cushion;
+ vec4 field=rippleAt(q);
+ world.y+=field.g*1.54*(1.-.61*cushion);
  seaSlope=h;pos=world;
  gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }`;
-const marineWater=marineSky+`
+const marineWater=marineSky+surfaceSample+`
 uniform sampler2D windSlopes,spindrift;
 uniform vec4 filmMove,navGate;
 uniform vec2 foamOrigin,yardOffset;
@@ -86,6 +99,9 @@ void main(){
  vec4 b=texture2D(windSlopes,(rot*warped-vec2(-.16,.89)*t)*.124);
  vec4 c=texture2D(windSlopes,(turn*p-vec2(.39,.4)*t)*.458);
  vec2 grad=seaSlope.xy+(a.xy-.5)*.56+((b.xy-.5)*rot)*.46+((c.xy-.5)*turn)*.304;
+ vec4 rip=rippleAt(p);
+ float churn=rip.r,wall=length(rip.ba);
+ grad+=rip.ba*.88+churn*vec2(b.a-.5,c.a-.5)*.32;
  float detail=1.-smoothstep(40.,240.,dist);
  float var=cloud(p*.00148-vec2(.0016,.003)*t);
  float leeward=smoothstep(.32,.7,var);
@@ -141,6 +157,24 @@ void main(){
  float jet=force*exp(-.72*(nozzle-1.23)*(nozzle-1.23))*(.41+ring);
  float web=smoothstep(.78,1.16,ripple+.47*(b.a-.53)+.62*(c.r-.5));
  float wash=max(track*(.035+.88*web),jet*(.18+.92*web));
+ if(flowRect.w>.5){
+  vec2 remap=(p-flowRect.xy+vec2(b.a-.5,b.r-.5)*.72+vec2(c.r-.5,a.a-.5)*.77)*flowRect.z;
+  float aer=texture2D(motionSea,clamp(remap+.5,.0,1.)).r;
+  aer*=1.-smoothstep(.395,.489,max(abs(remap.x),abs(remap.y)));
+  float fragments=.26*(c.a-.48)+.34*(b.b-.5)+.235*(a.a-.5);
+  float ridge=smoothstep(.059,.31,wall+.59*max(.0,rip.g));
+  float core=smoothstep(.28,1.05,.80*aer+fragments+.215*ridge);
+  float bubbles=smoothstep(-.12,.24,fragments+ripple*.4-.35);
+  float lace=1.-smoothstep(.025,.154,abs(ripple+fragments-.98));
+  // The wind breaks continuous whitewater into foam ribbons. Leave
+  // channels of translucent water between the two outrunning crests.
+  float holes=smoothstep(.65,1.24,ripple+.48*(b.a-.52)+.48*(c.r-.46));
+  float streak=smoothstep(.1,.74,.44+.31*(a.a-.5)+.63*(b.r-.46)+.51*(a.b-.5));
+  float breakers=core*(.018+.49*holes+.36*lace+.17*bubbles)*(.56+.45*streak)+.25*ridge*web;
+  wash=max(max(track*.48*web,jet*(.19+.67*web)),breakers);
+  col=mix(col,vec3(.016,.347,.397),min(.67,.45*aer+.13*ridge));
+  col+=vec3(.014,.116,.172)*churn*(.26+holes);
+ }
  col+=vec3(0.,.14,.172)*(track+ring)*(.45+web);
  vec3 foam=vec3(1.05,1.4,1.74)*(.48+leeward*.41+.62*b.a+.28*c.b);
  col=mix(col,foam,sat(froth*.84+wash));
@@ -422,6 +456,13 @@ function buildOcean(horizon){
  slopes.generateMipmaps=true;slopes.minFilter=T.LinearMipmapLinearFilter;
  slopes.magFilter=T.LinearFilter;slopes.anisotropy=2;slopes.needsUpdate=true;
  const wake=makeSeaWake();
+ const light=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
+ const flow=makeSurfaceWake(light?128:176),field=flow.field;
+ const map=new T.DataTexture(field.rgba,field.n,field.n);
+ map.minFilter=map.magFilter=T.LinearFilter;map.generateMipmaps=false;
+ const rect=new T.Vector4();
+ let packed=-1;
+ Object.assign(uniforms,{motionSea:{value:map},flowRect:{value:rect}});
  Object.assign(uniforms,{seaTime:{value:0},cumulus:{value:skyTex},windSlopes:{value:slopes},
   foamOrigin:{value:wake.origin},spindrift:{value:wake.field},filmMove:{value:new T.Vector4()}});
  const skymat=new T.ShaderMaterial({uniforms,depthWrite:false,side:T.BackSide,
@@ -454,6 +495,10 @@ function buildOcean(horizon){
  group.add(water);
  const spray=makeSpray(group,random);
  const coast=coastGeometry(group,random);
+ const breakers=makeBreakers(group,flow,random,light);
+ // When comparing during flight keep the same history under both views.
+ function log(p){wake.log(p);if(cockpit.fluid||flow.tracking(p))flow.log(p)}
+ function wreck(x,z,time,strength){if(cockpit.fluid||flow.tracking(lab.pilot))flow.wreck(x,z,time,strength)}
  function update(p,t){
   const v=Math.hypot(p.vx,p.vz);
   const drive=gaitSat(v/36);
@@ -464,6 +509,127 @@ function buildOcean(horizon){
   spray.position.set(p.x,0,p.z);
   spray.visible=force>.001;
   coast(p,t);wake.plot(p);
+  if(cockpit.fluid){
+   flow.log(p);
+   if(flow.revision!==packed){field.pack();map.needsUpdate=true;packed=flow.revision}
+  }
+  rect.set(field.x,field.z,1/field.span,+cockpit.fluid);
+  breakers.update(p,cockpit.fluid);
  }
- return {group,water,sky,update,wake};
+ return {group,water,sky,update,wake,flow,log,wreck};
+}
+
+// One point batch. Each row is a world-space emitter recorded at its own
+// simulation time. A change in speed never drags an old plume with the suit.
+function makeBreakers(parent,flow,random,light){
+ const rows=128,count=light?152:292;
+ const data=new Float32Array(rows*12);
+ const table=new T.DataTexture(data,3,rows,T.RGBAFormat,T.FloatType);
+ table.minFilter=table.magFilter=T.NearestFilter;
+ table.generateMipmaps=false;table.needsUpdate=true;
+ const geometry=new T.BufferGeometry();
+ const seeds=Float32Array.from({length:count*3},random);
+ const points=new Float32Array(rows*count*3);
+ for(let j=0;j<rows;j++)points.set(seeds,j*seeds.length);
+ geometry.setAttribute('position',new T.BufferAttribute(points,3));
+ const mat=new T.ShaderMaterial({uniforms:{noiseMap:uniforms.noiseMap,pixels:uniforms.pixels,emitters:{value:table}},
+ transparent:true,depthWrite:false,vertexShader:`
+ uniform sampler2D emitters;
+ uniform vec2 pixels;
+ varying vec4 drop;
+ varying vec3 tint;
+ void main(){
+  int row=gl_VertexID/${count};
+  vec4 pulse=texelFetch(emitters,ivec2(0,row),0);
+  vec4 launch=texelFetch(emitters,ivec2(1,row),0);
+  vec4 shape=texelFetch(emitters,ivec2(2,row),0);
+  vec3 r=fract(position+vec3(.073,.019,.47)*shape.y);
+  float power=launch.z,scale=shape.x,kind=launch.w;
+  bool fan=kind<.5;
+  float span=pulse.w;
+  float life=span*(.50+.51*r.y);
+  float birth=fract(dot(r,vec3(22.13,11.45,7.15)));
+  float age=pulse.z+(fan?.033*birth:0.), phase=age/life;
+  if(phase>1.||phase<0.){
+   gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;
+  }
+  float theta=r.x*6.2831853;
+  vec2 dir=vec2(sin(theta),cos(theta));
+  vec2 side=vec2(-launch.y,launch.x);
+  float speed=pow(r.z,1.46);
+  float ribbon=sin(15.*theta+shape.y)+.4*sin(37.*theta-shape.y);
+  float disperse=(1.-exp(-2.18*age))*.458;
+  float base=.02;
+  vec2 reach;
+  if(fan){
+   vec2 jet=launch.xy*(.56+.68*r.z)+side*((r.x-.5)*1.12);
+   reach=jet*(.16+disperse*(11.6+4.75*scale))+dir*(.31+age*1.57);
+   reach-=shape.zw*birth;
+   base+=.16*power;
+  }else{
+   float first=fract(position.y*9.);
+   float rad=(.95+1.55*first)+disperse*(7.+6.*speed+2.8*power);
+   vec2 shift=launch.xy*(kind>1.5?disperse*11.:disperse*2.5);
+   reach=rad*dir*scale+shift;
+   base+=.21;
+  }
+  vec3 pt=vec3(pulse.x+reach.x,-.29,pulse.y+reach.y);
+  float crest=4.*phase*(1.-phase);
+  // Sea-level spindrift, translucent body and bright tips follow separate arcs.
+  float high=fan?(.25+2.24*speed)*power:(.74+3.15*speed)*power*(.84+.21*ribbon)*sqrt(scale);
+  pt.y+=base+crest*high*(.46+.75*r.y)-phase*phase*.59;
+  vec4 view=modelViewMatrix*vec4(pt,1.);
+  gl_Position=projectionMatrix*view;
+  float depth=max(1.,-view.z);
+  float grain=fract(21.72*position.y);
+  float fine=smoothstep(.36,.83,grain);
+  float radius=mix(.145,.016,fine)*(.69+.35*power)*(1.-phase*.32);
+  radius*=fan?1.:1.34*sqrt(scale);
+  gl_PointSize=clamp(radius*pixels.y*projectionMatrix[1][1]/depth,1.,61.);
+  float alpha=(1.-smoothstep(.22,1.,phase))*smoothstep(.0,.092,phase);
+  alpha*=smoothstep(2.8,9.,depth)*min(1.,power*1.27);
+  drop=vec4(alpha*(.22+.69*fine)*(fan?1.05:.97),dir.x,grain,phase);
+  tint=mix(vec3(.31,.67,.88),vec3(2.28,2.58,2.84),.08+.49*r.x+.41*fine);
+ }`,
+ fragmentShader:`
+ varying vec4 drop;
+ varying vec3 tint;
+ uniform sampler2D noiseMap;
+ void main(){
+  vec2 q=gl_PointCoord*2.-1.;
+  q.x+=q.y*(.74-drop.w)*drop.y;
+  q.x*=1.09+.44*drop.z;
+  float w=1.-smoothstep(.018,1.,dot(q,q));
+  float tear=textureLod(noiseMap,q*.017+drop.zy,0.).g;
+  gl_FragColor=vec4(tint,drop.x*w*(.33+1.16*tear));
+ }`});
+ const mesh=new T.Points(geometry,mat);
+ mesh.name='Breaking spray';mesh.frustumCulled=false;mesh.renderOrder=9;
+ parent.add(mesh);
+ function update(p,enabled){
+  let used=0;
+  if(enabled){
+   const array=flow.history;
+   for(let j=array.length-1;j>=0&&used<rows;j--){
+    const e=array[j],age=p.time-e.start;
+    if(age<0||age>=e.life)continue;
+    if(!cockpit.motion&&(Math.round(e.start*30)%3===1))continue;
+    // Thicker sprays at a single collision, bounded independently of the
+    // number of broken enemies. Keep the centre of the view unobscured.
+    const copies=e.kind===0?1:Math.min(10,Math.ceil(2.93*e.power*e.scale));
+    for(let j=0;j<copies&&used<rows;j++){
+     const k=used++*12;
+     data[k]=e.x;data[k+1]=e.z;data[k+2]=age;data[k+3]=e.life;
+     data[k+4]=e.sx;data[k+5]=e.sz;
+     data[k+6]=e.power*(cockpit.motion?1:.69);data[k+7]=e.kind;
+     data[k+10]=e.travelX;data[k+11]=e.travelZ;
+     data[k+8]=e.scale;data[k+9]=e.seed*2.857+j*.416;
+    }
+   }
+  }
+  mesh.visible=used>0;
+  if(used)table.needsUpdate=true;
+  geometry.setDrawRange(0,used*count);
+ }
+ return {mesh,update};
 }

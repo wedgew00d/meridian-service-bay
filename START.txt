@@ -1,8 +1,10 @@
-MERIDIAN v1.31.0　OCEAN FRONT　／　外洋の迎撃線
-2026-12-17　試遊版　ベース v1.30.1
+MERIDIAN v1.32.0　OCEAN FRONT　／　海面の応答
+2026-12-17　試遊版　ベース v1.31.0
 
 ocean.html を WebGL 2 対応ブラウザで開く。単体でオフライン動作。
 「自由航行」で海面の様子を確認。「出撃する」または Enter で作戦 03 を開始。
+出撃前の「航跡　流体」または海上でピリオド（.）を押して従来の表示と比較。
+W ＋ X で加速しながら A に切り返す。Space で離水して D ＋ Z で空中ステップ。
 「作戦実演」または I で自動操縦。「作戦 04 へ」で ORRERY 戦に切り替え。
 「甲板へ」で従来の戦場へ。自由航行中は左上のメニューから「海上戦へ　作戦 03」で戻る。
 
@@ -12,8 +14,8 @@ X でブースト、Shift で急加速、Space でジャンプ・上昇。
 スマホは横向き推奨。タップでロック、左右のパッドで操縦。
 
 motion.html は従来の甲板から開始。index.html は整備格納庫。
-WebGL が利用できない場合は冒頭の 7 枚の静止画、または media/Meridian-v1310.mp4 を参照。
-比較用の画像は ref/ と media/ocean-1310/ に収録。
+WebGL が利用できない場合は冒頭の 7 枚の静止画、または media/Meridian-v1320.mp4 を参照。
+比較用の画像は media/ocean-1320/ に収録。
 
 再ビルドには Node.js と Python 3 を使用。リポジトリ直下で以下を実行。
 npm install
@@ -22,11 +24,19 @@ python build.py
 検証には Playwright と Chromium を使用。環境変数 CHROME でブラウザのパスを指定。
 python test/ocean.py
 python test/ocean-preview.py
+node test/surface.js
 node test/mission.js
 node test/eclipse.js
 node test/orrery-break.js
 
-比較 HTML の再生成には FFmpeg を使用。
-python tools/ocean-review.py
+同梱の比較画像から比較 HTML を作成し、起動を確認する。
+python tools/surface-review.py ../Meridian-Compare-v1320.html
+python test/surface-review.py ../Meridian-Compare-v1320.html
 
-操作の詳細は README.md、制作記録は NOTES.md と ref/Meridian-Ocean-v1310.md を参照。
+映像素材を更新する場合は FFmpeg も使用する。以下は bash での例。
+RES=1280x720 OUT=../surface-pairs python test/surface-film.py --pairs
+python build.py
+python tools/surface-review.py ../Meridian-Compare-v1320.html
+python test/surface-film.py
+
+操作の詳細は README.md、今回の実装と検証は NOTES.md、海域の初期設計は ref/Meridian-Ocean-v1310.md を参照。

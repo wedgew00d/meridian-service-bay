@@ -1,10 +1,20 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.31.0　2026-12-17**　WebGL 2、Three.js r170。外洋と軌道ステーションを舞台にしたメカアクションと整備格納庫。
+**v1.32.0　2026-12-17**　WebGL 2、Three.js r170。外洋と軌道ステーションを舞台にしたメカアクションと整備格納庫。
 
 海上戦は `ocean.html`、甲板戦は `motion.html`、整備格納庫は `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
+
+## v1.32.0　OCEAN FRONT　海面の応答
+
+[海上戦](ocean.html)　·　[自由航行](ocean.html?course=cruise)　·　[従来の航跡で開始](ocean.html?course=cruise&wake=classic)　·　[10 秒の実演映像](media/Meridian-v1320.mp4)　·　[制作記録](NOTES.md)
+
+[![左に旋回したとき、元の針路に白波が残る](media/ocean-1320/new038.webp)](media/Meridian-v1320.mp4)
+
+出撃前の「航跡　流体」で新旧を切り替えられる。初期設定は流体。海上で操縦中もピリオド（`.`）を押すと、同じ機体・視点のまま比較できる。波の変形は描画のみ。操作とブーストの回復条件は v1.31.0 と同じ。
+
+「自由航行」で W と X を押し、加速したら A を押して W を放す。曲がる前の白波と、カーブの外側に残るしぶきを見比べられる。続いて Space で離水し、D と Z で空中ステップ。着水した場所から水が広がる。海上戦では近くの爆発や破片にも水面が反応する。
 
 ## v1.31.0　OCEAN FRONT　外洋の迎撃線
 

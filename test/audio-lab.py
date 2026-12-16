@@ -69,6 +69,19 @@ if os.getenv('OCEAN')=='1':
  }
  const pil=rangeState(6.4,-1,true);pil.cruise=true;pil.bound=320;pil.depth=480;pil.z=386;
  """)
+if os.getenv('SURFACE')=='1':
+ src=src.replace('pil.combat.support=true;', 'pil.sea=true;pil.combat.support=true;')
+ if tape=='cruise':
+  src=src.replace('[(0,0,48)]','[(0,0,75)]').replace('rate*4.8','rate*7.5')
+  a=src.index(' function cruiseTape(');b=src.index(' const pil=rangeState(',a)
+  src=src[:a]+"""
+ function cruiseTape(i){
+  const k=i/5,evade=k===71||k===150;
+  return {forward:+(k<33||k>=119&&k<144),side:k>=29&&k<49||k>=149&&k<157?-1:k>=70&&k<76?1:0,
+    boost:k===10,boostHeld:k>=10&&k<42,jump:k===52,jumpHeld:k>=52&&k<59,
+    evade,evadeHeld:k>=71&&k<72||k>=150&&k<151,quick:k===125};
+ }
+ """+src[b:]
 if tape in ('break','burn'):
  src=src.replace('const pil=rangeState()',P('src/encounter.js').read_text()+'\n const pil=rangeState(6.4,0,true);openDrill(pil);pil.autoFocus=true')
 if tape in ('lift','cross'):

@@ -150,6 +150,10 @@ function motionSound(ctx,master,reverb,noise){
  const jet=voice('air',810,.86,0,.61),damper=voice('air',460,1.8,0,1.1);
  // Separate the low spool, broadband thrust and brief reverse hiss.
  const spool=voice('triangle',112,.56,0,.31),core=voice('sine',51,.62,0,.36);
+ // Near-field wash has little room return. A low rolling band lingers
+ // after contact and two short, decorrelated hiss bands follow the spray.
+ const surf=voice('air',222,.82,.04,.082);
+ const spume=[-.73,.73].map(pan=>voice('air',1250,.82,pan,.074));
  const wash=[-.62,.62].map(p=>voice('air',285,.54,p,.69));
  const pads=[-.38,.38].map(pan=>[voice('air',356,1.36,pan,.86),voice('air',1830,2.4,pan,.64)]);
  const servo=[voice('triangle',177,.56,-.42,.77),voice('triangle',182,.56,.42,.77)];
@@ -510,6 +514,20 @@ function motionSound(ctx,master,reverb,noise){
     impact+=weight*(tail(0,10)*.61+tail(.084,6.6)*.85);
    }
   }
+  const sea=flight&&flight.sea,seaTime=sea?flight.time:0;
+  const depth=sea?Math.max(0,1-flight.y/5):0;
+  const runSpeed=sea?Math.min(1.25,flight.v/56):0;
+  const landing=sea?flight.hit*Math.exp(-flight.land*3.9):0;
+  const kick=sea?Math.exp(-8*Math.min(flight.stepAge,flight.quickAge,flight.boostAge))*depth:0;
+  const coast=depth*runSpeed;
+  const surfLevel=(sea?.038:0)+.30*coast+.49*landing+.17*kick;
+  apply(surf,204+91*coast+101*landing,surfLevel,sea?.12:.05);
+  for(let j=0;j<2;j++){
+   const chop=1+.22*Math.cos(seaTime*(j?11:7)+3*j)+.18*Math.sin(seaTime*23+3.7*j);
+   const spray=(depth*.02+.104*coast+.25*landing+.058*kick)*chop;
+   apply(spume[j],1040+791*j+810*coast+135*chop,spray,.075);
+  }
+  if(sea){feet[0]*=.18;feet[1]*=.18;impact*=.73}
   apply(jet,630+570*rush,.17*rush,.033);
   apply(damper,310+416*braking,.38*braking,.041);
   apply(deck,39+32*impact,.31*impact,.016);
