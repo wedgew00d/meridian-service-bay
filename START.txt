@@ -1,0 +1,32 @@
+MERIDIAN v1.31.0　OCEAN FRONT　／　外洋の迎撃線
+2026-12-17　試遊版　ベース v1.30.1
+
+ocean.html を WebGL 2 対応ブラウザで開く。単体でオフライン動作。
+「自由航行」で海面の様子を確認。「出撃する」または Enter で作戦 03 を開始。
+「作戦実演」または I で自動操縦。「作戦 04 へ」で ORRERY 戦に切り替え。
+「甲板へ」で従来の戦場へ。自由航行中は左上のメニューから「海上戦へ　作戦 03」で戻る。
+
+WASD で移動。方向キーの二度押しでステップ、そのまま保持でブースト。
+X でブースト、Shift で急加速、Space でジャンプ・上昇。
+右ドラッグで視点操作、左ボタンで攻撃。R でやり直し。
+スマホは横向き推奨。タップでロック、左右のパッドで操縦。
+
+motion.html は従来の甲板から開始。index.html は整備格納庫。
+WebGL が利用できない場合は冒頭の 7 枚の静止画、または media/Meridian-v1310.mp4 を参照。
+比較用の画像は ref/ と media/ocean-1310/ に収録。
+
+再ビルドには Node.js と Python 3 を使用。リポジトリ直下で以下を実行。
+npm install
+python build.py
+
+検証には Playwright と Chromium を使用。環境変数 CHROME でブラウザのパスを指定。
+python test/ocean.py
+python test/ocean-preview.py
+node test/mission.js
+node test/eclipse.js
+node test/orrery-break.js
+
+比較 HTML の再生成には FFmpeg を使用。
+python tools/ocean-review.py
+
+操作の詳細は README.md、制作記録は NOTES.md と ref/Meridian-Ocean-v1310.md を参照。

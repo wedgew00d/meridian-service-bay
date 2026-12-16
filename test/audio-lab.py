@@ -36,7 +36,7 @@ src='''async ()=>{
 }'''
 travel=os.getenv('TAPE')=='inertia'
 tape=os.getenv('TAPE','action')
-assert tape in ('mission','rival','dodge','guard','break','burn','inertia','action','relay','fan','lift','cross')
+assert tape in ('cruise','mission','rival','dodge','guard','break','burn','inertia','action','relay','fan','lift','cross')
 if tape in ('mission','rival','dodge','guard'):
  # Use the same instrumented AT-12 rig as the interactive game for contact timing.
  classic=os.getenv('AI')=='base' or os.getenv('BLAST')=='base'
@@ -59,6 +59,16 @@ if tape in ('mission','rival','dodge','guard'):
   if classic:
    src=src.replace('openRival(pil);','openRival(pil,true,false);')
    tape='classicRival'
+if os.getenv('OCEAN')=='1':
+ if tape=='mission':
+  src=src.replace("openMission(pil,false,true,true,true,true,true);","openMission(pil,false,true,true,true,false,true,true);")
+ elif tape=='cruise':
+  src=src.replace('const pil=rangeState();',"""
+ function cruiseTape(i){
+  return {forward:1,side:i>=210&&i<275?-1:0,boost:i===80,boostHeld:i>=80,jump:i===285,jumpHeld:i>=285&&i<330,evade:i===415,evadeHeld:i>=415&&i<420};
+ }
+ const pil=rangeState(6.4,-1,true);pil.cruise=true;pil.bound=320;pil.depth=480;pil.z=386;
+ """)
 if tape in ('break','burn'):
  src=src.replace('const pil=rangeState()',P('src/encounter.js').read_text()+'\n const pil=rangeState(6.4,0,true);openDrill(pil);pil.autoFocus=true')
 if tape in ('lift','cross'):

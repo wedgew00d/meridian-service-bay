@@ -57,12 +57,18 @@ function setupMission(){
  };
 }
 function launchMission(demo){
+ // Preserve the phase of waves and spray across the continuous camera move.
+ // Recorded takes start from a fixed clock so they remain reproducible.
+ const prior=lab.pilot;
+ const seaClock=!demo&&prior?.sea&&prior.mission?.brief?(prior.titan?.show||prior.mission.seaClock||0):0;
  cockpit.demo=demo;cockpit.demoMode='mission';cockpit.demoTime=0;
  cockpit.tactical=cockpit.duel=cockpit.drill=true;
  if(demo)cockpit.support=cockpit.rapid=cockpit.chargeEnabled=cockpit.fastAir=true;
  cockpit.view=0;
  pilotReset();
- lab.pilot.mission.brief=false;pilotFrame();
+ lab.pilot.mission.brief=false;
+ if(seaClock)lab.pilot.mission.seaClock=seaClock;
+ pilotFrame();
 }
 // Orbit the real chassis; lerping the camera's position through the pilot
 // would clip the back-mounted equipment as the controls become available.
@@ -70,12 +76,12 @@ function launchCamera(p){
  const m=p.mission;
  if(!m.brief&&(!cockpit.motion||p.time>=.87))return;
  const w=m.brief?1:1-gaitEase(p.time/.87);
- const portrait=cam.aspect<.99,dist=portrait?25:24.6;
+ const portrait=cam.aspect<.99,dist=p.sea?(portrait?33:33.5):portrait?25:24.6;
  const look=cam.quaternion.clone(),dst=cam.position.clone();
  const az=Math.atan2(dst.x,dst.z),rad=Math.hypot(dst.x,dst.z);
- const angle=az+arcDelta(2.24-az)*w,reach=rad+(dist-rad)*w;
- cam.position.set(Math.sin(angle)*reach,dst.y+(5.35-dst.y)*w,Math.cos(angle)*reach);
- cam.lookAt(0,portrait?5.65:7.38,0);
+ const angle=az+arcDelta((p.sea?-.359:2.24)-az)*w,reach=rad+(dist-rad)*w;
+ cam.position.set(Math.sin(angle)*reach,dst.y+((p.sea?8.3:5.35)-dst.y)*w,Math.cos(angle)*reach);
+ cam.lookAt(0,portrait?5.65:p.sea?6.3:7.38,0);
  cam.quaternion.slerp(look,(1-w)**5);
  cam.fov+=( (portrait?55:Math.max(37,43/cam.aspect))-cam.fov)*w;
  cam.translateX(-w*(portrait?0:Math.min(13,dist*Math.tan(cam.fov*Math.PI/360)*cam.aspect*.45)));
@@ -84,6 +90,7 @@ function syncMissionHUD(p,label){
  const m=p.mission,root=$('cockpit'),card=$('sortieMenu'),flash=$('sortieCall');
  const menu=missionMenu(p),mob=m&&!p.ace,boss=!!p.titan;
  root.classList.toggle('eclipse',boss);
+ root.classList.toggle('ocean',!!p.sea);
  root.classList.toggle('briefing',menu);
  root.classList.toggle('squad',!!mob);
  root.classList.toggle('rush',!!m?.rush);
@@ -121,22 +128,33 @@ function syncMissionHUD(p,label){
  card.hidden=!menu;flash.hidden=true;
  if(!m)return;
  if(menu){
-  const r=m.report,title=boss?'環蝕':m.wide?'暁の回廊':m.rush?'閃光の掃討戦':'薄明の迎撃線';
+  const r=m.report,title=boss?'環蝕':m.wide?(p.sea?'外洋の迎撃線':'暁の回廊'):m.rush?'閃光の掃討戦':'薄明の迎撃線';
   label('briefCode',boss?'MISSION　04　 /　 ORBITAL SIEGE':m.flight?'MISSION　03　 /　 MIXED FLIGHT':m.wide?'MISSION　03　 /　 LONG RANGE':m.rush?'MISSION　02　 /　 SWEEP':'MISSION　01　 /　 ORBITAL DEFENSE');
   label('briefTitle',boss?'ECLIPSE':m.wide?'SKYWAY':m.rush?'RIPTIDE':'BREAKWATER');
   label('briefName',title);
+  $('environment').hidden=!!r;
+  $('sail').hidden=!p.sea;
+  label('environment',p.sea?'甲板へ':'海上へ');
+  label('rushPlace',p.sea?'海域に':'第七甲板に');
+  label('firstPlace',p.sea?'外洋に敵編隊が接近中。':'第七甲板に敵編隊が接近中。');
+  if(p.sea){
+   label('briefCode','MISSION　0'+(boss?4:m.wide?3:m.rush?2:1)+'　 /　 PACIFIC　 ·　 10:40');
+   if(m.wide&&!boss){
+    label('briefTitle','OCEAN FRONT');label('briefName','外洋の迎撃線');
+   }else label('briefName','洋上戦　／　'+title);
+  }
   $('sortieSwap').hidden=!m.wide||!!r;
-  label('sortieSwap',boss?'作戦 03　暁の回廊へ':'作戦 04 へ');
+  label('sortieSwap',boss?(p.sea?'作戦 03 へ':'作戦 03　暁の回廊へ'):'作戦 04 へ');
   label('resultEnemy',boss?'ORRERY':'CARMINE');label('chainLabel',boss?'衝撃波回避':'最大連続撃破');
   $('orbitPlan').hidden=!boss;$('planOrbit').style.display=boss?'':'none';
-  $('switchApron').hidden=!m.wide||boss;$('sortieDeck').hidden=m.wide;
+  $('switchApron').hidden=p.sea||!m.wide||boss;$('sortieDeck').hidden=p.sea||m.wide;
   $('switchApron').setAttribute('aria-pressed',String(cockpit.dawn));
   label('switchApron',cockpit.dawn?'甲板　暁　⇄':'甲板　旧　⇄');
   $('formation').hidden=!m.wide||!!r||boss;
   $('formation').setAttribute('aria-pressed',String(!!m.flight));
   label('formation',m.flight?'敵　混成':'敵　KITE');
   label('defeatedLabel',boss?'部位破壊':m.flight?'編隊撃破':'KITE 撃破');
-  $('facilities').hidden=!m.wide||!!r||boss;
+  $('facilities').hidden=p.sea||!m.wide||!!r||boss;
   $('facilities').setAttribute('aria-pressed',String(!!p.site));
   label('facilities',p.site?'設備　ON':'設備　OFF');
   label('skyTip',m.flight?'白い指揮機を撃破し、護衛を巻き込め。':p.site?'橙の柵はブーストで突破。青い塔は遮蔽に使える。':'区画間は前進を続けると高速巡航に移る。');

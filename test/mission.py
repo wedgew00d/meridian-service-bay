@@ -49,7 +49,7 @@ with sync_playwright() as pw:
  gl.linkProgram=function(program){window.links++; return link.call(this,program)};""")
  p.goto(url+'?test=1&openExternalBrowser=1&entry=classic'+('&course=skyway' if sky else '&course='+course))
  js('meridian.pilot.enter()')
- assert js('meridian.version')=='1.30.1'
+ assert js('meridian.version')=='1.31.0'
  if sky:
   a=step(30);m=a['mission']
   assert a['t']==0 and m['phase']=='brief' and m['wide'] and m['total']==96

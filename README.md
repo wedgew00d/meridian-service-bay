@@ -1,10 +1,20 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.30.1　2026-12-16**　WebGL 2、Three.js r170。軌道ステーションを舞台にしたメカアクションと整備格納庫。
+**v1.31.0　2026-12-17**　WebGL 2、Three.js r170。外洋と軌道ステーションを舞台にしたメカアクションと整備格納庫。
 
-戦闘は `motion.html`、整備格納庫は `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
+海上戦は `ocean.html`、甲板戦は `motion.html`、整備格納庫は `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
+
+## v1.31.0　OCEAN FRONT　外洋の迎撃線
+
+[海上戦](ocean.html)　·　[自由航行](ocean.html?course=cruise)　·　[洋上の ORRERY](ocean.html?course=eclipse)　·　[音声付き映像](media/Meridian-v1310.mp4)　·　[目標画と海面の設計](ref/Meridian-Ocean-v1310.md)
+
+[![白い港を右に望み、海面を滑走する AT–12 S](media/ocean-1310/wave.webp)](media/Meridian-v1310.mp4)
+
+最初の画面で「自由航行」を選ぶと、敵のいない 640 × 960 m の海域に入る。W と X を押したまま A・D で切り返し、Space で離水すると、旋回前の航跡が見える。左上のコース選択から「海上戦へ　作戦 03」で戻る。
+
+「出撃する」または Enter で海上戦を開始。「作戦実演」または I では混成編隊 24 → 24 → 48 機とライバル機を自動で攻略する。「作戦 04 へ」で超大型機、「甲板へ」で同じ作戦の甲板版に切り替える。海上には甲板用の塔や柵とその当たり判定を出さない。港と外周の島は遠景。天候は晴天の昼で固定。
 
 ## v1.30.1　ORRERY の撃墜演出
 

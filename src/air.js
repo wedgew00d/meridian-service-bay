@@ -132,6 +132,8 @@ void wakes(vec3 ray,float depth,inout vec3 L,inout float through){
   }
   float fade=smoothstep(0.,.037,t)*(1.-smoothstep(.08,1.,t));
   float opacity=1.-exp(-mass*stride*fade*b.z*(.89+.37*ring)/(1.+1.68*t));
+  // Let the two wet spray fans read through the older central exhaust.
+  if(seaMode>.5)opacity*=mix(.21+.41*ring,1.,smoothstep(.3,3.,a.y));
   vec3 tint=vec3(.53,.68,.81)*brightness/max(.001,mass);
   tint+=vec3(.14,.57,1.)*(1.-ring)*exp(-9.*t);
   L+=through*opacity*tint;

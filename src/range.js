@@ -1587,7 +1587,10 @@ function rangeAdvance(p,input,dt){
  }
  p.steer+=input.look||0;
  p.carry+=Math.max(0,dt);
- while(p.carry+1e-10>=rangeStep){if(!p.ace||finishTick(p))rangeTick(p,input);p.carry-=rangeStep}
+ while(p.carry+1e-10>=rangeStep){
+  if(!p.ace||finishTick(p)){rangeTick(p,input);p.recordWake?.(p)}
+  p.carry-=rangeStep;
+ }
  return p.pose;
 }
 function rangeStatus(p){

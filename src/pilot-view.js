@@ -4,16 +4,19 @@ const skinId=Number(pilotOptions.get('skin'));
 const liveOption=pilotOptions.get('training')!=='1'&&pilotOptions.get('ai')!=='0';
 const aiOption=pilotOptions.get('ai');
 const cockpit={mixed:pilotOptions.get('formation')!=='classic',structures:pilotOptions.get('structures')!=='0',dawn:pilotOptions.get('deck')!=='classic',tactical:aiOption!=='base'&&aiOption!=='compare',impact:pilotOptions.get('impact')!=='0',skin:[116,117,118].includes(skinId)?skinId:118,sculpt:pilotOptions.get('skin')!=='116',fullMotion:!['115','114','base'].includes(pilotOptions.get('pose')),actionPose:!['base','114'].includes(pilotOptions.get('pose')),dynamicPose:pilotOptions.get('pose')!=='base',support:pilotOptions.get('support')!=='0',fastAir:pilotOptions.get('air')!=='base',drill:pilotOptions.get('training')!=='1',duel:liveOption,demoMode:pilotOptions.get('demo')||(liveOption?(pilotOptions.get('course')==='duel'?'dodge':'rival'):'break'),demo:!!document.documentElement.dataset.beamDemo,chargeEnabled:true,rapid:true,facing:'auto',active:false,keys:new Set(),touch:new Map(),view:0};
+cockpit.cruise=pilotOptions.get('course')==='cruise';
+cockpit.ocean=cockpit.cruise||(pilotOptions.has('env')?pilotOptions.get('env')==='ocean':!!document.documentElement.dataset.ocean);
 const directMission=['mission','rush','skyway','eclipse'].includes(pilotOptions.get('course'))||
  (document.documentElement.dataset.lab&&!document.documentElement.dataset.fit&&!cockpit.demo&&
   !['course','ai','demo','pose','kit','skin','lane','training','free','fit','legs','impact','air','blast'].some(k=>pilotOptions.has(k)));
-cockpit.eclipse=pilotOptions.get('course')==='eclipse'||directMission&&!pilotOptions.has('course')&&!['formation','structures','deck','entry'].some(q=>pilotOptions.has(q));
+cockpit.eclipse=pilotOptions.get('course')==='eclipse'||directMission&&!cockpit.ocean&&!pilotOptions.has('course')&&!['formation','structures','deck','entry'].some(q=>pilotOptions.has(q));
 cockpit.wide=cockpit.eclipse||pilotOptions.get('course')==='skyway'||directMission&&!pilotOptions.has('course');
 cockpit.rush=pilotOptions.get('course')==='rush'||directMission&&pilotOptions.get('course')!=='mission';
 cockpit.legacySize=pilotOptions.get('course')==='compact';
 if(directMission||pilotOptions.get('demo')==='mission'){
  cockpit.demoMode='mission';cockpit.duel=cockpit.drill=true;
 }
+if(cockpit.cruise){cockpit.drill=cockpit.duel=false;cockpit.demoMode='action'}
 const pilotNames={blade:'格闘',beam:'収束砲',quick:'急加速',step:'ステップ',float:'フワステ',coast:'慣性ジャンプ',hover:'ホバー',glide:'高速ホバー',turn:'旋回',lift:'上昇噴射',idle:'待機',walk:'歩行',run:'走行',boost:'ブースト',brake:'制動',launch:'踏み切り',
  rise:'上昇',apex:'頂点',fall:'降下',land:'着地',dash:'空中噴射',limit:'移動限界'};
 const pilotBindings={KeyA:'back',ArrowLeft:'back',KeyD:'go',ArrowRight:'go',ShiftLeft:'run',ShiftRight:'run',Space:'jump',KeyX:'boost'};
@@ -75,7 +78,7 @@ function pilotHUD(){
   $('pilotMotion').setAttribute('aria-pressed',String(cockpit.motion));
  }
  label('pilotRange',p.field?'EN '+Math.round(p.fuel*100).toString().padStart(3,'0'):p.z.toFixed(1)+' m');
- label('pilotTitle',p.mission?(cockpit.demo?'実演':p.titan?'作戦 04':p.mission.wide?'作戦 03':p.mission.rush?'作戦 02':'作戦 01'):p.field?(cockpit.demo?'DEMO  /  AUTO':p.ace?(cockpit.tactical?'一騎打ち':'従来戦'):p.duel?'模擬戦':p.arena?'撃破演習':'無限訓練'):'PILOT MODE');
+ label('pilotTitle',p.mission?(cockpit.demo?'実演':p.titan?'作戦 04':p.mission.wide?'作戦 03':p.mission.rush?'作戦 02':'作戦 01'):p.field?(cockpit.demo?'DEMO  /  AUTO':p.ace?(cockpit.tactical?'一騎打ち':'従来戦'):p.duel?'模擬戦':p.arena?'撃破演習':p.cruise?'自由航行':'無限訓練'):'PILOT MODE');
  label('runLabel',p.field?'急加速':'走行');
  if(p.field){
   const f=p.combat,recent=p.time-f.contact;
@@ -157,11 +160,17 @@ function pilotFrame(){
  lab.t=p.time;clock=p.time+1.2;
  lab.frame=lab.rig.sample(()=>p.pose,lab.t,{},true);
  if(p.field){
+  p.sea=cockpit.ocean&&!fitting.active;
   cockpit.yard.resize(p.bound,p.mission?.phase==='alarm'?.85:.0,p.depth??p.bound,p.mission);
   model.root.rotation.y=bodyYaw(p);flyKites(p);cockpit.yard.pulses.update(p);
   cockpit.yard.facilities(p);
   cockpit.yard.horizon.position.set(-p.x,0,-p.z);
   uniforms.yardOffset.value.set(p.x,p.z);
+  const ocean=cockpit.yard.ocean;
+  if(ocean){
+   p.recordWake=ocean.wake.log;
+   ocean.update(p,p.time+(p.titan?.show||p.mission?.seaClock||0));
+  }else p.recordWake=null;
  }
  syncTrail(p);placeUnit(p.field?0:p.z);pilotCamera();syncSoles();pilotHUD();
  if(p.field&&cockpit.yard)drawIdentification(p);
@@ -191,6 +200,9 @@ function pilotUpdate(dt){
  if(lab.pilot.mission){
   lab.pilot.mission.slow=cockpit.motion;
   if(missionMenu(lab.pilot)){
+   if(lab.pilot.sea&&!lab.pilot.titan&&lab.pilot.mission.brief&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    const m=lab.pilot.mission;m.seaClock=(m.seaClock||0)+dt;pilotFrame();
+   }
    if(lab.pilot.titan&&lab.pilot.mission.brief&&!matchMedia('(prefers-reduced-motion: reduce)').matches){lab.pilot.titan.show=(lab.pilot.titan.show||0)+dt;pilotFrame()}
    if(lab.pilot.mission.scan)drawIdentification(lab.pilot,dt);
    if(cockpit.menuPad!==pilotPad.name){cockpit.menuPad=pilotPad.name;pilotHUD()}
@@ -239,7 +251,7 @@ function pilotReset(recording=null){
    if(cockpit.eclipse)cockpit.yard.orrery??=cockpit.yard.makeOrrery();
    prepareSortie(cockpit.yard);
    if(cockpit.eclipse)openEclipse(lab.pilot,!recording&&!cockpit.demo,pilotOptions.get('breakup')!=='classic');
-   else openMission(lab.pilot,!recording&&!cockpit.demo,cockpit.impact,cockpit.rush,cockpit.wide,cockpit.structures,cockpit.mixed,pilotOptions.get('entry')!=='classic');
+   else openMission(lab.pilot,!recording&&!cockpit.demo,cockpit.impact,cockpit.rush,cockpit.wide,!cockpit.ocean&&cockpit.structures,cockpit.mixed,pilotOptions.get('entry')!=='classic');
   }else if(finite)openDrill(lab.pilot);
   if(!lab.pilot.mission&&finite&&(recording?duelTape(recording):cockpit.demo?duelTape(cockpit.demoMode):cockpit.duel))openDuel(lab.pilot);
   if(lab.pilot.duel&&(recording||cockpit.demoMode)==='rival'){
@@ -248,7 +260,11 @@ function pilotReset(recording=null){
    lab.pilot.ace.slow=cockpit.motion;
    lab.pilot.ace.fullBurst=pilotOptions.get('blast')!=='base';
   }
-  $('pilotCourse').value=lab.pilot.mission?(lab.pilot.titan?'eclipse':lab.pilot.mission.wide?'skyway':lab.pilot.mission.rush?'rush':'mission'):lab.pilot.ace?(cockpit.tactical?(lab.pilot.bound===fieldLimit?'compact':'rival'):'classic'):lab.pilot.duel?'duel':lab.pilot.arena?'field':'training';
+  if(cockpit.cruise&&!finite&&!recording&&!cockpit.demo){
+   const p=lab.pilot;p.cruise=true;p.focus=-1;p.autoFocus=false;p.lockMix=0;
+   p.bound=320;p.depth=480;p.z=386;
+  }
+  $('pilotCourse').value=lab.pilot.cruise?'cruise':lab.pilot.mission?(lab.pilot.titan?'eclipse':lab.pilot.mission.wide?'skyway':lab.pilot.mission.rush?'rush':'mission'):lab.pilot.ace?(cockpit.tactical?(lab.pilot.bound===fieldLimit?'compact':'rival'):'classic'):lab.pilot.duel?'duel':lab.pilot.arena?'field':'training';
   lab.pilot.verticalPose=pilotOptions.get('pose')!=='117';lab.pilot.fullMotion=cockpit.fullMotion;lab.pilot.actionPose=cockpit.actionPose;
   lab.pilot.dynamicPose=cockpit.dynamicPose;lab.pilot.poseMix=+cockpit.dynamicPose;
   lab.pilot.form={};lab.pilot.pose=rangePose(lab.pilot,0,0);
@@ -256,7 +272,7 @@ function pilotReset(recording=null){
   lab.pilot.combat.support=cockpit.support;lab.pilot.fastAir=cockpit.fastAir;lab.pilot.facing=cockpit.facing;lab.pilot.socket=pulseSocket;lab.pilot.auxSocket=shoulderSocket;lab.pilot.combat.rapid=cockpit.rapid;lab.pilot.combat.chargeEnabled=cockpit.chargeEnabled;
   if(pilotOptions.get('kit')!=='0'||fitting.active)attachKit(lab.pilot);
  }
- if(cockpit.field&&auto){cockpit.view=0;lab.pilot.autoFocus=true}
+ if(cockpit.field&&auto&&!lab.pilot.cruise){cockpit.view=0;lab.pilot.autoFocus=true}
  paused=false;prev=performance.now();pilotFrame();
 }
 function enterPilot(field){
@@ -311,6 +327,13 @@ function pilotFocus(id){
  selectKite(p,id);cockpit.look=0;pilotFrame();
 }
 function pilotChange(action){
+ if(action==='environment'&&lab.pilot.mission?.brief){
+  cockpit.ocean=!cockpit.ocean;
+  switchCourse(true);return;
+ }
+ if(action==='cruise'){
+  const target=$('pilotCourse');target.value='cruise';target.dispatchEvent(new Event('change'));return;
+ }
  if(action==='sortieSwap'){
   const course=$('pilotCourse');course.value=lab.pilot.titan?'skyway':'eclipse';course.dispatchEvent(new Event('change'));return;
  }
@@ -326,6 +349,7 @@ function pilotChange(action){
   return;
  }
  if(action==='apron'&&lab.pilot.mission?.wide){
+  if(cockpit.ocean)return;
   cockpit.dawn=!cockpit.dawn;
   pilotFrame();dirty=true;
   return;
@@ -496,6 +520,15 @@ function setupPilot(){
  $('pilotCourse').onchange=e=>{
   if(!cockpit.active)return;
   let key=e.target.value;e.target.blur();
+  if(key==='water'||key==='land'){
+   cockpit.ocean=key==='water';
+   key='skyway';
+  }
+  cockpit.cruise=key==='cruise';
+  if(cockpit.cruise){
+   stopDemo();cockpit.ocean=true;cockpit.duel=cockpit.drill=false;cockpit.demoMode='action';
+   switchCourse(true);return;
+  }
   if(key==='eclipse'||key==='skyway'||key==='rush'||key==='mission'||key==='missionDemo'){
    if(key!=='missionDemo'){cockpit.eclipse=key==='eclipse';cockpit.wide=cockpit.eclipse||key==='skyway';cockpit.rush=cockpit.wide||key==='rush'}
    stopDemo();cockpit.demoMode='mission';cockpit.drill=cockpit.duel=true;
@@ -549,7 +582,7 @@ function setupPilot(){
 function pilotInfo(){
  if(!cockpit.active)return {active:false};
  const p=lab.pilot;
- return {active:true,mission:missionInfo(p),width:p.field?p.bound*2:0,depth:p.field?(p.depth??p.bound)*2:0,impact:impactInfo(p),rival:aceInfo(p),duel:duelInfo(p),arena:drillInfo(p),paused,t:p.time,z:p.z,velocity:p.v,height:p.pose.walk.jump?.height||0,
+ return {active:true,ocean:!!p.sea,cruise:!!p.cruise,mission:missionInfo(p),width:p.field?p.bound*2:0,depth:p.field?(p.depth??p.bound)*2:0,impact:impactInfo(p),rival:aceInfo(p),duel:duelInfo(p),arena:drillInfo(p),paused,t:p.time,z:p.z,velocity:p.v,height:p.pose.walk.jump?.height||0,
   fullMotion:p.fullMotion,reel:cockpit.demoMode||'action',actionPose:p.actionPose,cutStage:p.combat?.blade?.stage,heavyCut:p.combat?.blade?.heavy,dynamicPose:p.dynamicPose,fanHits:p.combat?.fanHits,echoHits:p.combat?.echoHits,
   equipped:!!p.kit,sculpt:cockpit.sculpt,skin:cockpit.skin,rig:lab.rig.profile.id,verticalPose:p.verticalPose,fit:fitting.active?fitting.index:null,fitZoom:fitting.active?fitting.zoom:null,field:!!p.field,fastAir:!!p.fastAir,support:!!p.combat?.support,auxShots:p.combat?.auxShots,auxHits:p.combat?.auxHits,auxFlying:p.combat?.wings.length,auxKind:activeWing(p.combat),attackKind:p.combat?.kind,near:p.field?bladeTarget(p):-1,
   stage:p.combat?.blade?.stage,heavy:!!p.combat?.blade?.heavy,swings:p.combat?.swings,

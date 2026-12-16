@@ -3,7 +3,7 @@
 const kiteNames=['KITE 01','KITE 02','KITE 03'];
 const kiteLights=6;
 const kiteSlots=Array.from({length:48},(_,i)=>'KITE '+String(i+1).padStart(2,'0'));
-function contactCount(p){return p.ace||p.cpu?1:p.arena?.units.length??kiteNames.length}
+function contactCount(p){return p.cruise?0:p.ace||p.cpu?1:p.arena?.units.length??kiteNames.length}
 const arcDelta=a=>Math.atan2(Math.sin(a),Math.cos(a));
 function kiteAt(id,t){
  if(id===0)return {x:0,z:9,y:7.6+.68*Math.sin(1.61*t),bank:.06*Math.sin(t*1.75)};

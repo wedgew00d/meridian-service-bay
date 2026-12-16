@@ -31,7 +31,7 @@ with sync_playwright() as pw:
     }
     return ''
   }""",sel)
- assert run("meridian.version")=='1.30.1'
+ assert run("meridian.version")=='1.31.0'
  run("meridian.select(9);meridian.style(2);meridian.assembly('frame');meridian.channel(2)")
  press("Space");base=phase()
  tap('openLab');assert state()['active'] and phase()['revision']=='full'

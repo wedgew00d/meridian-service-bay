@@ -229,11 +229,32 @@
  #sortieMenu:has(#sortieSwap:not([hidden])) #sortieHelp{visibility:hidden}
 }
 @media(max-height:480px) and (orientation:landscape){#cockpit.eclipse #sortieCall{top:36%}#cockpit.eclipse #sortieCall span{display:none}}
+#cockpit #sortieMenu #environment{color:#9bdfff;background:#082035dd;border-color:#69beecaa;letter-spacing:.12em;padding:0 .86em}
+#cockpit.ocean #sortieMenu{--accent:#8cf6ff;background:linear-gradient(90deg,#021326fa 0%,#05233cde 22%,#02173375 44%,transparent 66%),linear-gradient(0deg,#001424bb,transparent 25%,transparent 78%,#001c3687)}
+#cockpit.ocean #sortieMenu .opPlan{max-width:32em;border-color:#c9f3ff6e}
+#cockpit.ocean #sortieMenu p,#cockpit.ocean #sortieMenu h2,#cockpit.ocean #sortieMenu .tip{color:#e5f5ff;text-shadow:0 2px 5px #001322}
+#cockpit.ocean #sortieMenu h1{font-size:clamp(38px,min(6.1vw,12.2vh),108px);line-height:.88;letter-spacing:-.047em;margin:.32em 0 .18em -.04em;text-shadow:0 3px 26px #001a353f}
+#cockpit.ocean #sortieMenu .launch button{min-width:0;gap:.75em}
+#cockpit.ocean #sortieMenu .launch button:first-child{min-width:10em}
+#cockpit.ocean #sortieMenu #sail{color:#b5faff;border-color:#9df4fc9e}
+#cockpit.ocean #sortieMenu header,#cockpit.ocean #sortieMenu .op{text-shadow:0 1px 5px #001f3c}
+#cockpit.ocean .kitePick,#cockpit.ocean #kiteScope,#cockpit.ocean #skyGuide{filter:drop-shadow(0 1px 2px #002a4b)}
+@media(max-width:810px){#sortieMenu footer:has(#formation:not([hidden])) :is(b,#briefSize){display:none}}
+@media(max-width:640px){#cockpit #sortieMenu footer{gap:4px}#cockpit #sortieMenu footer button{padding:.4em;min-width:0;letter-spacing:0;white-space:nowrap}#cockpit #sortieMenu footer i{display:none}}
+@media(max-width:700px) and (orientation:portrait){
+ #cockpit.ocean #sortieMenu{background:linear-gradient(0deg,#03142afd,#03162ae3 30%,transparent 63%,#052142aa)}
+ #cockpit.ocean #sortieMenu h1{font-size:10.9vw}
+ #cockpit.ocean #sortieMenu .launch button{flex:1;min-width:0!important;padding:0 .3em;justify-content:center}
+}
+@media(max-height:470px) and (orientation:landscape){
+ #cockpit.ocean #sortieMenu .launch button{padding:0 .72em}
+ #cockpit.ocean #sortieMenu h1{font-size:10.7vh}
+}
 </style>
 <section id="sortieMenu" hidden aria-label="実戦ミッション">
  <header>
   <svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg>
-  <strong>MERIDIAN</strong><small>v1.30.1</small>
+  <strong>MERIDIAN</strong><small>v1.31.0</small>
   <div class="commands"><button id="inspectWing" data-action="intel" hidden title="敵機識別　F">敵機識別</button><button id="sortieSound" data-action="sound">音声 OFF</button>
    <label class="pick">モード選択<select id="sortieSelect" aria-label="別のモードを選ぶ"><option value="" disabled selected>モード選択</option></select></label>
   </div>
@@ -276,13 +297,14 @@
     <circle cx="16" cy="45" r="4" fill="#ff6685"/><circle cx="80" cy="45" r="4" fill="#d69aff"/>
     <path d="M48 29l5 6-5 6-5-6Z" fill="#ffc775"/>
    </svg>
-   <p id="orbitPlan" hidden>超大型機 <b>ORRERY</b> を撃破せよ。<br>両翼を破壊し、中央のコアを狙え。<br>地表を走る衝撃波は<b>ジャンプで回避</b>。</p>
+   <p id="orbitPlan" hidden>超大型機 <b>ORRERY</b> を撃破せよ。<br>両翼を破壊し、中央のコアを狙え。<br>足元を走る衝撃波は<b>ジャンプで回避</b>。</p>
    <p id="skyPlan" hidden>全3区画、<b>24 → 24 → 48機</b> を掃討せよ。<br><span id="skyTip">区画間は前進を続けると高速巡航に移る。</span></p>
-   <p id="rushPlan" hidden>第七甲板に <b>KITE 18機</b> が進入。<br>連動射撃で散らし、照射で編隊を貫け。</p>
-   <p id="classicPlan">第七甲板に敵編隊が接近中。<br>増援を含む <b>KITE 9機</b> を迎撃し、甲板を守れ。</p>
+   <p id="rushPlan" hidden><span id="rushPlace">第七甲板に</span> <b>KITE 18機</b> が進入。<br>連動射撃で散らし、照射で編隊を貫け。</p>
+   <p id="classicPlan"><span id="firstPlace">第七甲板に敵編隊が接近中。</span><br>増援を含む <b>KITE 9機</b> を迎撃せよ。</p>
   </div>
   <div class="launch"><button data-action="deploy" id="sortieLaunch">出撃する <kbd id="briefKey">ENTER</kbd></button>
-   <button data-action="missionDemo" id="sortieWatch">作戦実演 <kbd id="watchKey">I</kbd></button></div>
+   <button data-action="missionDemo" id="sortieWatch">作戦実演 <kbd id="watchKey">I</kbd></button>
+   <button id="sail" data-action="cruise" hidden>自由航行</button></div>
   <div class="tip" id="sortieHelp">WASD 移動　／　左長押し 連射　／　Z ステップ</div>
  </article>
  <article id="sortieResult" hidden aria-live="polite">
@@ -295,7 +317,7 @@
   <div class="launch"><button id="sortieAgain" data-action="retry">再出撃 <kbd id="retryKey">R</kbd></button>
    <button data-action="brief" id="sortieBack">作戦概要へ</button></div>
  </article>
- <footer><button id="sortieSwap" data-action="sortieSwap" hidden>作戦 03 へ</button><span id="sortieDeck">MERIDIAN　 /　 DECK 07</span><button id="switchApron" type="button" hidden data-action="apron" title="甲板の新旧を切り替える　0">甲板　暁</button><button id="formation" type="button" data-action="formation" title="混成編隊とKITE単独を切り替える" hidden>敵　混成</button><button id="facilities" type="button" hidden data-action="facilities" aria-pressed="true" title="防護柵と冷却塔の有無を切り替える">設備　ON</button><i></i><strong id="briefSize">320 × 320 M</strong><i></i><b>AT–12 S</b></footer>
+ <footer><button id="environment" type="button" data-action="environment" title="戦闘環境を切り替える">海上 ⇄</button><button id="sortieSwap" data-action="sortieSwap" hidden>作戦 03 へ</button><span id="sortieDeck">MERIDIAN　 /　 DECK 07</span><button id="switchApron" type="button" hidden data-action="apron" title="甲板の新旧を切り替える　0">甲板　暁</button><button id="formation" type="button" data-action="formation" title="混成編隊とKITE単独を切り替える" hidden>敵　混成</button><button id="facilities" type="button" hidden data-action="facilities" aria-pressed="true" title="防護柵と冷却塔の有無を切り替える">設備　ON</button><i></i><strong id="briefSize">320 × 320 M</strong><i></i><b>AT–12 S</b></footer>
 </section>
 <div id="skyGuide" hidden>
  <div class="destination"><b id="skyWaypoint"></b><span id="skyDrive"></span></div>

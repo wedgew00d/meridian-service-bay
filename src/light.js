@@ -10,7 +10,7 @@ void main(){
  gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
 }`;
 const common=circuitLight+`
-uniform float finalPass;
+uniform float finalPass,seaMode;
 uniform vec4 boostFlux,boostZone,jumpFx,pulseSource,pulseContact,burstLight;
 // The world runs relative to the pilot. Reuse the same points for the reflected view.
 float pulseLight(vec4 point,vec3 p,vec3 normal,float reach){

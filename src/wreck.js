@@ -92,7 +92,14 @@ function makeWrecks(parent,frames,material){
     const base=.44*(Math.abs(e[1])*sz.x+Math.abs(e[4])*sz.y+Math.abs(e[7])*sz.z);
     const y=h.at.y+h.vel.y*age-21.5*age*age;
     o.position.y=lag<0?Math.max(base,y+(base-.36)*(age/h.bounce)**4):base+Math.max(0,21.5*lag*(s-lag));
-    o.position.y-=gaitEase((age-h.life+.52)/.52)*(base*2.5+.35);
+    if(p.sea){
+     // Damp the dry rebound and submerge each fragment on its own clock.
+     if(lag>0){
+      const dip=gaitEase(lag/.43),sink=gaitEase((lag-.7-s*2.)/1.63);
+      if(sink>=1){o.visible=false;continue}
+      o.position.y+=dip*(-.48-.84*base+.17*Math.sin(age*3.74+i*4.27))-sink*(base*2.5+1.43);
+     }
+    }else o.position.y-=gaitEase((age-h.life+.52)/.52)*(base*2.5+.35);
     // Keep close-range wreckage out of the sight line while the pilot
     // dashes through it. Shrink around the part's own rotating centre.
     const distance=Math.hypot(o.position.x-p.x-cam.position.x,o.position.y-cam.position.y,o.position.z-p.z-cam.position.z);

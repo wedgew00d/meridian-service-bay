@@ -10,6 +10,7 @@ function syncTrail(p){
  }
 }
 function setRange(field){
+ uniforms.seaMode.value=0;
  uniforms.guardPulse.value.x=0;uniforms.scarCount.value=0;uniforms.breachAge.value=-1;
  if(cockpit.yard?.rival)cockpit.yard.rival.root.visible=false;
  if(field){
@@ -19,7 +20,10 @@ function setRange(field){
   flightKit.root.removeFromParent();flightSkin.root.removeFromParent();slimSkin.root.removeFromParent();scene.add(model.root,pack.root);model.root.rotation.y=.414;
  }
  // Move the light frustum up without changing the sun angle or shadow texel size.
- lampCam.position.y=34+(field?12:0);
+ const marine=field&&cockpit.ocean&&!fitting.active;
+ lampCam.position.set(-10.2,34,-11.7);lampCam.lookAt(0,4,0);
+ lampCam.position.y+=field?12:0;
+ if(marine){lampCam.position.set(20.7,25.8,-23.1);lampCam.lookAt(0,12,0)}
  lampCam.updateMatrixWorld();
  uniforms.sunVP.value.multiplyMatrices(lampCam.projectionMatrix,lampCam.matrixWorldInverse);
  cam.far=uniforms.farZ.value=field?680:225;
@@ -43,18 +47,18 @@ function rangeCamera(p,film){
  const maxYaw=p.mission?.gunNear??(p.focus>=0?1-gaitEase((kiteRange(p)-48)/55):0);
  const finishView=fx&&p.ace&&fullBurst(p)?gaitEase((t-p.ace.finish-.24)/.48):0;
  const free=gaitEase(p.mission?.freeSight||0)*(1-blend);
- const yaw=y+free*(.29-.16*portrait)+finishView*blend*(.197-.117*portrait)+blend*gunView*(.13+.21*maxYaw-.185*gaitEase(p.mission?.heavySight||0))+cockpit.az*(1-blend)+blend*(.505-.19*portrait+.27*p.nearFocus+p.panBias)+crossView;
+ const yaw=y-(p.cruise?.103*(1-portrait):0)+free*(.29-.16*portrait)+finishView*blend*(.197-.117*portrait)+blend*gunView*(.13+.21*maxYaw-.185*gaitEase(p.mission?.heavySight||0))+cockpit.az*(1-blend)+blend*(.505-.19*portrait+.27*p.nearFocus+p.panBias)+crossView;
  const az=yaw+Math.PI;
  const transit=p.mission?.nav?gaitEase((t-p.mission.entry)/.69)*gaitEase((p.mission.distance-66)/48):0;
- const along=(1-blend)*(1.74+transit*6.15+4.82*free)*Math.min(1,cam.aspect*.72)+blend*(5.9-2.53*portrait);
+ const along=(1-blend)*((p.sea?(p.cruise?10.5:4.4):1.74)+transit*(p.sea?4.69:6.15)+4.82*free)*Math.min(1,cam.aspect*.72)+blend*(5.9-2.53*portrait);
  const f=p.streak,speed=gaitSat(p.v/30),rush=gaitSat((p.v-29)/29);
- const distance=18.7+3.8*high+2.55*speed+1.25*rush+blend*p.nearFocus*1.6;
+ const distance=18.7+(p.sea?(p.cruise?5.2:2.6):0)+3.8*high+2.55*speed+1.25*rush+blend*p.nearFocus*1.6;
  const punch=1.45*land+.45*brake;
  const raised=gaitEase(p.dynamics.framing);
  // In a close aerial exchange leave clearance for the rival's head.
  const lift=p.ace&&p.focus===0?blend*gaitEase((26-kiteRange(p,0))/11)*
   Math.max(0,Math.min(8,p.ace.unit.y-p.y-.5))*(!p.ace.result?1:gaitEase(1-(t-p.ace.finish)/.35)):0;
- const height=5.68+lift*.51+raised*(1.34+.84*portrait)+(lab.ratio-1)*2.81+(.84+.12*high)*p.y-.37*punch;
+ const height=5.68+(p.sea?1.03:0)+lift*.51+raised*(1.34+.84*portrait)+(lab.ratio-1)*2.81+(.84+.12*high)*p.y-.37*punch;
  const center=V(-Math.cos(yaw)*along,height,Math.sin(yaw)*along);
  // The rig follows the input immediately. The boom trails acceleration,
  // then passes the stopping point by a small, bounded amount.
@@ -63,12 +67,13 @@ function rangeCamera(p,film){
  center.y+=.21*recoil-.19*brake;
  const lockEl=Math.min(1.11,Math.max(.005,.226+p.aimPitch*.79+p.tiltCam*.24));
  const cruiseLift=transit*(1-portrait)*.109;
- const elev=(.189+.24*high+p.tiltCam-cruiseLift)*(1-blend)+lockEl*blend;
+ const marine=p.sea?.124*(1-high)*(1-portrait*.73):0;
+ const elev=(.189+.24*high+p.tiltCam-cruiseLift-marine*(1-.8*transit))*(1-blend)+(lockEl-marine*.52)*blend;
  // At altitude the entire boom clears the deck. Keep the floor constraint
  // in the asin domain even when the pilot is higher than the boom length.
  const minPitch=Math.asin(Math.max(-1,Math.min(1,(.96-height)/distance)));
  const el=Math.max(minPitch,elev);
- const size=Math.max((20.42+gaitSat((590-innerHeight)/250)*2.4+blend*1.25)+
+ const size=Math.max((20.42+(p.sea?(p.cruise?5.9:2.1):0)+gaitSat((590-innerHeight)/250)*2.4+blend*1.25)+
   (lab.ratio-1)*6+speed*1.66+rush*2.15+high*3.1+fx*(1.39*f+3.75*recoil-.51*brake),(14.7+portrait*high*5.3)/cam.aspect+fx*recoil*1.8);
  cam.position.copy(center).addScaledVector(V(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)),distance);
  cam.lookAt(center);

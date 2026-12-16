@@ -321,18 +321,24 @@ function buildRange(){
  gateMat.transparent=true;gateMat.side=T.FrontSide;gateMat.depthWrite=false;gateMat.blending=T.AdditiveBlending;
  begin();tube(0,41,0,6,82,cool,3,24);
  const gate=finish('SKYWAY / next sector',horizon,gateMat);
+ let sea,maritime=false;
  const dawn=buildDawn(horizon,material);
  const facilities=buildFacilities(horizon,material);
  function resize(bound,signal,depth=bound,mission){
-  const active=depth>bound&&cockpit.dawn;
+  maritime=cockpit.ocean&&!fitting.active;
+  if(maritime&&!sea)sea=buildOcean(horizon);
+  if(sea)sea.group.visible=maritime;
+  uniforms.seaMode.value=+maritime;
+  sky.visible=floor.visible=!maritime;
+  const active=!maritime&&depth>bound&&cockpit.dawn;
   uniforms.dawnMode.value=active?1:0;
-  cam.far=uniforms.farZ.value=active?1600:680;
+  cam.far=uniforms.farZ.value=maritime?5000:active?1600:680;
   dawn(active,lab.t);
-  perimeter.visible=!active;
+  perimeter.visible=!active&&!maritime;
   const f=(bound+6)/(fieldLimit+6);
   const dim=(depth+6)/(fieldLimit+6);
   floor.scale.set(f,1,dim);perimeter.scale.set(f,1,dim);
-  galleries.visible=depth>bound&&!active;
+  galleries.visible=depth>bound&&!active&&!maritime;
   // Keep even the diagonal ray of the cubical sky inside the 680 m far plane.
   sky.scale.setScalar(galleries.visible?1.07:1);
   uniforms.apronDepth.value=depth;
@@ -344,5 +350,9 @@ function buildRange(){
   }else uniforms.navGate.value.z=0;
   uniforms.apronEdge.value=bound;uniforms.apronSignal.value=signal;
  }
- return {yard,horizon,resize,makeOrrery:()=>buildOrrery(horizon,material),floor,sky,facilities,kites:buildKites(horizon,material),beacons,pulses:makePulses(horizon)};
+ return {yard,horizon,resize,makeOrrery:()=>buildOrrery(horizon,material),
+  get ocean(){return maritime?sea:null},
+  get sky(){return maritime?sea.sky:sky},
+  get floor(){return maritime?sea.water:floor},
+  facilities,kites:buildKites(horizon,material),beacons,pulses:makePulses(horizon)};
 }

@@ -393,6 +393,20 @@ void main(){
    rim+=warm*service*taskPower*(.044+.221*fres);
  }
  #endif
+ // The hangar's boxed probes contain warm overhead light strips. Outside,
+ // take the specular horizon and diffuse water bounce from the open sea.
+ if(seaMode>.5){
+   vec3 S=normalize(vec3(.69,.46,-.77)),r=reflect(-V,clearN);
+   float sunlit=max(0.,dot(N,S))*s;
+   vec3 fill=mix(vec3(.063,.206,.338),vec3(.437,.62,.842),.5+.5*N.y);
+   diffuse=mix(diffuse,fill+vec3(2.84,2.52,2.16)*sunlit,.8);
+   vec3 seaProbe=mix(vec3(.019,.142,.281),vec3(.574,.938,1.42),smoothstep(-.21,.11,r.y));
+   seaProbe=mix(seaProbe,vec3(.106,.394,.917),smoothstep(.0,.87,r.y));
+   indirect=mix(indirect,seaProbe*(f0+(1.-f0)*hi*.83)*(1.-.66*rough),.74);
+   spec=spec*.32+vec3(1.,.947,.872)*f0*lobe(N,V,S,rough)*sunlit*2.7;
+   rim=rim*.44+vec3(.79,.9,1.)*fres*(.083+sunlit*1.17);
+   coat*=.51;
+ }
  vec3 c=(albedo*(1.-metal*.83)*diffuse+indirect+spec+coat+rim)*contact+glow;
  if(look>.5){
    float anime=step(1.5,look);
