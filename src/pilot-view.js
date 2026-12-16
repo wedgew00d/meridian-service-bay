@@ -3,7 +3,7 @@ const pilotOptions=new URLSearchParams(location.search);
 const skinId=Number(pilotOptions.get('skin'));
 const liveOption=pilotOptions.get('training')!=='1'&&pilotOptions.get('ai')!=='0';
 const aiOption=pilotOptions.get('ai');
-const cockpit={structures:pilotOptions.get('structures')!=='0',dawn:pilotOptions.get('deck')!=='classic',tactical:aiOption!=='base'&&aiOption!=='compare',impact:pilotOptions.get('impact')!=='0',skin:[116,117,118].includes(skinId)?skinId:118,sculpt:pilotOptions.get('skin')!=='116',fullMotion:!['115','114','base'].includes(pilotOptions.get('pose')),actionPose:!['base','114'].includes(pilotOptions.get('pose')),dynamicPose:pilotOptions.get('pose')!=='base',support:pilotOptions.get('support')!=='0',fastAir:pilotOptions.get('air')!=='base',drill:pilotOptions.get('training')!=='1',duel:liveOption,demoMode:pilotOptions.get('demo')||(liveOption?(pilotOptions.get('course')==='duel'?'dodge':'rival'):'break'),demo:!!document.documentElement.dataset.beamDemo,chargeEnabled:true,rapid:true,facing:'auto',active:false,keys:new Set(),touch:new Map(),view:0};
+const cockpit={mixed:pilotOptions.get('formation')!=='classic',structures:pilotOptions.get('structures')!=='0',dawn:pilotOptions.get('deck')!=='classic',tactical:aiOption!=='base'&&aiOption!=='compare',impact:pilotOptions.get('impact')!=='0',skin:[116,117,118].includes(skinId)?skinId:118,sculpt:pilotOptions.get('skin')!=='116',fullMotion:!['115','114','base'].includes(pilotOptions.get('pose')),actionPose:!['base','114'].includes(pilotOptions.get('pose')),dynamicPose:pilotOptions.get('pose')!=='base',support:pilotOptions.get('support')!=='0',fastAir:pilotOptions.get('air')!=='base',drill:pilotOptions.get('training')!=='1',duel:liveOption,demoMode:pilotOptions.get('demo')||(liveOption?(pilotOptions.get('course')==='duel'?'dodge':'rival'):'break'),demo:!!document.documentElement.dataset.beamDemo,chargeEnabled:true,rapid:true,facing:'auto',active:false,keys:new Set(),touch:new Map(),view:0};
 const directMission=['mission','rush','skyway'].includes(pilotOptions.get('course'))||
  (document.documentElement.dataset.lab&&!document.documentElement.dataset.fit&&!cockpit.demo&&
   !['course','ai','demo','pose','kit','skin','lane','training','free','fit','legs','impact','air','blast'].some(k=>pilotOptions.has(k)));
@@ -163,6 +163,7 @@ function pilotFrame(){
   uniforms.yardOffset.value.set(p.x,p.z);
  }
  syncTrail(p);placeUnit(p.field?0:p.z);pilotCamera();syncSoles();pilotHUD();
+ if(p.field&&cockpit.yard)drawIdentification(p);
 }
 // Allow an offline viewer to watch the exact charge tape at native resolution.
 // Live input takes over at the current pose and never releases a stored beam.
@@ -189,6 +190,7 @@ function pilotUpdate(dt){
  if(lab.pilot.mission){
   lab.pilot.mission.slow=cockpit.motion;
   if(missionMenu(lab.pilot)){
+   if(lab.pilot.mission.scan)drawIdentification(lab.pilot,dt);
    if(cockpit.menuPad!==pilotPad.name){cockpit.menuPad=pilotPad.name;pilotHUD()}
    return;
   }
@@ -233,7 +235,7 @@ function pilotReset(recording=null){
   const course=recording||cockpit.demoMode;
   if(course==='mission'&&(finite||cockpit.demo)){
    prepareSortie(cockpit.yard);
-   openMission(lab.pilot,!recording&&!cockpit.demo,cockpit.impact,cockpit.rush,cockpit.wide,cockpit.structures);
+   openMission(lab.pilot,!recording&&!cockpit.demo,cockpit.impact,cockpit.rush,cockpit.wide,cockpit.structures,cockpit.mixed);
   }else if(finite)openDrill(lab.pilot);
   if(!lab.pilot.mission&&finite&&(recording?duelTape(recording):cockpit.demo?duelTape(cockpit.demoMode):cockpit.duel))openDuel(lab.pilot);
   if(lab.pilot.duel&&(recording||cockpit.demoMode)==='rival'){
@@ -305,6 +307,11 @@ function pilotFocus(id){
  selectKite(p,id);cockpit.look=0;pilotFrame();
 }
 function pilotChange(action){
+ if(action==='intel'||action.startsWith('scan')){identifyWing(action);return}
+ if(action==='formation'&&lab.pilot.mission?.wide&&lab.pilot.mission.brief){
+  cockpit.mixed=!cockpit.mixed;
+  pilotReset();dirty=true;return;
+ }
  if(action==='facilities'&&lab.pilot.mission?.wide&&lab.pilot.mission.brief){
   cockpit.structures=!cockpit.structures;
   lab.pilot.site=cockpit.structures?serviceYard():null;
@@ -441,6 +448,11 @@ function pilotKey(e){
  if(missionMenu(lab.pilot)){
   if(e.repeat)return;
   if(e.target?.tagName==='BUTTON'&&['Enter','Space'].includes(e.code))return;
+  const m=lab.pilot.mission;
+  if(m?.brief&&m.flight){
+   const scan=e.code==='KeyF'?'intel':m.scan?{Escape:'intel',ArrowLeft:'scanPrev',ArrowRight:'scanNext'}[e.code]:null;
+   if(scan){e.preventDefault();identifyWing(scan);return}
+  }
   const act={Enter:'deploy',Space:'deploy',KeyR:'deploy',KeyI:'missionDemo',KeyM:'sound',Escape:lab.pilot.mission.report?'brief':'lab',Digit8:'rival',Digit3:'fit',KeyP:'lab'}[e.code];
   if(act){e.preventDefault();pilotChange(act)}
   return;

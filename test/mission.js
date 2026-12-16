@@ -1,7 +1,7 @@
 // Run without a renderer, using the same articulated equipment and flight chain.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const T=require('three'),lab={ratio:1.16},cam=new T.PerspectiveCamera(52,16/9,.05,680);
-const files='geometry arms legs weight gait run boost jump pilot lock range encounter sparring impact rival obstacles mission kinematics rig-at12 kit range-view mission-view impact-view';
+const files='geometry arms legs weight gait run boost jump pilot lock range encounter sparring impact rival obstacles flights mission kinematics rig-at12 kit range-view mission-view impact-view';
 const source=files.split(' ').map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n')+
  fs.readFileSync('src/pulse-view.js','utf8').split('// One instanced HDR pass')[0];
 const api=vm.runInNewContext(source+`

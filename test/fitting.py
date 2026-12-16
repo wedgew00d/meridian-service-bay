@@ -92,7 +92,7 @@ with sync_playwright() as pw:
  for filename,start in [('motion',None),('fitting',0)]:
   p.goto(Path(filename+'.html').resolve().as_uri())
   p.wait_for_function("window.meridian?.pilot.info().active")
-  assert info()['fit']==start and run("meridian.version")=='1.28.0'
+  assert info()['fit']==start and run("meridian.version")=='1.29.0'
   assert info()['skin']==118 and info()['rig']=='AT-12 S',filename
   if start is None:k.press('3')
   assert info()['fit']==0

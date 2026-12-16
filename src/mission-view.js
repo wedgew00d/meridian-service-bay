@@ -45,6 +45,7 @@ function setupMission(){
    const s=src.cloneNode(true);s.hidden=true;s.id=base+i;src.parentElement.append(s);
   }
  }
+ initWingTurn();
  const dest=$('sortieSelect');
  for(const option of $('pilotCourse').options)if(option.value!=='missionDemo'&&option.value!=='compare')dest.add(option.cloneNode(true));
  dest.onchange=()=>{
@@ -118,22 +119,41 @@ function syncMissionHUD(p,label){
  if(!m)return;
  if(menu){
   const r=m.report,title=m.wide?'暁の回廊':m.rush?'閃光の掃討戦':'薄明の迎撃線';
-  label('briefCode',m.wide?'MISSION　03　 /　 LONG RANGE':m.rush?'MISSION　02　 /　 SWEEP':'MISSION　01　 /　 ORBITAL DEFENSE');
+  label('briefCode',m.flight?'MISSION　03　 /　 MIXED FLIGHT':m.wide?'MISSION　03　 /　 LONG RANGE':m.rush?'MISSION　02　 /　 SWEEP':'MISSION　01　 /　 ORBITAL DEFENSE');
   label('briefTitle',m.wide?'SKYWAY':m.rush?'RIPTIDE':'BREAKWATER');
   label('briefName',title);
   $('switchApron').hidden=!m.wide;$('sortieDeck').hidden=m.wide;
   $('switchApron').setAttribute('aria-pressed',String(cockpit.dawn));
   label('switchApron',cockpit.dawn?'甲板　暁　⇄':'甲板　旧　⇄');
+  $('formation').hidden=!m.wide||!!r;
+  $('formation').setAttribute('aria-pressed',String(!!m.flight));
+  label('formation',m.flight?'敵　混成':'敵　KITE');
+  label('defeatedLabel',m.flight?'編隊撃破':'KITE 撃破');
   $('facilities').hidden=!m.wide||!!r;
   $('facilities').setAttribute('aria-pressed',String(!!p.site));
   label('facilities',p.site?'設備　ON':'設備　OFF');
-  label('skyTip',p.site?'橙の柵はブーストで突破。青い塔は遮蔽に使える。':'区画間は前進を続けると高速巡航に移る。');
-  label('briefSize',m.wide?'640 × 960 M':'320 × 320 M');
+  label('skyTip',m.flight?'白い指揮機を撃破し、護衛を巻き込め。':p.site?'橙の柵はブーストで突破。青い塔は遮蔽に使える。':'区画間は前進を続けると高速巡航に移る。');
+  label('briefSize',r&&m.flight?'指揮機 '+m.flight.destroyed+' / 4　連鎖誘爆 '+m.flight.chained:m.wide?'640 × 960 M':'320 × 320 M');
   $('skyPlan').hidden=!m.wide;
   $('planSky').style.display=m.wide?'':'none';$('planShort').style.display=m.wide?'none':'';
   $('rushPlan').hidden=!m.rush||m.wide;$('classicPlan').hidden=m.rush;
   $('extraWing').style.display=m.rush?'':'none';
-  $('sortieBrief').hidden=!!r;$('sortieResult').hidden=!r;
+  const viewing=!!m.scan&&m.brief;
+  card.classList.toggle('identifying',viewing);
+  $('inspectWing').hidden=!m.brief||!m.flight;
+  $('inspectWing').setAttribute('aria-pressed',String(viewing));
+  label('inspectWing',(pilotPad.name?'□ ':'')+(viewing?'作戦概要':'敵機識別'));
+  $('intelCard').hidden=$('intelTurn').hidden=!viewing;
+  if(viewing){
+   const page=m.scan.page,role=scanOrder[page],data=identification[role];
+   label('intelClass','FILE　0'+(page+1)+'　/　'+data[0]);label('intelName',wingRoles[role]);
+   label('intelDrive',data[3]);label('intelCount',data[4]+' 機');
+   label('intelProfile',data[1]);label('intelCounter',data[2]);
+   label('intelHelp',pilotPad.name?'L1 ・ R1　機体変更　／　□　戻る':'左右にドラッグで回転　／　← →　機体変更');
+   card.style.setProperty('--unit',['#ffb354','#ff858b','#d7a8ff','#ffcf7a'][role]);
+   for(let i=0;i<4;i++)$('wingFile'+i).setAttribute('aria-pressed',String(page===i));
+  }
+  $('sortieBrief').hidden=!!r||viewing;$('sortieResult').hidden=!r;
   card.classList.toggle('summary',!!r);
   card.classList.toggle('failed',!!r&&!r.win);
   label('sortieHelp',pilotPad.name?'左スティック 移動　／　□ 長押し 連射　／　L1 ステップ':
@@ -163,7 +183,7 @@ function syncMissionHUD(p,label){
   const bar=$('aceHud');
   bar.hidden=false;
   bar.classList.remove('opening','overdrive');
-  label('aceCall',transit?'SECTOR '+('BC'[m.group]):m.phase==='alarm'?(m.approach?'CARMINE':'UNKNOWN'):'KITE　'+String(m.kills).padStart(2,'0')+' / '+total);
+  label('aceCall',transit?'SECTOR '+('BC'[m.group]):m.phase==='alarm'?(m.approach?'CARMINE':'UNKNOWN'):(m.flight?'撃破　':'KITE　')+String(m.kills).padStart(2,'0')+' / '+total);
   label('aceState',m.phase==='alarm'?'急速接近':m.wide?transit?'光柱へ向かえ':m.phase==='inbound'?'区画制圧':'ABC'[m.group]+' 区　残 '+p.arena.units.filter(u=>!u.dead).length:m.phase==='inbound'?'増援接近':'第 '+(m.group+1)+' 波　 '+p.time.toFixed(1)+' s');
   for(let j=0;j<3;j++){
    const u=p.arena.units[j],row=$(['aceSH','aceHP','aceEN'][j]);
@@ -181,7 +201,7 @@ function syncMissionHUD(p,label){
  const age=p.time-m.entry,gap=m.deadline-p.time;
  const alarm=m.phase==='alarm',reinforce=m.phase==='inbound',start=!m.group&&!m.deadline;
  if(m.result||!(alarm||reinforce||start)||m.brief)return;
- const delay=alarm?.47:reinforce?(m.rush?.50:.28):.15,end=start?1.45:m.deadline-m.entry;
+ const delay=alarm?.47:reinforce?(m.rush?.50:.28):.15,end=start?(m.flight&&innerHeight<=550?.88:1.45):m.deadline-m.entry;
  if(age<delay||age>end||gap<0&&!start)return;
  flash.hidden=false;
  flash.classList.toggle('warning',alarm);
@@ -192,7 +212,7 @@ function syncMissionHUD(p,label){
  label('sortieNotice',alarm?'CARMINE':reinforce?'REINFORCEMENTS':'ENGAGE');
  if(m.wide&&!alarm){
   label('sortieNotice',start?'SECTOR A':'SECTOR '+('ABC'[m.group])+' CLEAR');
-  label('sortieMsg',start?'連動射撃で敵編隊を掃討':'金色の光柱へ　／　前進長押しで巡航');
+  label('sortieMsg',start?m.flight?'指揮機 WARDEN　／　コア開放中は威力２倍':'連動射撃で敵編隊を掃討':'金色の光柱へ　／　前進長押しで巡航');
  }else if(m.rush&&!alarm){
   label('sortieMsg',start?'長押しで連射　／　連動射撃で分散攻撃':m.group?'低空接近　／　斬ったら再入力で追撃':'縦列接近　／　フルチャージを放して貫通');
  }else label('sortieMsg',alarm?(gap<1.97?'高機動機　／　急速接近':'緊急警報　／　上空に高熱源'):reinforce?(m.group?'増援　／　低空から接近':'増援　／　上空から接近'):'第七甲板　／　敵編隊を迎撃');

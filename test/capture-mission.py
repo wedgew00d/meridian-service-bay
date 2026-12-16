@@ -16,14 +16,14 @@ if os.getenv('GALLERY')=='1':frames=[175,1345,1745,3310,4140,5025,6620] if sky e
 dawn=os.getenv('DAWN')=='1'
 if dawn:
  import runpy
- frames=runpy.run_path('test/yard-film.py' if os.getenv('YARD')=='1' else 'test/skyway-film.py')['frames']()
+ frames=runpy.run_path('test/wing-film.py' if os.getenv('MIXED')=='1' else 'test/yard-film.py' if os.getenv('YARD')=='1' else 'test/skyway-film.py')['frames']()
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROME','/tmp/chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage'])
  w,h=map(int,os.getenv('RES','768x432').split('x'))
  p=b.new_page(viewport={'width':w,'height':h})
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:errors.append(m.text[:800]) if m.type=='error' else None)
  p.set_default_timeout(120000)
- p.goto(P('motion.html').resolve().as_uri()+'?test=1&course='+('skyway' if sky else 'rush' if rush else 'mission'))
+ p.goto(P('motion.html').resolve().as_uri()+'?test=1&course='+(('skyway' if os.getenv('MIXED')=='1' else 'skyway&formation=classic') if sky else 'rush' if rush else 'mission'))
  p.evaluate("""()=>{let q=document.querySelector('#quality');q.value='mid';q.onchange();meridian.pilot.enter()}""")
  # The waypoint is a DOM overlay. Include it in transit shots at its
  # live bearing and distance, keeping the rest of the reel unobstructed.

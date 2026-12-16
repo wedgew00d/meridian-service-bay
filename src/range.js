@@ -319,7 +319,7 @@ function releaseBeam(p){
    if(!kiteLive(p,id))continue;
    const q=dronePoint(p,id),x=q.x-tip.x,y=q.y-tip.y,z=q.z-tip.z;
    const depth=x*dx+y*dy+z*dz;
-   if(depth>0&&depth<=reach&&Math.hypot(x-depth*dx,y-depth*dy,z-depth*dz)<=6.15)
+   if(depth>0&&depth<=reach&&Math.hypot(x-depth*dx,y-depth*dy,z-depth*dz)<=(p.arena.units[id].role===3?8.7:6.15))
     hits.push({id,q,depth});
   }
   hits.sort((a,b)=>a.depth-b.depth);
@@ -668,7 +668,7 @@ function resolvePulses(p,i,dt){
    if(!kiteLive(p,id))continue;
    const q=dronePoint(p,id);
    const x=b.x-q.x,y=(b.y-q.y)*1.32,z=b.z-q.z;
-   const A=dx*dx+dy*dy*1.32*1.32+dz*dz,B=x*dx+y*dy*1.32+z*dz,C=x*x+y*y+z*z-3.18**2;
+   const A=dx*dx+dy*dy*1.32*1.32+dz*dz,B=x*dx+y*dy*1.32+z*dz,C=x*x+y*y+z*z-(p.arena?.units[id]?.role===3?6.35:3.18)**2;
    const disc=B*B-A*C;
    if(disc<0)continue;
    const t=C<=0?0:(-B-Math.sqrt(disc))/A;

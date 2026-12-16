@@ -52,7 +52,7 @@ function moveRivals(p,dt){
   const wide=!!p.mission?.wide;
   const column=rush&&group===1&&i<(wide?5:3)&&elapsed<2.35;
   const close=rush&&group===2&&(!wide||i<6&&elapsed>1.15);
-  if(!column&&!disabled&&!charging&&t>=r.ready&&dist>16&&u.strain>=4&&t-u.hit<.14){
+  if(!u.role&&!column&&!disabled&&!charging&&t>=r.ready&&dist>16&&u.strain>=4&&t-u.hit<.14){
    // Break away after sustained pressure, never read a player's pending input.
    r.jink=t;r.ready=t+3.45;r.sign=-r.sign;d.evades++;
    if(Math.abs(r.x+nz*r.sign*12)>bound||Math.abs(r.z-nx*r.sign*12)>depth)r.sign*=-1;
@@ -78,7 +78,12 @@ function moveRivals(p,dt){
    const drift=(steer+3.1*Math.sin(elapsed*.9+i*1.63))*(1-surge);
    vx+=nz*drift;vz-=nx*drift;
   }
-  const space=wide?(column?13:close?13.5:19):close?10:17;
+  let course;
+  if(u.role){
+   course=flyRole(p,r,u,i,nx,nz,dist,elapsed,charging);
+   vx=course.vx;vz=course.vz;vy=course.vy;
+  }
+  const space=course?.run?0:u.role===3?21:wide?(column?13:close?13.5:19):close?10:17;
   for(let j=0;j<d.pilots.length;j++){
    const b=d.pilots[j];
    if(i===j||p.arena.units[j].dead)continue;
@@ -87,15 +92,17 @@ function moveRivals(p,dt){
    const gap=Math.hypot(dx,dz);
    if(gap<space){const f=(wide?1.45:1)*(space-gap)/Math.max(1,gap);vx+=dx*f;vz+=dz*f}
   }
-  const blend=1-Math.exp(-dt*(disabled?18:surge?25:5.7));
+  const origin=course?.run?{x:r.x,y:r.y,z:r.z}:null;
+  const blend=course?.run?1:1-Math.exp(-dt*(disabled?18:surge?25:5.7));
   const load=disabled?.032:charging?.47:1;
   r.vx+=(vx*load-r.vx)*blend;r.vz+=(vz*load-r.vz)*blend;r.vy+=(vy*load-r.vy)*blend;
   r.x=Math.max(-bound,Math.min(bound,r.x+r.vx*dt));r.z=Math.max(-depth,Math.min(depth,r.z+r.vz*dt));
   r.y=Math.max(5.6,Math.min(31,r.y+r.vy*dt));
   if(p.site&&r.y<15.4)flyPastSite(p,r);
-  r.bank+=((disabled?0:.025*side+.045*Math.sin(phase))-r.bank)*(1-Math.exp(-dt*9));
-  r.stage=disabled?'reel':charging?'charge':surge?'evade':radial< -6?'close':radial>3?'retreat':'orbit';
-  if(surge>0||p.mission&&t-r.entry<.69)r.tail.push({x:r.x,y:r.y,z:r.z,t});
+  if(origin)attackRole(p,dt,r,u,i,origin);
+  r.bank+=((disabled?0:course?course.bank:.025*side+.045*Math.sin(phase))-r.bank)*(1-Math.exp(-dt*9));
+  r.stage=disabled?'reel':charging?'charge':course?.run?'pass':surge?'evade':radial< -6?'close':radial>3?'retreat':'orbit';
+  if(surge>0||u.role===1||p.mission&&t-r.entry<.69)r.tail.push({x:r.x,y:r.y,z:r.z,t});
   while(r.tail.length&&t-r.tail[0].t>.34)r.tail.shift();
  }
 }
@@ -133,16 +140,17 @@ function flarePair(p,w,muzzle){
  const nx=dz/L,nz=-dx/L;
  const duration=Math.max(.63,Math.min(1.26,.425+L*.0106));
  if(!muzzle){d.volleys++;d.lastLaunch=t}
- for(const side of [-1,1]){
-  const origin=muzzle?{...muzzle}:{x:q.x+nx*side*2.3+dx/L,y:q.y+.25,z:q.z+nz*side*2.3+dz/L};
-  const arc=side*(w.echo?Math.min(12,6.6+L*.11):Math.min(8,3.4+L*.077));
-  const rise=w.echo?(side>0?1.32:.55):(side>0?4.55:2.8);
-  const b={...origin,origin,goal:{...a},side,nx,nz,arc,rise,birth:t,duration,
+ const heavy=w.role===3;
+ for(const side of heavy?[-1,1,-.5,.5]:[-1,1]){
+  const origin=muzzle?{...muzzle}:{x:q.x+nx*side*(heavy?7.6:2.3)+dx/L,y:q.y+(heavy?(Math.abs(side)===1?1.1:-1.5):.25),z:q.z+nz*side*(heavy?7.6:2.3)+dz/L};
+  const arc=heavy?side*17:side*(w.echo?Math.min(12,6.6+L*.11):Math.min(8,3.4+L*.077));
+  const rise=heavy?Math.abs(side)===1?7.8:-2:w.echo?(side>0?1.32:.55):(side>0?4.55:2.8);
+  const b={...origin,origin,goal:{...a},side,nx,nz,arc,rise,birth:t,duration:duration+(heavy&&Math.abs(side)<1?.12:0),heavy,
    owner:w.id,guided:!w.cut,cut:w.cut?t:-10,end:0,path:[{...origin,t}],
    vx:(a.x-origin.x)/duration,vy:(a.y-origin.y)/duration,vz:(a.z-origin.z)/duration};
   // Derivative of the authored arc also covers a step on the very next tick.
   if(b.guided){
-   b.vx+=Math.PI*nx*arc/duration;b.vz+=Math.PI*nz*arc/duration;b.vy+=Math.PI*rise/duration;
+   b.vx=(a.x-origin.x+Math.PI*nx*arc)/b.duration;b.vz=(a.z-origin.z+Math.PI*nz*arc)/b.duration;b.vy=(a.y-origin.y+Math.PI*rise)/b.duration;
   }
   d.bolts.push(b);duelSpark(p,'cast',origin,side);
  }
@@ -200,7 +208,7 @@ function advanceFlares(p,dt,prev){
    duelSpark(p,'floor',b,b.side);
   }else if(contact>=0&&d.down<0){
    for(const k of ['x','y','z'])b[k]=from[k]+(b[k]-from[k])*contact;
-   pilotImpact(p,b,boltPower,b.side);b.end=t;
+   pilotImpact(p,b,b.heavy?9:boltPower,b.side);b.end=t;
   }else if(b.y<=0||age>b.duration+.68||d.down>=0){
    if(b.y<=0)duelSpark(p,'floor',b,b.side);
    b.end=t;
@@ -227,11 +235,13 @@ function resolveDuel(p,dt,prev){
   const u=p.arena.units[w.id];
   if(u.dead||u.until>t){
    d.warning=null;d.lastStop=t;d.stops++;d.next=t+1.32;
-  }else if(t-w.birth>=cueSeconds){
-   flarePair(p,w);d.warning=null;d.next=t+2.19;
+  }else if(t-w.birth>=(w.duration||cueSeconds)){
+   if(p.mission?.flight)releaseThreat(p,w);else flarePair(p,w);
+   d.warning=null;d.next=t+(p.mission?.flight?1.05:2.19);
   }
   return;
  }
+ if(p.mission?.flight){assignThreat(p);return}
  if(t<d.next||p.arena.transfer>=0||d.lead<0)return;
  const id=d.lead,u=p.arena.units[id],r=d.pilots[id];
  if(!u.dead&&u.until<=t&&t-r.entry>.82&&r.stage!=='evade'&&kiteRange(p,id)<84){

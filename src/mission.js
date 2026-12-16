@@ -42,9 +42,10 @@ function skyFlight(index){
 }
 const skyFlights=[0,1,2].map(skyFlight);
 function contactName(p,id){
- return p.mission?'KITE '+String(1+p.mission.offset+id).padStart(2,'0'):kiteNames[id];
+ const type=p.mission?.flight&&!p.ace?wingRoles[p.arena.units[id]?.role]:'KITE';
+ return p.mission?(type||'KITE')+' '+String(1+p.mission.offset+id).padStart(2,'0'):kiteNames[id];
 }
-function openMission(p,brief=true,impact=true,rush=false,wide=false,structures=true){
+function openMission(p,brief=true,impact=true,rush=false,wide=false,structures=true,mixed=false){
  rush=rush||wide;
  const waves=wide?skyFlights:rush?rushFormations:formations;
  p.bound=wide?320:arenaLimit;p.depth=wide?480:arenaLimit;
@@ -62,6 +63,7 @@ function openMission(p,brief=true,impact=true,rush=false,wide=false,structures=t
  openDrill(p);openDuel(p);
  p.site=wide&&structures?serviceYard():null;
  if(wide)p.arena.scrap=[];
+ if(wide&&mixed)p.mission.flight={destroyed:0,chained:0,shock:-10,burst:-10,fired:[0,0,0,0]};
  sendFormation(p,0);
 }
 // Try the pilot's sight line first. Near a side or corner, turn the entire
@@ -122,6 +124,7 @@ function sendFormation(p,index){
   return Object.assign(r,q,{vx:36*(p.x-q.x)/v,vz:36*(p.z-q.z)/v,vy:index?-7:0});
  });
  d.next=t+(index?.85:1.37);
+ if(m.flight)assignWing(p);
  if(p.autoFocus){selectKite(p,0,!index);p.farPick=kiteRange(p)>92}
 }
 // Entry uses the same clock as movement. The visible flight precedes the
@@ -199,10 +202,12 @@ function missionTick(p){
   const list=p.site.events;
   while(list.length&&t-list[0].birth>5.2)list.shift();
  }
+ if(m.flight)tickWing(p);
  if(a.debris&&t-a.debris.at>1.08)a.debris=null;
  if(a.scrap)while(a.scrap.length&&t-a.scrap[0].blast>21)a.scrap.shift();
  // Filter just the range-dependent shoulder offset, never the lock itself.
  // Keep its last value on a kill while the normal firing pose eases out.
+ m.heavySight=slew(m.heavySight||0,!p.ace&&m.flight&&a.units[p.focus]?.role===3?1:0,rangeStep*3.4);
  if(p.focus>=0){
   const near=1-gaitEase((kiteRange(p)-48)/55);
   m.gunNear=slew(m.gunNear,near,rangeStep*4);
@@ -271,7 +276,8 @@ function missionInput(p){
  }
  if(m.wide){
   const held=m.group===1?n<187||n>=284:n>24;
-  return {attackHeld:held,evade,stepSide:d.cutCount%2?-1:1,
+  const opening=m.flight&&!m.group&&d.cutCount===0;
+  return {attackHeld:held,evade,stepSide:opening?-1:d.cutCount%2?-1:1,stepForward:opening?1:0,
    side:n>255&&n<354?(m.group===1?1:-1):0,
    jump:n===308&&m.group===2,jumpHeld:m.group===2&&n>=308&&n<355};
  }
@@ -288,7 +294,7 @@ function missionInput(p){
 }
 function missionInfo(p){
  const m=p.mission;
- return m?{wide:m.wide,structures:p.site?{broken:p.site.broken,towers:p.site.towers,rams:p.site.rams,
+ return m?{wide:m.wide,formation:m.flight?wingInfo(p):null,structures:p.site?{broken:p.site.broken,towers:p.site.towers,rams:p.site.rams,
   contact:p.site.wallHits,cover:p.site.blocked,last:p.site.events.at(-1)?.kind}:null,depth:(p.depth??p.bound)*2,station:m.nav?m.group+1:m.group,
   distance:m.distance,cruise:m.cruise,
   incoming:m.phase==='alarm'&&m.approach?{x:m.approach.x,y:m.approach.y,z:m.approach.z,brake:m.approach.age}:null,

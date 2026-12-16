@@ -82,6 +82,10 @@ function pollPilotPad(dt,now=performance.now()){
  const bits=+jump|boost<<1|step<<2|down(3)<<3|down(9)<<4|r3<<5|fast<<6|l3<<7|attack<<8;
  const onset=bits&~pad.prev;pad.prev=bits;
  if(missionMenu(lab.pilot)){
+  if(lab.pilot.mission?.brief&&lab.pilot.mission.flight){
+   if(onset&256){identifyWing('intel');return}
+   if(lab.pilot.mission.scan&&(onset&4||onset&1&&down(5))){identifyWing(onset&4?'scanPrev':'scanNext');return}
+  }
   if(onset&17)launchMission(false);
   else if(onset&8)launchMission(true);
   return;

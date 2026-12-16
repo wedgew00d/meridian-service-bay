@@ -22,7 +22,7 @@ def grab():
             page.set_default_timeout(90000)
             errors = []
             page.on('pageerror',lambda e:errors.append(str(e)))
-            page.goto(Path('motion.html').resolve().as_uri()+'?test=1&course=skyway'+option)
+            page.goto(Path('motion.html').resolve().as_uri()+'?test=1&course=skyway&formation=classic'+option)
             page.evaluate("()=>{let q=document.querySelector('#quality');q.value='hi';q.onchange();meridian.pilot.enter()}")
             for n in times:
                 uri = page.evaluate("""t=>{pilotTake(t,'mission'); return document.getElementById('view').toDataURL('image/jpeg',.975)}""",float(n))

@@ -13,7 +13,21 @@
 #cockpit #sortieMenu footer #switchApron[aria-pressed="false"]{color:var(--accent);border-color:#8dffed77}
 #cockpit #sortieMenu footer #facilities{padding:.54em .86em;min-width:7em;color:var(--accent);border-color:#6ee5cc88;letter-spacing:.05em}
 #cockpit #sortieMenu footer #facilities[aria-pressed="false"]{color:var(--dim);border-color:#8eacbe80}
-@media(max-width:490px){#sortieMenu footer:has(#facilities:not([hidden])) #briefSize{display:none}}
+#cockpit #sortieMenu footer #formation{padding:.54em .72em;min-width:7em;color:#ffc36e;border-color:#f6b24fb0;letter-spacing:.05em;background:#2b211cb8}
+#cockpit #sortieMenu footer #formation[aria-pressed=false]{color:var(--dim);background:#0c1923;border-color:#8eacbe80}
+#cockpit .kitePick[data-kind="3"]:after{height:10px;width:10px;border:2px solid #ffc869;background:#8f4c1777;box-shadow:0 0 0 2px #28160177}
+#cockpit .kitePick[data-kind="2"]:after{color:#e396ff;height:10px}
+#cockpit .kitePick[data-kind="1"]:after{color:#ff7482;width:10px}
+#cockpit #kiteScope[data-kind="3"] #kiteName{color:#ffcd86}
+/* Preserve the damage window even when compact mode hides contact names. */
+#cockpit.squad #kiteScope.coreOpen #kiteName{display:block;color:#ffdc8e}
+#cockpit #kiteScope[data-kind="2"] #kiteName{color:#e2abff}
+#cockpit #kiteScope[data-kind="1"] #kiteName{color:#ff9eae}
+#cockpit .map i[data-kind="3"]:not(.chosen,.threat){background:#ffc36e;box-shadow:0 0 0 1.5px #462a09,0 0 0 2.5px #ffc36e}
+#cockpit .map i[data-kind="2"]:not(.chosen,.threat){background:#df8bff}
+#cockpit .map i[data-kind="1"]:not(.chosen,.threat){background:#ff4762}
+@media(max-width:555px){#sortieMenu footer:has(#formation:not([hidden])) b{display:none}}
+@media(max-width:690px){#sortieMenu footer:has(#facilities:not([hidden])) #briefSize{display:none}}
 #cockpit #kiteScope.obscured #kiteMeters{color:#94f4ff;background:#082432ea;border:1px solid #58d8ec;white-space:nowrap}
 #sortieMenu footer b{color:#fff;font-size:1.2em}
 #sortieMenu header svg{width:2.35em;height:2.6em;fill:var(--accent)}
@@ -166,15 +180,52 @@
 #sortieCall.warning.arrival strong:before,#sortieCall.warning.arrival strong:after{content:'';display:inline-block;width:1.2em;height:.67em;transform:skew(-22deg);background:repeating-linear-gradient(90deg,#ff4d40 0 .24em,transparent .24em .42em);margin:0 .72em}
 @media(max-height:490px){#sortieCall.warning.arrival{top:61%;padding:.5em 2em}#sortieCall.warning.arrival span{display:none}}
 @media(orientation:portrait){#sortieCall.warning.arrival{top:65%}}
+#cockpit #sortieMenu header #inspectWing{color:#ffdc9c;border-color:#ffd69578}
+#sortieMenu.identifying footer,#sortieMenu.identifying header .pick{display:none}
+#sortieMenu.identifying #intelCard{--accent:var(--unit);width:min(38vw,560px);pointer-events:none}
+#sortieMenu #intelName{font-size:clamp(32px,6.2vw,105px)}
+#sortieMenu .intelData{display:flex;align-items:center;gap:1.4em;color:var(--unit);margin:1.6em 0 1em;font-size:1.02em;letter-spacing:.1em}
+#sortieMenu .intelData i{flex:1;height:1px;background:currentColor;opacity:.5}
+#sortieMenu .intelData span{color:#bcd1e0}
+#sortieMenu .intelData strong{color:white}
+#sortieMenu #intelRoster{display:flex;gap:.45em;margin-top:1.85em;pointer-events:auto}
+#cockpit #sortieMenu #intelRoster button{padding:.7em .37em;flex:1;font:700 .96em Arial;letter-spacing:.045em}
+#cockpit #sortieMenu #intelRoster [aria-pressed=true]{background:var(--unit);color:#09101d;border-color:var(--unit)}
+#intelTurn{cursor:grab;position:absolute;inset:13% 0 0 44%;touch-action:none}
+#intelTurn:active{cursor:grabbing}
+#sortieMenu #intelHelp{letter-spacing:.045em}
+@media(orientation:portrait){
+ #sortieMenu.identifying #intelCard{margin-bottom:7vh;width:88vw}
+ #sortieMenu.identifying{background:linear-gradient(0deg,#04101c 0%,#04101ce8 28%,#04101cb2 42%,transparent 57%,transparent 88%,#04101ccc)}
+ #sortieMenu #intelName{font-size:min(12vw,6vh)}
+ #sortieMenu .intelData{margin:.72em 0}
+ #intelTurn{inset:11% 0 43%}
+}
+@media(max-width:515px){#sortieMenu:has(#inspectWing:not([hidden])) header strong{font-size:1.1em;letter-spacing:.08em}#sortieMenu:has(#inspectWing:not([hidden])) header strong:before{display:none}}
+@media(max-width:360px){#sortieMenu:has(#inspectWing:not([hidden])) header strong{display:none}}
+@media(max-height:490px){#sortieMenu.identifying #intelCard{margin-top:4vh;width:42vw}#sortieMenu #intelName{font-size:6vw}#sortieMenu .intelData{margin:.8em 0}#sortieMenu #intelRoster{margin-top:.9em}}
 </style>
 <section id="sortieMenu" hidden aria-label="実戦ミッション">
  <header>
   <svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg>
-  <strong>MERIDIAN</strong><small>v1.28.0</small>
-  <div class="commands"><button id="sortieSound" data-action="sound">音声 OFF</button>
+  <strong>MERIDIAN</strong><small>v1.29.0</small>
+  <div class="commands"><button id="inspectWing" data-action="intel" hidden title="敵機識別　F">敵機識別</button><button id="sortieSound" data-action="sound">音声 OFF</button>
    <label class="pick">モード選択<select id="sortieSelect" aria-label="別のモードを選ぶ"><option value="" disabled selected>モード選択</option></select></label>
   </div>
  </header>
+ <div id="intelTurn" hidden></div>
+ <article id="intelCard" hidden>
+  <div class="op" id="intelClass"></div><h1 id="intelName"></h1>
+  <div class="intelData"><b id="intelDrive"></b><i></i><span>配備数　<strong id="intelCount"></strong></span></div>
+  <p id="intelProfile"></p><p id="intelCounter"></p>
+  <div id="intelRoster" role="group" aria-label="機種選択">
+   <button id="wingFile0" data-action="scan0">WARDEN</button>
+   <button id="wingFile1" data-action="scan1">SWIFT</button>
+   <button id="wingFile2" data-action="scan2">IRIS</button>
+   <button id="wingFile3" data-action="scan3">KITE</button>
+  </div>
+  <div class="tip" id="intelHelp"></div>
+ </article>
  <article id="sortieBrief">
   <div class="op" id="briefCode">MISSION　01　 /　 ORBITAL DEFENSE</div>
   <h1 id="briefTitle">BREAKWATER</h1>
@@ -206,13 +257,13 @@
   <div class="op" id="debriefCode"></div><h1 id="debriefTitle"></h1>
   <div class="tally">
    <div class="rank">RANK<b id="finalRank"></b></div>
-   <dl><dt>KITE 撃破</dt><dd id="finalKills"></dd><dt>CARMINE</dt><dd id="finalAce"></dd><dt>作戦時間</dt><dd id="finalTime"></dd><dt>残り HP</dt><dd id="finalHealth"></dd><dt>誘導切断</dt><dd id="finalCuts"></dd><dt>最大連続撃破</dt><dd id="finalChain"></dd></dl>
+   <dl><dt id="defeatedLabel">KITE 撃破</dt><dd id="finalKills"></dd><dt>CARMINE</dt><dd id="finalAce"></dd><dt>作戦時間</dt><dd id="finalTime"></dd><dt>残り HP</dt><dd id="finalHealth"></dd><dt>誘導切断</dt><dd id="finalCuts"></dd><dt>最大連続撃破</dt><dd id="finalChain"></dd></dl>
   </div>
   <div class="tip" id="rankNote"></div>
   <div class="launch"><button id="sortieAgain" data-action="retry">再出撃 <kbd id="retryKey">R</kbd></button>
    <button data-action="brief" id="sortieBack">作戦概要へ</button></div>
  </article>
- <footer><span id="sortieDeck">MERIDIAN　 /　 DECK 07</span><button id="switchApron" type="button" hidden data-action="apron" title="甲板の新旧を切り替える　0">甲板　暁</button><button id="facilities" type="button" hidden data-action="facilities" aria-pressed="true" title="防護柵と冷却塔の有無を切り替える">設備　ON</button><i></i><strong id="briefSize">320 × 320 M</strong><i></i><b>AT–12 S</b></footer>
+ <footer><span id="sortieDeck">MERIDIAN　 /　 DECK 07</span><button id="switchApron" type="button" hidden data-action="apron" title="甲板の新旧を切り替える　0">甲板　暁</button><button id="formation" type="button" data-action="formation" title="混成編隊とKITE単独を切り替える" hidden>敵　混成</button><button id="facilities" type="button" hidden data-action="facilities" aria-pressed="true" title="防護柵と冷却塔の有無を切り替える">設備　ON</button><i></i><strong id="briefSize">320 × 320 M</strong><i></i><b>AT–12 S</b></footer>
 </section>
 <div id="skyGuide" hidden>
  <div class="destination"><b id="skyWaypoint"></b><span id="skyDrive"></span></div>

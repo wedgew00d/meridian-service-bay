@@ -217,7 +217,13 @@ function motionSound(ctx,master,reverb,noise){
    if(fresh('lastCue')){
     // Warn by ear as well as colour. The rising charge and short
     // descending slash have different contours from the paired bolts.
-    if(d.warning?.kind==='ray'){
+    if(d.warning?.role===3){
+     edge(screenTone,now,76,278,.31,.89);edge(splitTone,now,258,914,.12,.78);
+    }else if(d.warning?.role===2){
+     edge(splitTone,now,764,2820,.13,1.01);edge(hullTone,now+.38,1080,3700,.16,.63);
+    }else if(d.warning?.role===1){
+     edge(screenTone,now,149,868,.21,.69);
+    }else if(d.warning?.kind==='ray'){
      edge(radar,now,382,935,.132,.37);edge(radar,now+.38,819,1580,.12,.49);
     }else if(d.warning?.kind==='slash'){
      edge(radar,now,1160,654,.142,.137);edge(radar,now+.132,921,474,.143,.176);
@@ -228,7 +234,9 @@ function motionSound(ctx,master,reverb,noise){
     }
    }
    if(fresh('lastLaunch')){
-    if(flight.ace?.beam?.birth===d.lastLaunch){
+    if(flight.mission?.flight?.rays.at(-1)?.birth===d.lastLaunch){
+     edge(hullTone,now,3490,138,.59,.48);edge(splitTone,now,1590,520,.25,.36);
+    }else if(flight.ace?.beam?.birth===d.lastLaunch){
      edge(hullTone,now,2870,246,.67,.75);edge(screenTone,now,255,60,.29,.61);
     }else if(flight.ace?.slash?.birth===d.lastLaunch){
      edge(hullTone,now,295,2340,.53,.32);edge(hullTone,now+.29,2650,373,.43,.36);
@@ -284,6 +292,11 @@ function motionSound(ctx,master,reverb,noise){
    }
    if(a.lastBlast!==lastDetonation&&flight.time-a.lastBlast<.12){
     lastDetonation=a.lastBlast;
+    const wing=flight.mission?.flight;
+    if(wing&&flight.time-wing.burst<.12){
+     edge(screenTone,now,172,38,.59,.81);edge(breach,now,1660,117,.59,.86);
+     edge(splitTone,now+.1,375,1590,.21,.36);
+    }
     const rush=flight.mission?.rush&&!flight.ace;
     if(rush){
      // One pooled, short pentatonic accent per explosion. Detonation,

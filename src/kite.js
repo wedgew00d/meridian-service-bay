@@ -25,6 +25,30 @@ function buildKites(horizon,material){
    heat=max(heat,fire.w*(1.-smoothstep(1.25,5.9,length(ds))));
    if(spot.z>.5&&distance(pos.xz+yardOffset,spot.xy)<8.)highlight=1.;
   }
+  // The briefing camera can resolve panel joins and recessed fasteners.
+  if(kiteSpots[0].z>1.5){
+   highlight=1.;
+   if(code<2.5){
+    vec2 uv=uvp.xy;
+    vec2 d=min(uv,1.-uv)*uvp.zw;
+    float edge=min(d.x,d.y);
+    float aa=max(.008,fwidth(edge));
+    float fine=fract(sin(dot(floor(uv*uvp.zw*33.),vec2(17.8,51.63)))*753.13);
+    c=max(vec3(.008),(c-.038)*vec3(.85,.94,1.02));
+    c+=.39*base*pow(max(0.,dot(n,normalize(vec3(.54,.4,-.8)))),2.);
+    c+=.41*rim*vec3(.86,.91,1.);
+    if(min(uvp.z,uvp.w)>.17){
+     c*=.55+.45*smoothstep(.006,.046+aa,edge);
+     c+=vec3(.54,.58,.62)*(1.-smoothstep(.006,.017+aa,abs(edge-.057)))*(.38+fine*.48);
+     float stud=length(d-.133);
+     c=mix(c,vec3(.07,.097,.13),1.-smoothstep(.021,.046+aa,stud));
+     c+=.23*(1.-smoothstep(.0,.009+aa,abs(stud-.05)));
+     float cut=abs(abs(uv.x-.5)*uvp.z-.34*uvp.z);
+     if(uvp.z>1.6&&uvp.w>1.)c*=.68+.32*smoothstep(.002,.012+aa,cut);
+     c*=.91+.12*fine;
+    }
+   }
+  }
   if(highlight<.5)c=mix(c,vec3(.58,.71,.86)*dot(c,vec3(.32,.55,.13)),.68)*.79;
   if(heat>.01){
    float vent=smoothstep(.22,.9,heat)*(.62+rim*.79);
@@ -107,7 +131,8 @@ function buildKites(horizon,material){
   mesh.userData.sight={opaque:mat,ghost};
  }
  kites.heat=heat;
- kites.wrecks=makeWrecks(horizon,first.geometry,cuts,material);
+ kites.frames=wingFrames(first.geometry,cuts,mat);
+ kites.wrecks=makeWrecks(horizon,kites.frames,material);
  return kites;
 }
 function flyKites(p){
@@ -129,6 +154,7 @@ function flyKites(p){
    deck.kites.heat[id].set(0,0,0,0);continue;
   }
   hull.visible=!dead?.burst;
+  fitWing(hull,deck.kites.frames,p,id,u);
   const a=dronePoint(p,id),dx=p.x-a.x,dz=p.z-a.z;
   const t=kiteClock(p,id,p.time),dt=t-p.combat.stops[id];
   const punch=(.39+.84*Math.sin(dt*32))*Math.exp(-dt*13);
@@ -177,12 +203,14 @@ function projectKites(p){
   const fade=p.duel&&p.focus!==id?gaitEase((q.length()-11)/6):1;
   ghost.uniforms.sight.value=fade;
   hull.material=fade<.999?ghost:opaque;
+  for(const part of hull.children)part.material=hull.material;
   hull.visible=!p.ace&&id<contactCount(p)&&fade>.001&&!p.arena?.units[id]?.dead?.burst;
   q.applyMatrix4(cam.projectionMatrix);
   const x=depth>0?(1+q.x)*innerWidth/2:innerWidth*(.5+.52*dir);
   const y=depth>0?(1-q.y)*innerHeight/2:innerHeight*.44;
   const scale=focal/Math.max(1,depth);
-  const w=Math.min(innerWidth*.22,4.75*scale+15),h=Math.min(innerHeight*.22,(p.ace?6.4:2.6)*scale+16);
+  const role=p.arena?.units[id]?.role||0;
+  const w=Math.min(innerWidth*.24,[4.75,5.68,3.6,9.6][role]*scale+15),h=Math.min(innerHeight*.24,(p.ace?6.4:[2.6,2.1,5.8,5.2][role])*scale+16);
   const visible=!p.ace?.result&&fade>.55&&kiteLive(p,id)&&depth>1&&x>=0&&x<innerWidth&&y>=0&&y<innerHeight;
   return {id,x,y,depth,dir,scale,w,h,visible};
  });
@@ -204,13 +232,15 @@ function kiteHover(p){
  const target=m&&!cockpit.pan&&!paused?pickKite(m.x,m.y):-1;
  $('cockpit').classList.toggle('pointing',target>=0);
  const near=p.mission?.wide?new Set(cockpit.spots.filter(q=>q.visible&&q.id!==p.focus)
-   .sort((a,b)=>a.depth-b.depth).slice(0,6).map(q=>q.id)):null;
+   .sort((a,b)=>a.depth-b.depth+((p.arena.units[b.id].role||0)-(p.arena.units[a.id].role||0))*20).slice(0,6).map(q=>q.id)):null;
  for(const a of cockpit.spots){
   const marker=$('pick'+a.id);
   const hover=target===a.id;
   const hide=!a.visible||a.id===p.focus||a.y<58||a.y>innerHeight-25||!!near&&!hover&&!near.has(a.id);
   if(marker.hidden!==hide)marker.hidden=hide;
   if(hide)continue;
+  const kind=String(p.arena?.units[a.id]?.role||0);
+  if(marker.dataset.kind!==kind)marker.dataset.kind=kind;
   const tag=marker.querySelector('b'),name=p.ace?rivalName:contactName(p,a.id);
   if(tag.textContent!==name)tag.textContent=name;
   marker.classList.toggle('lit',hover);
@@ -234,6 +264,8 @@ function syncKiteHUD(p){
   const marker=$('blip'+i);
   const hide=!kiteLive(p,i);if(marker.hidden!==hide)marker.hidden=hide;
   if(marker.hidden)continue;
+  const kind=String(p.arena?.units[i]?.role||0);
+  if(marker.dataset.kind!==kind)marker.dataset.kind=kind;
   const a=kiteGuide(p,i);
   const wide=p.mission?.wide,x=wide?a.x-p.x:a.x,z=wide?a.z-p.z:a.z;
   const radius=wide?Math.max(137,Math.abs(x),Math.abs(z)):p.bound;
@@ -244,7 +276,9 @@ function syncKiteHUD(p){
  scope.hidden=!active||!!p.ace?.result;
  if(!active)return;
  const {depth,dir,x:left,y:top,scale}=cockpit.spots[p.focus];
- const size=Math.max(56,Math.min(innerHeight*.48,innerWidth*.42,scale*(p.ace?18.5:14.2)));
+ const u=p.arena?.units[p.focus],role=u?.role||0;
+ if(scope.dataset.kind!==String(role))scope.dataset.kind=String(role);
+ const size=Math.max(56,Math.min(innerHeight*.48,innerWidth*.42,scale*(p.ace?18.5:role===3?24:role===2?16:14.2)));
  const edge=depth<=0||left<size*.45||left>innerWidth-size*.45||top<38||top>innerHeight-40;
  scope.classList.toggle('edge',edge);
  scope.classList.toggle('tight',!!p.ace&&(top-size*.5<136||innerHeight<420));
@@ -255,7 +289,9 @@ function syncKiteHUD(p){
  if(p.ace)scope.style.setProperty('--scope-foot',(y+size*.5)+'px');
  scope.style.width=size+'px';
  if(p.mission&&!p.ace){const u=p.arena.units[p.focus];scope.style.setProperty('--mob-health',100*u.hp/u.cap+'%')}
- label($('kiteName'),p.ace?rivalName:contactName(p,p.focus));
+ const exposed=!p.ace&&role===3&&wardOpen(p,p.focus)>.72;
+ scope.classList.toggle('coreOpen',exposed);
+ label($('kiteName'),p.ace?rivalName:exposed?'CORE ×2':contactName(p,p.focus));
  const q=p.site&&dronePoint(p,p.focus);
  const cover=q&&siteTrace(p.site,p.x,p.y+7.6,p.z,q.x,q.y,q.z,.12);
  scope.classList.toggle('obscured',!!cover);
@@ -280,7 +316,7 @@ function syncDrillHUD(p){
   const m=p.mission,rush=m?.rush,b=p.combat.beam;
   const relay=relayTarget(p)>=0;
   const pierce=rush&&b?.contacts?.length>1&&p.time-b.birth<.75;
-  const caption=pierce?'貫通 ×'+b.contacts.length:relay?'再入力で追撃':m?.chain>1?'連続撃破':'撃破';
+  const caption=m?.flight&&p.time-m.flight.shock<.89?'連鎖誘爆':pierce?'貫通 ×'+b.contacts.length:relay?'再入力で追撃':m?.chain>1?'連続撃破':'撃破';
   note.classList.toggle('ready',relay);
   write('victim',rush?String(m.chain).padStart(2,'0')+' CHAIN':contactName(p,a.victim));
   write('killType',rush?caption:'撃破');

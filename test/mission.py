@@ -49,7 +49,7 @@ with sync_playwright() as pw:
  gl.linkProgram=function(program){window.links++; return link.call(this,program)};""")
  p.goto(url+'?test=1&openExternalBrowser=1'+('' if sky else '&course='+course))
  js('meridian.pilot.enter()')
- assert js('meridian.version')=='1.28.0'
+ assert js('meridian.version')=='1.29.0'
  if sky:
   a=step(30);m=a['mission']
   assert a['t']==0 and m['phase']=='brief' and m['wide'] and m['total']==96
@@ -57,6 +57,12 @@ with sync_playwright() as pw:
   assert p.inner_text('#briefTitle')=='SKYWAY'
   p.wait_for_timeout(550)
   bad=layout('brief')
+  assert m['formation'] and show('formation') and show('inspectWing')
+  p.tap('#formation')
+  assert step()['mission']['formation'] is None and not show('inspectWing')
+  p.tap('#formation')
+  assert step()['mission']['formation']['roles'][0]=='WARDEN'
+  p.tap('#formation') # identical reference route to v1.28.0
   assert show('switchApron') and p.get_attribute('#switchApron','aria-pressed')=='true'
   assert show('facilities') and m['structures']['broken']==0
   p.tap('#facilities');assert step()['mission']['structures'] is None

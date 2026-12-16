@@ -28,12 +28,15 @@ function drawDuel(p,add,fx){
   if(p.arena.units[i].dead)continue;
   for(let j=2;j<points.length;j+=2){
    const f=1-(t-points[j].t)/.34;
-   add(points[j-2],points[j],.41*f,-.5,gold,.43*f*amount);
+   const swift=p.arena.units[i].role===1;
+   add(points[j-2],points[j],(swift?.55:.41)*f,-.5,swift?hot:gold,(swift?.76:.43)*f*amount);
+   if(swift&&r.pass)add(points[j-2],points[j],.17*f,0,coral,f*amount);
   }
  }
  const w=d.warning;
+ if(p.mission?.flight&&!p.ace)drawWingFX(p,add,amount);
  if(p.ace)drawRival(p,add,fx);
- else if(w){
+ else if(w&&!w.role){
   const q=dronePoint(p,w.id),u=gaitSat((t-w.birth)/cueSeconds),pulse=.82+.18*Math.sin(t*32);
   const a=w.aim||cockpitCenter(p),dx=a.x-q.x,dz=a.z-q.z,L=Math.hypot(dx,dz)||1;
   const col=w.cut?dim:red;
@@ -51,7 +54,7 @@ function drawDuel(p,add,fx){
  }
  for(const b of d.bolts){
   const live=b.guided||b.cut<0,tail=live?hot:dim;
-  const head=live?red:gold;
+  const head=live?b.heavy?gold:red:gold;
   const path=b.path;
   for(let i=1;i<path.length;i++){
    const o=path[i],fade=1-(t-o.t)/.24;
@@ -131,7 +134,7 @@ function syncDuelHUD(p,label){
   const bearing=arcDelta(Math.atan2(a.x-p.x,a.z-p.z)-p.camYaw);
   const side=Math.abs(bearing)<.56?'':Math.abs(bearing)>2.27?'背後 ':bearing>0?'左 ':'右 ';
   const ratio=warn?(t-w.birth)/(w.duration||cueSeconds):(t-shot.birth)/shot.duration;
-  label('cueText',side+(warn?(w.kind==='ray'?'照射警戒':w.kind==='slash'?'斬撃警戒':w.echo?'第二波':'捕捉中'):'誘導中'));
+  label('cueText',side+(warn?(w.role?['','低空突入','狙撃警戒','一斉射'][w.role]:w.kind==='ray'?'照射警戒':w.kind==='slash'?'斬撃警戒':w.echo?'第二波':'捕捉中'):'誘導中'));
   label('cueTip',pilotPad.name?'L1 ステップ':matchMedia('(pointer:coarse)').matches?'ステップ':'Z ステップ');
   cue.style.setProperty('--progress',String(warn?gaitSat(ratio):1-gaitSat(ratio)));
  }else{

@@ -6,7 +6,7 @@ function wreckAngles(d,t){
 const wreckHash=n=>{const x=Math.sin(73.483*n+17.81)*4612.293;return x-Math.floor(x)};
 // Cut at authored primitive boundaries. Each piece uses the same hull buffers,
 // its own pivot, and the world transform of the final tumbling frame.
-function makeWrecks(parent,source,cuts,material){
+function makeWrecks(parent,frames,material){
  const plate=material(`
  void main(){
   vec3 n=normalize(nrm),v=normalize(cameraPosition-pos);
@@ -21,6 +21,8 @@ function makeWrecks(parent,source,cuts,material){
  // World-space transforms share the original vertex and index buffers.
  plate.vertexShader=plate.vertexShader.replaceAll('modelMatrix','(modelMatrix*instanceMatrix)');
  const trays=[],rig=Array.from({length:skyFlights.flat().length},()=>[]);
+ const templates=frames.map(({source,cuts,parts},role)=>{
+ const slots=[];
  for(let i=0;i<cuts.length-1;i++){
   const start=cuts[i],end=cuts[i+1],g=new T.BufferGeometry();
   for(const [key,attr] of Object.entries(source.attributes))g.setAttribute(key,attr);
@@ -29,17 +31,31 @@ function makeWrecks(parent,source,cuts,material){
   for(let j=start;j<end;j++)bounds.expandByPoint(v.fromBufferAttribute(source.attributes.position,source.index.getX(j)));
   const center=bounds.getCenter(V()),size=bounds.getSize(V());
   const tray=new T.InstancedMesh(g,plate,rig.length);
-  tray.frustumCulled=false;tray.name='KITE / detached '+i;
+  tray.frustumCulled=false;tray.name=wingRoles[role]+' / detached '+i;
   tray.instanceMatrix.setUsage(T.DynamicDrawUsage);
   tray.count=0;tray.visible=false;trays.push(tray);parent.add(tray);
-  for(const parts of rig)parts.push({obj:new T.Object3D(),center,size});
+  slots.push({center,size,tray,code:parts[i]||0});
  }
+ return slots;
+ });
+ // Reserve the parts for each slot once, including contact-heavy waves.
+ for(const row of rig)for(let j=0;j<Math.max(...templates.map(x=>x.length));j++)row.push({obj:new T.Object3D()});
  const smoke=makePlumeBatch(parent),chips=makeKiteChips(parent),spall=makeSpall(parent);
  function scatter(d,parts,long){
   const q=throwPoint(d,d.blast),rot=new T.Quaternion().setFromEuler(wreckAngles(d,d.blast));
-  for(const [i,h] of parts.entries()){
-   const rnd=n=>wreckHash(d.seed+i*27+n),r=h.center.clone().applyQuaternion(rot);
-   h.rot=rot;h.axis=V(.5-rnd(6),.5-rnd(3),.5-rnd(4)).normalize();
+  const cells=templates[d.role||0];
+  parts.active=cells.length;
+  for(let i=0;i<cells.length;i++){
+   const h=parts[i],piece=cells[i],rnd=n=>wreckHash(d.seed+i*27+n);
+   const r=piece.center.clone();h.center=piece.center;h.tray=piece.tray;h.size=piece.size;
+   h.rot=rot;
+   if(piece.code){
+    wingPose(h.obj,piece.code,d.open,d.birth*1.83);
+    r.applyQuaternion(h.obj.quaternion).add(h.obj.position);
+    h.rot=rot.clone().multiply(h.obj.quaternion);
+   }
+   r.applyQuaternion(rot);
+   h.axis=V(.5-rnd(6),.5-rnd(3),.5-rnd(4)).normalize();
    h.spin=(rnd(1)-.5)*24;h.at=V(q.x+r.x,Math.max(.52,q.y+r.y),q.z+r.z);
    h.vel=V(r.x*3.85+11*(rnd(13)-.5)+d.dx*5,4+10*rnd(11)+.6*r.y,r.z*3.85+12*(rnd(9)-.5)+d.dz*5);
    h.bounce=(h.vel.y+Math.sqrt(h.vel.y**2+43*2*Math.max(0,h.at.y-.36)))/43;
@@ -63,7 +79,7 @@ function makeWrecks(parent,source,cuts,material){
     continue;
    }
    if(parts.parent!==d)scatter(d,parts,!!a.scrap);
-   for(let i=0;i<parts.length;i++){
+   for(let i=0;i<parts.active;i++){
     const h=parts[i];
     const o=h.obj,lag=age-h.bounce,s=h.span;
     o.visible=age<h.life;
@@ -86,7 +102,7 @@ function makeWrecks(parent,source,cuts,material){
     if(!o.visible)continue;
     o.position.sub(v.copy(h.center).multiplyScalar(size).applyQuaternion(o.quaternion));
     o.updateMatrix();
-    const tray=trays[i];tray.setMatrixAt(tray.count++,o.matrix);
+    const tray=h.tray;tray.setMatrixAt(tray.count++,o.matrix);
    }
   }
   for(const tray of trays){
@@ -180,7 +196,7 @@ function makePlumeBatch(parent){
     const q=throwPoint(d,at);
     put(q.x+.42*t,q.y+1.8*t,q.z,1.15+1.92*t,t,Math.exp(-t*7)*.82,i+d.seed,.65*(1-t/1.46));
    }
-   plume(throwPoint(d,d.blast),a,d.seed,p.mission?.rush?3.84:4.85);
+   plume(throwPoint(d,d.blast),a,d.seed,d.role===3?7.4:p.mission?.rush?3.84:4.85);
   }
   // Spend the remaining billboards on outgoing smoke only after all live
   // impacts. Reconstruct from the same seeds so no plume jumps at hand-off.
@@ -235,7 +251,20 @@ function wreckSparks(p,add,fx,impact){
  for(const h of p.arena.events){
   const t=p.time-h.birth,blast=h.kind==='blast',deck=h.kind==='deck',stagger=h.kind==='break',back=h.kind==='return';
   if(t<0||t>(blast?1.85:.75))continue;
-  const big=blast&&giant&&fx;
+  const big=blast&&giant&&fx,leader=blast&&h.role===3;
+  if(leader){
+   const f=gaitSat(t/.94),fade=(1-f)**2;
+   if(f<1){
+    add(h,{...h,y:h.y+1},6+32*(1-(1-f)**2),40+f,gold,1.55*fade*gain);
+    add(h,h,16+7*f,1,white,fade*.63*gain);
+    for(let k=0;k<6;k++){
+     const age=t-.054*k;
+     if(age<0||age>.32)continue;
+     const a={x:h.x+Math.cos(k*2.4)*6,y:h.y+Math.sin(k*4)*3,z:h.z+Math.sin(k*2.4)*5};
+     add(a,a,4+age*18,2+age*8,k%2?blue:gold,.93*(1-age/.32)*gain);
+    }
+   }
+  }
   const normal={x:h.x,y:h.y+1,z:h.z};
   if(back){add(h,normal,2+5*t,40+t,blue,.76*(1-t/.75));continue}
   const color=stagger?blue:gold;
@@ -255,7 +284,7 @@ function wreckSparks(p,add,fx,impact){
    const delta=.5+30*t;
    add({x:h.x-delta,y:h.y,z:h.z},{x:h.x+delta,y:h.y,z:h.z},.14,-.5,white,1.6*fade);
   }
-  const n=big?324:blast?(p.mission?.wide?44:p.mission?.rush?70:108):deck?50:stagger?26:16;
+  const n=big?324:leader?144:blast?(p.mission?.wide?44:p.mission?.rush?70:108):deck?50:stagger?26:16;
   for(let i=0;i<(fx?n:Math.floor(.4*n));i++){
    const j=h.seed+i*35.33,k=wreckHash(j),a=j*2.4;
    const age=t-(big&&i>120?.345:blast?.15:.038)*wreckHash(j+7),span=(big?1.83:blast?1.58:deck?.74:.44)*(.32+.68*k);

@@ -59,7 +59,8 @@ function strikeKite(p,id,kind,power,side=1){
  const q=dronePoint(p,id),fx=kind==='pulse',aux=kind==='link',beam=kind==='beam';
  const finisher=kind==='heavy'||kind==='smash',cut=finisher||kind==='cut';
  const broken=t<u.until;
- const damage=power+(broken&&(finisher||beam)?Math.round(power*.625):0);
+ const open=u.role===3&&wardOpen(p,id)>.72;
+ const damage=open?power*2:power+(broken&&(finisher||beam)?Math.round(power*.625):0);
  u.hp=Math.max(0,u.hp-damage);
  u.hit=t;u.contact=kind;
  u.recoil=fx?.045:aux?.106:beam?.29:finisher?.63:.38;
@@ -67,7 +68,12 @@ function strikeKite(p,id,kind,power,side=1){
  u.heat=Math.min(1,u.heat+(beam?.95:cut?.29:.027));
  if(!u.hp){
   const d=u.dead=launchKite(p,id,q,kind,true);
+  if(u.role){
+   d.role=u.role;d.open=u.role===3?wardOpen(p,id):0;
+   if(u.role===3){d.speed*=.46;d.vy=3.9;d.g=26;d.ground=(d.vy+Math.sqrt(d.vy*d.vy+2*d.g*Math.max(0,q.y-d.floor)))/d.g}
+  }
   d.blast=t+(finisher?d.ground+.047:beam?.37:.226);
+  if(u.role===3)d.blast=t+.48;
   if(p.mission?.rush){
    // Queue only the visible breakup, never damage or control. Even when
    // six hulls go down on one tick the flash is a travelling beat.
@@ -130,7 +136,9 @@ function tickDrill(p,dt){
     d.burst=true;a.lastBlast=t;a.beat=d.order;
     const q=throwPoint(d,d.blast);
     drillEvent(a,'blast',d.blast,id,q,d.seed);
-    if(p.site)siteShock(p,q,8.5,'wreck');
+    a.events.at(-1).role=d.role;
+    if(p.site)siteShock(p,q,d.role===3?16:8.5,'wreck');
+    if(d.role===3)dischargeWing(p,id,q);
    }
    if(!p.mission&&t>=d.blast+rebuildTime){
     a.units[id]=newKite(u.life+1);
@@ -174,7 +182,10 @@ function tickDrill(p,dt){
    if(p.mission?.rush&&!relay)for(const b of p.combat.wings)
     if(!b.hit&&!b.retired&&!b.lost&&b.target===j&&b.birth+b.wait+b.flight<=t+.19)
      reserved+=wingPower(p,b);
+   const role=a.units[j].role;
+   const stalled=p.mission?.flight?.packets.some(b=>b.id===j&&!b.end);
    const score=range+(p.mission?.rush?33:24)*angle-(relay?42:0)
+    +(stalled?200:0)-(role===3&&angle<.95?26:0)
     +(reserved>=a.units[j].hp?140:0);
    if((range<110||p.mission)&&score<cost){best=j;cost=score}
   }
