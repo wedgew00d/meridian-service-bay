@@ -22,6 +22,7 @@ function rivalPoint(p,id,t){
  return {x:r.x+r.vx*dt,y:r.y+r.vy*dt,z:r.z+r.vz*dt,bank:r.bank};
 }
 function moveRivals(p,dt){
+ if(p.titan)return placeOrrery(p,dt);
  if(p.cpu)return;
  if(p.ace)return moveAce(p,dt);
  const d=p.duel,t=p.time,bound=p.bound-5,depth=(p.depth??p.bound)-5;
@@ -83,6 +84,14 @@ function moveRivals(p,dt){
    course=flyRole(p,r,u,i,nx,nz,dist,elapsed,charging);
    vx=course.vx;vz=course.vz;vy=course.vy;
   }
+  if(r.flyIn&&elapsed<r.flyIn&&!course?.run&&!disabled){
+   // Incoming flight still has live, hittable geometry. Descend in echelons
+   // and ease into the normal tactical AI with no near-camera alpha trick.
+   const w=1-gaitEase(elapsed/r.flyIn);
+   const pace=column?27:u.role===3?16:Math.min(26,15+dist*.067);
+   vx-=w*(vx+nx*pace);vz-=w*(vz+nz*pace);
+   vy-=w*(vy+(u.role===2?2:9));
+  }
   const space=course?.run?0:u.role===3?21:wide?(column?13:close?13.5:19):close?10:17;
   for(let j=0;j<d.pilots.length;j++){
    const b=d.pilots[j];
@@ -102,7 +111,7 @@ function moveRivals(p,dt){
   if(origin)attackRole(p,dt,r,u,i,origin);
   r.bank+=((disabled?0:course?course.bank:.025*side+.045*Math.sin(phase))-r.bank)*(1-Math.exp(-dt*9));
   r.stage=disabled?'reel':charging?'charge':course?.run?'pass':surge?'evade':radial< -6?'close':radial>3?'retreat':'orbit';
-  if(surge>0||u.role===1||p.mission&&t-r.entry<.69)r.tail.push({x:r.x,y:r.y,z:r.z,t});
+  if(surge>0||u.role===1||p.mission&&t-r.entry<(r.flyIn||.69))r.tail.push({x:r.x,y:r.y,z:r.z,t});
   while(r.tail.length&&t-r.tail[0].t>.34)r.tail.shift();
  }
 }
@@ -124,7 +133,7 @@ function severGuidance(p){
   b.guided=false;b.cut=p.time;n++;d.cutBolts++;
   duelSpark(p,'sever',b,b.side);
  }
- if(d.warning&&!d.warning.cut){
+ if(d.warning&&!d.warning.cut&&d.warning.kind!=='quake'){
   d.warning.cut=true;
   d.warning.aim=cockpitCenter(p);
   n++;
@@ -228,6 +237,7 @@ function resolveDuel(p,dt,prev){
  }
  if(p.cpu)return;
  advanceFlares(p,dt,prev);
+ if(p.titan)return orreryResolve(p,prev);
  if(p.ace)return resolveAce(p,prev);
  if(d.down>=0)return;
  const w=d.warning;

@@ -2,6 +2,7 @@
 import base64,json,os,time
 from pathlib import Path as P
 from playwright.sync_api import sync_playwright
+eclipse=os.getenv('ECLIPSE')=='1'
 sky=os.getenv('SKYWAY')=='1'
 rush=os.getenv('RUSH')=='1'
 out=P(os.environ.get('OUT','../take1261' if sky else '../take125' if rush else '../take1241'))
@@ -16,14 +17,15 @@ if os.getenv('GALLERY')=='1':frames=[175,1345,1745,3310,4140,5025,6620] if sky e
 dawn=os.getenv('DAWN')=='1'
 if dawn:
  import runpy
- frames=runpy.run_path('test/wing-film.py' if os.getenv('MIXED')=='1' else 'test/yard-film.py' if os.getenv('YARD')=='1' else 'test/skyway-film.py')['frames']()
+ frames=runpy.run_path('test/eclipse-film.py' if eclipse else 'test/wing-film.py' if os.getenv('MIXED')=='1' else 'test/yard-film.py' if os.getenv('YARD')=='1' else 'test/skyway-film.py')['frames']()
+if os.getenv('COLLAPSE')=='1':frames=list(range(2190,2795,5))
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROME','/tmp/chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage'])
  w,h=map(int,os.getenv('RES','768x432').split('x'))
  p=b.new_page(viewport={'width':w,'height':h})
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:errors.append(m.text[:800]) if m.type=='error' else None)
  p.set_default_timeout(120000)
- p.goto(P('motion.html').resolve().as_uri()+'?test=1&course='+(('skyway' if os.getenv('MIXED')=='1' else 'skyway&formation=classic') if sky else 'rush' if rush else 'mission'))
+ p.goto(P(os.getenv('APP','motion.html')).resolve().as_uri()+'?test=1&course='+('eclipse' if eclipse else ('skyway' if os.getenv('MIXED')=='1' else 'skyway&formation=classic') if sky else 'rush' if rush else 'mission')+('&breakup=classic' if os.getenv('BREAKUP')=='classic' else '')+('' if eclipse else '&entry=classic'))
  p.evaluate("""()=>{let q=document.querySelector('#quality');q.value='mid';q.onchange();meridian.pilot.enter()}""")
  # The waypoint is a DOM overlay. Include it in transit shots at its
  # live bearing and distance, keeping the rest of the reel unobstructed.
@@ -36,7 +38,7 @@ with sync_playwright() as pw:
   if target.exists() and target.with_suffix('.json').exists():continue
   data,s=p.evaluate("""t=>{pilotTake(t/120,'mission');let a=meridian.pilot.info();return [document.getElementById('view').toDataURL('image/jpeg',.975),{t:a.t,mission:a.mission,duel:a.duel,rival:a.rival}]}""",i)
   assert not errors,errors
-  if i==frames[-1] and not os.getenv('GALLERY'):assert s['mission']['report']['win']
+  if i==frames[-1] and not eclipse and not os.getenv('GALLERY'):assert s['mission']['report']['win']
   if sky and not dawn and s['mission']['phase']=='transit' and s['mission']['group']==0:
    assert p.locator('#skyGuide').is_visible()
    p.screenshot(path=str(target),quality=97)

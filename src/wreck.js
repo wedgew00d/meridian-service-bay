@@ -172,6 +172,20 @@ function makePlumeBatch(parent){
    vec3 color=mix(ash,vec3(.89,.065,.006),smoothstep(.27,.60,flame));
    color=mix(color,vec3(3.3,.63,.035),smoothstep(.59,.95,flame));
    color+=vec3(2.41,1.84,.92)*smoothstep(1.12,1.56,flame);
+   if(key<0.){
+    // Thick fire pockets in the ORRERY breakup. Mix by optical density
+    // before tonemapping so a bright centre can be occluded by rolling ash.
+    float cell=billow+.21*(detail-.48)+.08*curl.x;
+    float fill=1.-r+1.49*(cell-.53);
+    mask=smoothstep(.02,.28,fill)*(1.-smoothstep(.52,1.,r));
+    float fuel=hot*(.25+cell*1.67-.23*p.y-.19*r);
+    float fringe=pow(max(.0,1.-abs(fill-.25)),4.);
+    vec3 soot=mix(vec3(.013,.012,.017),vec3(.21,.24,.29),light*light);
+    soot+=vec3(.46,.098,.013)*hot*(.24+fringe*.63);
+    color=mix(soot,vec3(1.14,.073,.003),smoothstep(.40,.77,fuel));
+    color=mix(color,vec3(4.55,.97,.037),smoothstep(.76,1.18,fuel));
+    color+=vec3(3.61,2.06,.82)*smoothstep(1.12,1.73,fuel);
+   }
    gl_FragColor=vec4(color,mask*data.w);
   }`});
  const mesh=new T.Mesh(g,mat);mesh.name='KITE / thermal wake';mesh.frustumCulled=false;mesh.renderOrder=3;parent.add(mesh);
@@ -184,6 +198,8 @@ function makePlumeBatch(parent){
   }
   if(p.site)ventFacilities(p,put);
   const wide=p.mission?.wide,rows=p.arena?.scrap??p.arena?.units;
+  if(orreryCut(p.titan))orreryClouds(p.titan,p.time-p.titan.finish,put,cockpit.motion,cockpit.trail);
+  else if(p.titan)for(const h of p.arena.events)if(h.size)plume(h,p.time-h.birth,h.seed,4.25,.94,Math.sqrt(h.size/4.4));
   if(rows)for(let k=0;k<rows.length&&count<96;k++){
    const d=wide?rows[rows.length-1-k]:rows[k].dead;
    if(!d)continue;
@@ -220,7 +236,7 @@ function makePlumeBatch(parent){
     }
    }
   }
-  function plume(c,a,seed,span,weight=1){
+  function plume(c,a,seed,span,weight=1,scale=1){
    if(a<0||a>span)return;
    for(let i=0;i<(wide?8:14);i++){
     const key=seed+i*83,j=wreckHash(key),theta=i*2.4+seed;
@@ -230,7 +246,7 @@ function makePlumeBatch(parent){
     if(t>=life)continue;
     const rise=t*(2.6+1.93*j),expand=1-Math.exp(-t*7);
     const dist=expand*(i<5?1.52:4.02)*(.6+.82*j);
-    const r=.92+expand*(2.35+1.38*j)+1.04*t;
+    const r=scale*(.92+expand*(2.35+1.38*j)+1.04*t);
     const heat=(i<5?1.19:.49+.56*j)*(1-gaitEase((t-.03)/(.44+.53*j)));
     const fade=gaitEase(t/.06)*(.96-.19*gaitEase(t/.7))*(1-gaitEase(t/life));
     put(c.x+Math.sin(theta)*dist+.8*t,c.y+rise+Math.max(-1,Math.cos(i*3.1)*dist*.76),
@@ -247,6 +263,7 @@ function wreckSparks(p,add,fx,impact){
  const gold=[5.75,1.23,.075],white=[4.9,3.54,1.41],spark=[2.46,.22,.012],blue=[.35,2.7,4.3];
  const gain=fx?1:.31;
  const giant=p.ace&&fullBurst(p)&&p.ace.burst;
+ if(orreryCut(p.titan)){orreryFlash(p,add,fx,impact);return}
  if(giant)rivalFlash(giant,p.time-giant.birth,add,fx,impact,p);
  for(const h of p.arena.events){
   const t=p.time-h.birth,blast=h.kind==='blast',deck=h.kind==='deck',stagger=h.kind==='break',back=h.kind==='return';

@@ -47,9 +47,9 @@ with sync_playwright() as pw:
  p.add_init_script("""window.links=0;
  const gl=WebGL2RenderingContext.prototype, link=gl.linkProgram;
  gl.linkProgram=function(program){window.links++; return link.call(this,program)};""")
- p.goto(url+'?test=1&openExternalBrowser=1'+('' if sky else '&course='+course))
+ p.goto(url+'?test=1&openExternalBrowser=1&entry=classic'+('&course=skyway' if sky else '&course='+course))
  js('meridian.pilot.enter()')
- assert js('meridian.version')=='1.29.0'
+ assert js('meridian.version')=='1.30.1'
  if sky:
   a=step(30);m=a['mission']
   assert a['t']==0 and m['phase']=='brief' and m['wide'] and m['total']==96

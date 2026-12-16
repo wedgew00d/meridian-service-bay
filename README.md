@@ -1,16 +1,51 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.29.0　2026-12-16**　WebGL 2、Three.js r170。軌道ステーションを舞台にしたメカアクションと整備格納庫。
+**v1.30.1　2026-12-16**　WebGL 2、Three.js r170。軌道ステーションを舞台にしたメカアクションと整備格納庫。
 
 戦闘は `motion.html`、整備格納庫は `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
 
+## v1.30.1　ORRERY の撃墜演出
+
+[出撃](motion.html)　·　[モバイル・LINE 共有用](motion.html?openExternalBrowser=1)　·　[音声付きの撃墜映像](media/Meridian-v1301.mp4)　·　[従来の撃墜演出](motion.html?course=eclipse&breakup=classic)
+
+[![主環が割れ、甲板を爆風が走る](media/eclipse-1301/impact.webp)](media/Meridian-v1301.mp4)
+
+「作戦実演」または I で開始し、約19秒でコアを撃破。機体の装甲と主環が時間差で外れ、約1.5秒後に胴体が甲板へ激突する。広がった火の手が収まっても、大きな部位と細かい装甲片はその場に残る。撃破までの攻撃と操作、Ｓ評価の条件、リザルトを表示する時刻は前版と同じ。
+
+通常の演出では機体の21部位と追加の金属片116個が飛ぶ。G で動きを抑えると小片とカメラの衝撃を軽減できる。実演中に V を押すと煙の尾の有無を切り替えられる。
+
+## v1.30.0　作戦 04　ECLIPSE ／ 環蝕
+
+[作戦 04 に出撃](motion.html)　·　[モバイル・LINE 共有用](motion.html?openExternalBrowser=1)　·　[13 秒の実演映像](media/Meridian-v1300.mp4)　·　[作戦 03 に出撃](motion.html?course=skyway)
+
+[![主環の前に左右の翼を展開する超大型機 ORRERY](media/eclipse-1300/000.webp)](motion.html)
+
+作戦 04 は単独で開始できる大型ボス戦。Enter または「出撃する」で操縦、I または「作戦実演」で一戦を観られる。射撃は左クリック長押し、DS4 は □。ロック対象は Y、DS4 の L3、画面タップで切り替えられる。
+
+- 正面から見て左の赤い **SOL** を先に落とすと、翼からの斉射が止まる。右の紫の **LUNA** を先に落とすと、翼からの照射が止まる。ロックアシストが有効なら残った部位へ自動で切り替わる。
+- 甲板の上を広がる金色の衝撃波は、足元に届く前にジャンプ。空中でもそのまま攻撃できる。
+- 両翼が外れると中央の **CORE** が開く。三方向への照射と、速度が上がった衝撃波をかわしながら撃破しよう。Ｓ条件は 42 秒以内、残 HP 90 以上、誘導切断２回以上。
+- 作戦 04 の概要画面左下「作戦 03　暁の回廊へ」で混成編隊戦に戻れる。作戦 03 からも「作戦 04 へ」で戻れる。
+
+### 増援の出現位置
+
+作戦 01〜03 では、隊列を保って自機から離れた位置に出現し、高度を下げながら接近する。数値は出現時に一番近い敵までの水平距離を実演で計測し、メートル単位に丸めたもの。
+
+| 作戦 | 第１波 / Ａ区 | 第２波 / Ｂ区 | 第３波 / Ｃ区 |
+|---|---:|---:|---:|
+| 01　BREAKWATER | 48 → 78 m | 80 → 99 m | 66 → 89 m |
+| 02　RIPTIDE | 53 → 81 m | 64 → 88 m | 19 → 84 m |
+| 03　SKYWAY | 57 → 98 m | 64 → 108 m | 51 → 116 m |
+
+[作戦 03 で従来の距離を試す](motion.html?course=skyway&entry=classic)。編隊、設備、甲板の設定は従来どおり個別に変更できる。
+
 ## v1.29.0　作戦 03　敵機の種類・役割・中型エネミーの追加
 
-[混成編隊で出撃](motion.html)　·　[モバイル・LINE 共有用](motion.html?openExternalBrowser=1)　·　[13 秒の実演映像](media/Meridian-v1290.mp4)　·　[KITE のみで出撃](motion.html?formation=classic)
+[混成編隊で出撃](motion.html?course=skyway&entry=classic)　·　[モバイル・LINE 共有用](motion.html?course=skyway&entry=classic&openExternalBrowser=1)　·　[13 秒の実演映像](media/Meridian-v1290.mp4)　·　[KITE のみで出撃](motion.html?course=skyway&entry=classic&formation=classic)
 
-[![白い指揮機を狙う AT–12 S。左右に新型機が展開する](media/skyway-1290/000.webp)](motion.html)
+[![白い指揮機を狙う AT–12 S。左右に新型機が展開する](media/skyway-1290/000.webp)](motion.html?course=skyway&entry=classic)
 
 作戦 03「暁の回廊」は混成編隊で始まる。最初の標的は白い WARDEN。装甲が開いて照準に **CORE ×2** が出たら、そのまま連射を続けよう。指揮機から金色の線が伸びている護衛に、撃破時の衝撃が伝わる。
 

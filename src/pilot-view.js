@@ -4,10 +4,11 @@ const skinId=Number(pilotOptions.get('skin'));
 const liveOption=pilotOptions.get('training')!=='1'&&pilotOptions.get('ai')!=='0';
 const aiOption=pilotOptions.get('ai');
 const cockpit={mixed:pilotOptions.get('formation')!=='classic',structures:pilotOptions.get('structures')!=='0',dawn:pilotOptions.get('deck')!=='classic',tactical:aiOption!=='base'&&aiOption!=='compare',impact:pilotOptions.get('impact')!=='0',skin:[116,117,118].includes(skinId)?skinId:118,sculpt:pilotOptions.get('skin')!=='116',fullMotion:!['115','114','base'].includes(pilotOptions.get('pose')),actionPose:!['base','114'].includes(pilotOptions.get('pose')),dynamicPose:pilotOptions.get('pose')!=='base',support:pilotOptions.get('support')!=='0',fastAir:pilotOptions.get('air')!=='base',drill:pilotOptions.get('training')!=='1',duel:liveOption,demoMode:pilotOptions.get('demo')||(liveOption?(pilotOptions.get('course')==='duel'?'dodge':'rival'):'break'),demo:!!document.documentElement.dataset.beamDemo,chargeEnabled:true,rapid:true,facing:'auto',active:false,keys:new Set(),touch:new Map(),view:0};
-const directMission=['mission','rush','skyway'].includes(pilotOptions.get('course'))||
+const directMission=['mission','rush','skyway','eclipse'].includes(pilotOptions.get('course'))||
  (document.documentElement.dataset.lab&&!document.documentElement.dataset.fit&&!cockpit.demo&&
   !['course','ai','demo','pose','kit','skin','lane','training','free','fit','legs','impact','air','blast'].some(k=>pilotOptions.has(k)));
-cockpit.wide=pilotOptions.get('course')==='skyway'||directMission&&!pilotOptions.has('course');
+cockpit.eclipse=pilotOptions.get('course')==='eclipse'||directMission&&!pilotOptions.has('course')&&!['formation','structures','deck','entry'].some(q=>pilotOptions.has(q));
+cockpit.wide=cockpit.eclipse||pilotOptions.get('course')==='skyway'||directMission&&!pilotOptions.has('course');
 cockpit.rush=pilotOptions.get('course')==='rush'||directMission&&pilotOptions.get('course')!=='mission';
 cockpit.legacySize=pilotOptions.get('course')==='compact';
 if(directMission||pilotOptions.get('demo')==='mission'){
@@ -74,7 +75,7 @@ function pilotHUD(){
   $('pilotMotion').setAttribute('aria-pressed',String(cockpit.motion));
  }
  label('pilotRange',p.field?'EN '+Math.round(p.fuel*100).toString().padStart(3,'0'):p.z.toFixed(1)+' m');
- label('pilotTitle',p.mission?(cockpit.demo?'実演':p.mission.wide?'作戦 03':p.mission.rush?'作戦 02':'作戦 01'):p.field?(cockpit.demo?'DEMO  /  AUTO':p.ace?(cockpit.tactical?'一騎打ち':'従来戦'):p.duel?'模擬戦':p.arena?'撃破演習':'無限訓練'):'PILOT MODE');
+ label('pilotTitle',p.mission?(cockpit.demo?'実演':p.titan?'作戦 04':p.mission.wide?'作戦 03':p.mission.rush?'作戦 02':'作戦 01'):p.field?(cockpit.demo?'DEMO  /  AUTO':p.ace?(cockpit.tactical?'一騎打ち':'従来戦'):p.duel?'模擬戦':p.arena?'撃破演習':'無限訓練'):'PILOT MODE');
  label('runLabel',p.field?'急加速':'走行');
  if(p.field){
   const f=p.combat,recent=p.time-f.contact;
@@ -190,6 +191,7 @@ function pilotUpdate(dt){
  if(lab.pilot.mission){
   lab.pilot.mission.slow=cockpit.motion;
   if(missionMenu(lab.pilot)){
+   if(lab.pilot.titan&&lab.pilot.mission.brief&&!matchMedia('(prefers-reduced-motion: reduce)').matches){lab.pilot.titan.show=(lab.pilot.titan.show||0)+dt;pilotFrame()}
    if(lab.pilot.mission.scan)drawIdentification(lab.pilot,dt);
    if(cockpit.menuPad!==pilotPad.name){cockpit.menuPad=pilotPad.name;pilotHUD()}
    return;
@@ -234,8 +236,10 @@ function pilotReset(recording=null){
   const finite=recording?drillTape(recording):cockpit.demo?drillTape(cockpit.demoMode):cockpit.drill;
   const course=recording||cockpit.demoMode;
   if(course==='mission'&&(finite||cockpit.demo)){
+   if(cockpit.eclipse)cockpit.yard.orrery??=cockpit.yard.makeOrrery();
    prepareSortie(cockpit.yard);
-   openMission(lab.pilot,!recording&&!cockpit.demo,cockpit.impact,cockpit.rush,cockpit.wide,cockpit.structures,cockpit.mixed);
+   if(cockpit.eclipse)openEclipse(lab.pilot,!recording&&!cockpit.demo,pilotOptions.get('breakup')!=='classic');
+   else openMission(lab.pilot,!recording&&!cockpit.demo,cockpit.impact,cockpit.rush,cockpit.wide,cockpit.structures,cockpit.mixed,pilotOptions.get('entry')!=='classic');
   }else if(finite)openDrill(lab.pilot);
   if(!lab.pilot.mission&&finite&&(recording?duelTape(recording):cockpit.demo?duelTape(cockpit.demoMode):cockpit.duel))openDuel(lab.pilot);
   if(lab.pilot.duel&&(recording||cockpit.demoMode)==='rival'){
@@ -244,7 +248,7 @@ function pilotReset(recording=null){
    lab.pilot.ace.slow=cockpit.motion;
    lab.pilot.ace.fullBurst=pilotOptions.get('blast')!=='base';
   }
-  $('pilotCourse').value=lab.pilot.mission?(lab.pilot.mission.wide?'skyway':lab.pilot.mission.rush?'rush':'mission'):lab.pilot.ace?(cockpit.tactical?(lab.pilot.bound===fieldLimit?'compact':'rival'):'classic'):lab.pilot.duel?'duel':lab.pilot.arena?'field':'training';
+  $('pilotCourse').value=lab.pilot.mission?(lab.pilot.titan?'eclipse':lab.pilot.mission.wide?'skyway':lab.pilot.mission.rush?'rush':'mission'):lab.pilot.ace?(cockpit.tactical?(lab.pilot.bound===fieldLimit?'compact':'rival'):'classic'):lab.pilot.duel?'duel':lab.pilot.arena?'field':'training';
   lab.pilot.verticalPose=pilotOptions.get('pose')!=='117';lab.pilot.fullMotion=cockpit.fullMotion;lab.pilot.actionPose=cockpit.actionPose;
   lab.pilot.dynamicPose=cockpit.dynamicPose;lab.pilot.poseMix=+cockpit.dynamicPose;
   lab.pilot.form={};lab.pilot.pose=rangePose(lab.pilot,0,0);
@@ -307,6 +311,9 @@ function pilotFocus(id){
  selectKite(p,id);cockpit.look=0;pilotFrame();
 }
 function pilotChange(action){
+ if(action==='sortieSwap'){
+  const course=$('pilotCourse');course.value=lab.pilot.titan?'skyway':'eclipse';course.dispatchEvent(new Event('change'));return;
+ }
  if(action==='intel'||action.startsWith('scan')){identifyWing(action);return}
  if(action==='formation'&&lab.pilot.mission?.wide&&lab.pilot.mission.brief){
   cockpit.mixed=!cockpit.mixed;
@@ -489,8 +496,8 @@ function setupPilot(){
  $('pilotCourse').onchange=e=>{
   if(!cockpit.active)return;
   let key=e.target.value;e.target.blur();
-  if(key==='skyway'||key==='rush'||key==='mission'||key==='missionDemo'){
-   if(key!=='missionDemo'){cockpit.wide=key==='skyway';cockpit.rush=cockpit.wide||key==='rush'}
+  if(key==='eclipse'||key==='skyway'||key==='rush'||key==='mission'||key==='missionDemo'){
+   if(key!=='missionDemo'){cockpit.eclipse=key==='eclipse';cockpit.wide=cockpit.eclipse||key==='skyway';cockpit.rush=cockpit.wide||key==='rush'}
    stopDemo();cockpit.demoMode='mission';cockpit.drill=cockpit.duel=true;
    cockpit.demo=key==='missionDemo';cockpit.demoTime=0;
    switchCourse(true);return;

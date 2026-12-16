@@ -217,7 +217,10 @@ function motionSound(ctx,master,reverb,noise){
    if(fresh('lastCue')){
     // Warn by ear as well as colour. The rising charge and short
     // descending slash have different contours from the paired bolts.
-    if(d.warning?.role===3){
+    if(d.warning?.kind==='quake'){
+     edge(screenTone,now,100,361,.34,1.14);
+     for(let i=0;i<3;i++)edge(radar,now+i*.39,333,665,.164,.173);
+    }else if(d.warning?.role===3||d.warning?.kind==='flare'){
      edge(screenTone,now,76,278,.31,.89);edge(splitTone,now,258,914,.12,.78);
     }else if(d.warning?.role===2){
      edge(splitTone,now,764,2820,.13,1.01);edge(hullTone,now+.38,1080,3700,.16,.63);
@@ -234,7 +237,9 @@ function motionSound(ctx,master,reverb,noise){
     }
    }
    if(fresh('lastLaunch')){
-    if(flight.mission?.flight?.rays.at(-1)?.birth===d.lastLaunch){
+    if(flight.titan?.lastWave===d.lastLaunch){
+     edge(screenTone,now,204,43,.77,.88);edge(fracture,now,1071,281,.54,.73);
+    }else if(flight.titan?.lastRay===d.lastLaunch||flight.mission?.flight?.rays.at(-1)?.birth===d.lastLaunch){
      edge(hullTone,now,3490,138,.59,.48);edge(splitTone,now,1590,520,.25,.36);
     }else if(flight.ace?.beam?.birth===d.lastLaunch){
      edge(hullTone,now,2870,246,.67,.75);edge(screenTone,now,255,60,.29,.61);
@@ -292,6 +297,34 @@ function motionSound(ctx,master,reverb,noise){
    }
    if(a.lastBlast!==lastDetonation&&flight.time-a.lastBlast<.12){
     lastDetonation=a.lastBlast;
+    const collapse=flight.titan?.fracture&&flight.titan.finish>=0;
+    if(collapse){
+     // Reserve the low register for the keel. Pan the individual rim
+     // fractures before it lands, then let loose metal tick over the tail.
+     const stage=flight.titan.stage;
+     if(stage===0){
+      edge(breach,now,1660,149,.43,.73);
+      edge(screenTone,now+.03,153,41,.62,.84);
+      edge(fracture,now+.085,4180,820,.37,.61);
+     }else if(stage<8){
+      edge(split[stage%2],now,1840-157*stage,119,.56,.75);
+      edge(shard,now+.053,1280-118*stage,372,.061,.33);
+     }else if(stage===8){
+      edge(screenTone,now,165,39,.73,1.19);
+      edge(rumble,now+.062,92,29,.95,2.55);
+      edge(split[0],now+.09,1320,61,.96,1.89);
+      edge(split[1],now+.16,2175,93,.78,1.76);
+      edge(fracture,now+.32,3950,830,.38,.58);
+     }else{
+      edge(split[1],now,860,120,.58,1.84);
+      edge(split[0],now+.29,1310,93,.66,1.5);
+      edge(shard,now+.16,1290,683,.083,.51);
+      edge(clang,now+.55,613,157,.12,.71);
+      edge(fracture,now+.92,2930,433,.22,.72);
+     }
+    }else if(flight.titan){
+     edge(screenTone,now,143,37,.49,.85);edge(breach,now,1820,125,.43,.71);
+    }
     const wing=flight.mission?.flight;
     if(wing&&flight.time-wing.burst<.12){
      edge(screenTone,now,172,38,.59,.81);edge(breach,now,1660,117,.59,.86);
@@ -304,8 +337,14 @@ function motionSound(ctx,master,reverb,noise){
      const note=740*2**([0,3,5,7,10,12][((a.beat||1)-1)%6]/12);
      edge(cascade,now+.025,note,note*1.004,.17,.185);
     }
-    edge(boom,now,134,37,rush?.84:1.1,rush?.42:.79);edge(debris,now,1270,107,rush?.68:.91,rush?.58:1.22);
-    edge(breach,now+.015,1090,103,.27,.31);
+    if(collapse){
+     const major=flight.titan.stage===8;
+     edge(boom,now,major?146:115,37,major?1.24:.78,major?.97:.68);
+     edge(debris,now,major?1530:957,99,major?1.14:.65,major?1.49:.82);
+    }else{
+     edge(boom,now,134,37,rush?.84:1.1,rush?.42:.79);edge(debris,now,1270,107,rush?.68:.91,rush?.58:1.22);
+     edge(breach,now+.015,1090,103,.27,.31);
+    }
     if(flight.ace&&fullBurst(flight)){
      edge(rumble,now+.109,94,32,.67,1.18);
      edge(split[0],now+.071,1870,147,.69,.81);

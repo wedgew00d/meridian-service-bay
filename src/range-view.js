@@ -120,7 +120,8 @@ function rangeCamera(p,film){
   // camera as the duel takes over. The orbit and input never change owners.
   cam.rotateX(.083*gaitEase((q+1.30)/.65)*(1-gaitEase((q-.59)/.72)));
  }
- if(p.mission)launchCamera(p);
+ if(p.titan)eclipseCamera(p);
+ else if(p.mission)launchCamera(p);
  cam.updateProjectionMatrix();uniforms.shotFocus.value=distance;dirty=true;
 }
 function queueQuick(){

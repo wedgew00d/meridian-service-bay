@@ -34,9 +34,10 @@ function drawDuel(p,add,fx){
   }
  }
  const w=d.warning;
+ if(p.titan)orreryFX(p,add,fx);
  if(p.mission?.flight&&!p.ace)drawWingFX(p,add,amount);
  if(p.ace)drawRival(p,add,fx);
- else if(w&&!w.role){
+ else if(w&&!w.role&&!p.titan){
   const q=dronePoint(p,w.id),u=gaitSat((t-w.birth)/cueSeconds),pulse=.82+.18*Math.sin(t*32);
   const a=w.aim||cockpitCenter(p),dx=a.x-q.x,dz=a.z-q.z,L=Math.hypot(dx,dz)||1;
   const col=w.cut?dim:red;
@@ -124,6 +125,17 @@ function syncDuelHUD(p,label){
  status.hidden=d.down>=0||(!ready&&d.shield===screenCap);
  if(!status.hidden)label('guardState',ready?'シールド全快':d.regen?'シールド回復中':(d.shield<=0?'シールド消失　':'回復まで　')+wait.toFixed(1)+' s');
  const cut=t-d.lastCut,stop=t-d.lastStop;
+ const surge=p.titan?.waves.find(v=>!v.hit);
+ const floor=!!p.titan&&!p.mission.result&&(!!surge||w?.kind==='quake');
+ cue.classList.toggle('floorAlert',floor);
+ if(floor){
+  cue.hidden=false;cue.classList.remove('safe');
+  const left=surge?Math.ceil(surge.last):0;
+  label('cueText',surge?'衝撃波 '+left+'m':'地表衝撃波');
+  label('cueTip',pilotPad.name?'× 跳躍':matchMedia('(pointer:coarse)').matches?'跳躍':'Space 跳躍');
+  cue.style.setProperty('--progress',String(surge?gaitSat(1-left/120):gaitSat((t-w.birth)/w.duration)));
+  return;
+ }
  cue.hidden=!!p.ace?.result||d.down>=0||(id<0&&cut>1.06&&stop>.8);
  if(cue.hidden)return;
  cue.classList.toggle('safe',id<0);
@@ -134,7 +146,7 @@ function syncDuelHUD(p,label){
   const bearing=arcDelta(Math.atan2(a.x-p.x,a.z-p.z)-p.camYaw);
   const side=Math.abs(bearing)<.56?'':Math.abs(bearing)>2.27?'背後 ':bearing>0?'左 ':'右 ';
   const ratio=warn?(t-w.birth)/(w.duration||cueSeconds):(t-shot.birth)/shot.duration;
-  label('cueText',side+(warn?(w.role?['','低空突入','狙撃警戒','一斉射'][w.role]:w.kind==='ray'?'照射警戒':w.kind==='slash'?'斬撃警戒':w.echo?'第二波':'捕捉中'):'誘導中'));
+  label('cueText',side+(warn?(w.role?['','低空突入','狙撃警戒','一斉射'][w.role]:w.kind==='flare'?'斉射警戒':w.kind==='ray'?'照射警戒':w.kind==='slash'?'斬撃警戒':w.echo?'第二波':'捕捉中'):'誘導中'));
   label('cueTip',pilotPad.name?'L1 ステップ':matchMedia('(pointer:coarse)').matches?'ステップ':'Z ステップ');
   cue.style.setProperty('--progress',String(warn?gaitSat(ratio):1-gaitSat(ratio)));
  }else{

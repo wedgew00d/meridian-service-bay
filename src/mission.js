@@ -42,15 +42,16 @@ function skyFlight(index){
 }
 const skyFlights=[0,1,2].map(skyFlight);
 function contactName(p,id){
+ if(p.titan)return orreryNames[id];
  const type=p.mission?.flight&&!p.ace?wingRoles[p.arena.units[id]?.role]:'KITE';
  return p.mission?(type||'KITE')+' '+String(1+p.mission.offset+id).padStart(2,'0'):kiteNames[id];
 }
-function openMission(p,brief=true,impact=true,rush=false,wide=false,structures=true,mixed=false){
+function openMission(p,brief=true,impact=true,rush=false,wide=false,structures=true,mixed=false,ingress=false){
  rush=rush||wide;
  const waves=wide?skyFlights:rush?rushFormations:formations;
  p.bound=wide?320:arenaLimit;p.depth=wide?480:arenaLimit;
  p.x=0;p.z=wide?386:76;p.autoFocus=true;
- p.mission={wide,rush,waves,nav:null,lookUntil:0,press:0,cruise:0,distance:0,
+ p.mission={wide,rush,ingress,waves,nav:null,lookUntil:0,press:0,cruise:0,distance:0,
   limit:wide?70:45,total:waves.reduce((n,g)=>n+g.length,0),offset:0,
   linkUntil:-1,linkStage:0,relays:0,pierced:0,spread:0,peak:0,
   phase:'sweep',brief,group:0,entry:0,deadline:0,opening:-1,
@@ -107,7 +108,12 @@ function sendFormation(p,index){
  if(index)retireFormation(p);
  m.phase=index?'reinforce':'sweep';m.entry=t;m.deadline=0;m.group=index;
  m.offset=m.kills;m.linkUntil=-1;
- const group=m.waves[index],points=arrival(p,group);
+ const group=m.waves[index];
+ // Offset every row by the same amount. A longer runway must not collapse
+ // the B-sector column or make the wings converge in the centre.
+ const lead=m.ingress?(m.wide?[98,108,116]:m.rush?[81,88,84]:[78,91,88])[index]:0;
+ const push=Math.max(0,lead-Math.min(...group.map(q=>q[0])));
+ const points=arrival(p,push?group.map(([a,b,y])=>[a+push,b,y]):group);
  m.nav=null;m.cruise=m.press=m.distance=0;
  a.units=group.map(([,,,cap])=>({...newKite(index),cap,hp:cap}));
  d.pilots=points.map((q,i)=>{
@@ -125,6 +131,18 @@ function sendFormation(p,index){
  });
  d.next=t+(index?.85:1.37);
  if(m.flight)assignWing(p);
+ if(m.ingress){
+  m.arrivalRange=Infinity;
+  for(const [i,r] of d.pilots.entries()){
+   const x=r.x-p.x,z=r.z-p.z,h=Math.hypot(x,z);
+   m.arrivalRange=Math.min(m.arrivalRange,h);
+   const wing=i%6,height=8+wing*1.6+Math.floor(i/6)%3*3;
+   r.y=Math.min(31,r.y+height);
+   const speed=(a.units[i].role===3?13:21)+wing*1.22;
+   r.vx=-x/h*speed;r.vz=-z/h*speed;r.vy=-4.8;
+   r.flyIn=.66+wing*.061+(i>=6?.21:0);
+  }
+ }
  if(p.autoFocus){selectKite(p,0,!index);p.farPick=kiteRange(p)>92}
 }
 // Entry uses the same clock as movement. The visible flight precedes the
@@ -192,6 +210,7 @@ function missionReport(p){
  return {time,rank:win?['C','B','A','S'][merits]:'—',health,cuts,kills:m.kills,best:m.best,win};
 }
 function missionTick(p){
+ if(p.titan)return orreryTick(p);
  const m=p.mission,a=p.arena,d=p.duel,t=p.time;
  if(m.wide){
   // A freely aimed shot needs a clear lane past the right arm. Slew only
@@ -261,6 +280,7 @@ function missionTick(p){
 }
 // A demo issues ordinary pilot commands only, and can be taken over mid-flight.
 function missionInput(p){
+ if(p.titan)return eclipseInput(p);
  const m=p.mission,d=p.duel,w=d.warning;
  if(m.result)return {};
  if(m.nav){
@@ -294,7 +314,7 @@ function missionInput(p){
 }
 function missionInfo(p){
  const m=p.mission;
- return m?{wide:m.wide,formation:m.flight?wingInfo(p):null,structures:p.site?{broken:p.site.broken,towers:p.site.towers,rams:p.site.rams,
+ return m?{wide:m.wide,titan:p.titan?{state:p.titan.state,fired:p.titan.fired,broken:p.titan.broken,leaps:p.titan.jumped,parts:p.arena.units.map(u=>u.hp),warning:p.duel.warning?.kind}:null,arrivalRange:m.arrivalRange,formation:m.flight?wingInfo(p):null,structures:p.site?{broken:p.site.broken,towers:p.site.towers,rams:p.site.rams,
   contact:p.site.wallHits,cover:p.site.blocked,last:p.site.events.at(-1)?.kind}:null,depth:(p.depth??p.bound)*2,station:m.nav?m.group+1:m.group,
   distance:m.distance,cruise:m.cruise,
   incoming:m.phase==='alarm'&&m.approach?{x:m.approach.x,y:m.approach.y,z:m.approach.z,brake:m.approach.age}:null,

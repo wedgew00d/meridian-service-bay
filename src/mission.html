@@ -204,11 +204,36 @@
 @media(max-width:515px){#sortieMenu:has(#inspectWing:not([hidden])) header strong{font-size:1.1em;letter-spacing:.08em}#sortieMenu:has(#inspectWing:not([hidden])) header strong:before{display:none}}
 @media(max-width:360px){#sortieMenu:has(#inspectWing:not([hidden])) header strong{display:none}}
 @media(max-height:490px){#sortieMenu.identifying #intelCard{margin-top:4vh;width:42vw}#sortieMenu #intelName{font-size:6vw}#sortieMenu .intelData{margin:.8em 0}#sortieMenu #intelRoster{margin-top:.9em}}
+#cockpit #sortieMenu #sortieSwap{border-color:#ffc7758a;color:#ffd393}
+#cockpit.eclipse #sortieMenu{--accent:#ffce84}
+#cockpit.eclipse #sortieMenu .opPlan{max-width:32em}
+#cockpit.eclipse #sortieMenu .launch button:first-child{background:#ffd28c;border-color:#ffd28c}
+#cockpit.squad.eclipse #aceHud i{height:6px}
+#cockpit.squad.eclipse #aceHud #aceSH{color:#ff667e}
+#cockpit.squad.eclipse #aceHud #aceHP{color:#d5a2ff}
+#cockpit.squad.eclipse #aceHud #aceEN{color:#ffbf5e}
+#cockpit.squad.eclipse #aceHud.sealed #aceEN{color:#7e93a8}
+#cockpit.squad.eclipse #aceHud.sealed #aceEN:before{background:repeating-linear-gradient(115deg,currentColor 0 4px,transparent 4px 6px)}
+#cockpit.eclipse #kiteScope #kiteName{color:var(--unit);display:block}
+#cockpit.eclipse #kiteScope .readout:after{background:var(--unit)}
+#cockpit.eclipse #cueBand.floorAlert{border-color:#ffb458;color:#ffd692;background:#321e0dde}
+#cockpit.eclipse #sortieCall{top:26%;font-size:clamp(10px,1vw,14px);color:#ffce86}
+#cockpit.eclipse #sortieCall strong{font-size:1.3em}
+@media(max-width:580px){#sortieMenu footer:has(#sortieSwap:not([hidden])) #briefSize{display:none}}
+@media(max-width:430px){
+ #cockpit #sortieMenu footer:has(#formation:not([hidden])){gap:4px}
+ #cockpit #sortieMenu footer:has(#formation:not([hidden])) i{display:none}
+ #cockpit #sortieMenu footer:has(#formation:not([hidden])) button{flex:1;min-width:0;padding:.5em .1em;letter-spacing:0}
+}
+@media(max-height:610px) and (orientation:portrait){
+ #sortieMenu:has(#sortieSwap:not([hidden])) #sortieHelp{visibility:hidden}
+}
+@media(max-height:480px) and (orientation:landscape){#cockpit.eclipse #sortieCall{top:36%}#cockpit.eclipse #sortieCall span{display:none}}
 </style>
 <section id="sortieMenu" hidden aria-label="実戦ミッション">
  <header>
   <svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg>
-  <strong>MERIDIAN</strong><small>v1.29.0</small>
+  <strong>MERIDIAN</strong><small>v1.30.1</small>
   <div class="commands"><button id="inspectWing" data-action="intel" hidden title="敵機識別　F">敵機識別</button><button id="sortieSound" data-action="sound">音声 OFF</button>
    <label class="pick">モード選択<select id="sortieSelect" aria-label="別のモードを選ぶ"><option value="" disabled selected>モード選択</option></select></label>
   </div>
@@ -245,6 +270,13 @@
     <path d="M30 14L34 18L30 22L26 18ZM48 22L52 26L48 30L44 26ZM66 14L70 18L66 22L62 18Z" fill="#ffae74"/>
     <path d="M31 25L41 42M48 34V46M65 25L55 42" stroke="#ffae74" stroke-dasharray="3 3"/>
    </svg>
+   <svg id="planOrbit" viewBox="0 0 96 80" fill="none" aria-hidden="true">
+    <g stroke="#ffd08b"><circle cx="48" cy="35" r="26" opacity=".55"/><circle cx="48" cy="35" r="19" stroke-dasharray="2 5"/><path d="M24 43L48 35 72 43M48 9V3M48 67v-7"/><circle cx="48" cy="35" r="9"/></g>
+    <circle cx="16" cy="45" r="11" stroke="#ff6685"/><circle cx="80" cy="45" r="11" stroke="#d69aff"/>
+    <circle cx="16" cy="45" r="4" fill="#ff6685"/><circle cx="80" cy="45" r="4" fill="#d69aff"/>
+    <path d="M48 29l5 6-5 6-5-6Z" fill="#ffc775"/>
+   </svg>
+   <p id="orbitPlan" hidden>超大型機 <b>ORRERY</b> を撃破せよ。<br>両翼を破壊し、中央のコアを狙え。<br>地表を走る衝撃波は<b>ジャンプで回避</b>。</p>
    <p id="skyPlan" hidden>全3区画、<b>24 → 24 → 48機</b> を掃討せよ。<br><span id="skyTip">区画間は前進を続けると高速巡航に移る。</span></p>
    <p id="rushPlan" hidden>第七甲板に <b>KITE 18機</b> が進入。<br>連動射撃で散らし、照射で編隊を貫け。</p>
    <p id="classicPlan">第七甲板に敵編隊が接近中。<br>増援を含む <b>KITE 9機</b> を迎撃し、甲板を守れ。</p>
@@ -257,13 +289,13 @@
   <div class="op" id="debriefCode"></div><h1 id="debriefTitle"></h1>
   <div class="tally">
    <div class="rank">RANK<b id="finalRank"></b></div>
-   <dl><dt id="defeatedLabel">KITE 撃破</dt><dd id="finalKills"></dd><dt>CARMINE</dt><dd id="finalAce"></dd><dt>作戦時間</dt><dd id="finalTime"></dd><dt>残り HP</dt><dd id="finalHealth"></dd><dt>誘導切断</dt><dd id="finalCuts"></dd><dt>最大連続撃破</dt><dd id="finalChain"></dd></dl>
+   <dl><dt id="defeatedLabel">KITE 撃破</dt><dd id="finalKills"></dd><dt id="resultEnemy">CARMINE</dt><dd id="finalAce"></dd><dt>作戦時間</dt><dd id="finalTime"></dd><dt>残り HP</dt><dd id="finalHealth"></dd><dt>誘導切断</dt><dd id="finalCuts"></dd><dt id="chainLabel">最大連続撃破</dt><dd id="finalChain"></dd></dl>
   </div>
   <div class="tip" id="rankNote"></div>
   <div class="launch"><button id="sortieAgain" data-action="retry">再出撃 <kbd id="retryKey">R</kbd></button>
    <button data-action="brief" id="sortieBack">作戦概要へ</button></div>
  </article>
- <footer><span id="sortieDeck">MERIDIAN　 /　 DECK 07</span><button id="switchApron" type="button" hidden data-action="apron" title="甲板の新旧を切り替える　0">甲板　暁</button><button id="formation" type="button" data-action="formation" title="混成編隊とKITE単独を切り替える" hidden>敵　混成</button><button id="facilities" type="button" hidden data-action="facilities" aria-pressed="true" title="防護柵と冷却塔の有無を切り替える">設備　ON</button><i></i><strong id="briefSize">320 × 320 M</strong><i></i><b>AT–12 S</b></footer>
+ <footer><button id="sortieSwap" data-action="sortieSwap" hidden>作戦 03 へ</button><span id="sortieDeck">MERIDIAN　 /　 DECK 07</span><button id="switchApron" type="button" hidden data-action="apron" title="甲板の新旧を切り替える　0">甲板　暁</button><button id="formation" type="button" data-action="formation" title="混成編隊とKITE単独を切り替える" hidden>敵　混成</button><button id="facilities" type="button" hidden data-action="facilities" aria-pressed="true" title="防護柵と冷却塔の有無を切り替える">設備　ON</button><i></i><strong id="briefSize">320 × 320 M</strong><i></i><b>AT–12 S</b></footer>
 </section>
 <div id="skyGuide" hidden>
  <div class="destination"><b id="skyWaypoint"></b><span id="skyDrive"></span></div>

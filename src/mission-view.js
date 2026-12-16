@@ -3,7 +3,9 @@ function missionMenu(p){return !!(p?.mission?.brief||p?.mission?.report)}
 // still leave the first draw, texture upload and driver specialisation to the
 // intrusion frame. Reuse the live buffers, with no changes to scene visibility.
 function prepareSortie(deck){
- if(deck.prepared)return;
+ // SKYWAY can be the first sortie on a direct link. Warm the extra debris
+ // materials when the player subsequently enters ECLIPSE for the first time.
+ if(deck.prepared&&deck.warmedBoss===deck.orrery)return;
  deck.rival??=buildRival(deck.horizon);
  deck.rival.root.visible=false;
  const stage=new T.Scene(),materials=new Set();
@@ -31,7 +33,7 @@ function prepareSortie(deck){
    renderer.setRenderTarget(probe);
    renderer.render(stage,eye);
   }
-  deck.prepared=true;
+  deck.prepared=true;deck.warmedBoss=deck.orrery;
  }finally{
   renderer.setRenderTarget(previous);
   probe.dispose();
@@ -80,7 +82,8 @@ function launchCamera(p){
 }
 function syncMissionHUD(p,label){
  const m=p.mission,root=$('cockpit'),card=$('sortieMenu'),flash=$('sortieCall');
- const menu=missionMenu(p),mob=m&&!p.ace;
+ const menu=missionMenu(p),mob=m&&!p.ace,boss=!!p.titan;
+ root.classList.toggle('eclipse',boss);
  root.classList.toggle('briefing',menu);
  root.classList.toggle('squad',!!mob);
  root.classList.toggle('rush',!!m?.rush);
@@ -118,25 +121,29 @@ function syncMissionHUD(p,label){
  card.hidden=!menu;flash.hidden=true;
  if(!m)return;
  if(menu){
-  const r=m.report,title=m.wide?'暁の回廊':m.rush?'閃光の掃討戦':'薄明の迎撃線';
-  label('briefCode',m.flight?'MISSION　03　 /　 MIXED FLIGHT':m.wide?'MISSION　03　 /　 LONG RANGE':m.rush?'MISSION　02　 /　 SWEEP':'MISSION　01　 /　 ORBITAL DEFENSE');
-  label('briefTitle',m.wide?'SKYWAY':m.rush?'RIPTIDE':'BREAKWATER');
+  const r=m.report,title=boss?'環蝕':m.wide?'暁の回廊':m.rush?'閃光の掃討戦':'薄明の迎撃線';
+  label('briefCode',boss?'MISSION　04　 /　 ORBITAL SIEGE':m.flight?'MISSION　03　 /　 MIXED FLIGHT':m.wide?'MISSION　03　 /　 LONG RANGE':m.rush?'MISSION　02　 /　 SWEEP':'MISSION　01　 /　 ORBITAL DEFENSE');
+  label('briefTitle',boss?'ECLIPSE':m.wide?'SKYWAY':m.rush?'RIPTIDE':'BREAKWATER');
   label('briefName',title);
-  $('switchApron').hidden=!m.wide;$('sortieDeck').hidden=m.wide;
+  $('sortieSwap').hidden=!m.wide||!!r;
+  label('sortieSwap',boss?'作戦 03　暁の回廊へ':'作戦 04 へ');
+  label('resultEnemy',boss?'ORRERY':'CARMINE');label('chainLabel',boss?'衝撃波回避':'最大連続撃破');
+  $('orbitPlan').hidden=!boss;$('planOrbit').style.display=boss?'':'none';
+  $('switchApron').hidden=!m.wide||boss;$('sortieDeck').hidden=m.wide;
   $('switchApron').setAttribute('aria-pressed',String(cockpit.dawn));
   label('switchApron',cockpit.dawn?'甲板　暁　⇄':'甲板　旧　⇄');
-  $('formation').hidden=!m.wide||!!r;
+  $('formation').hidden=!m.wide||!!r||boss;
   $('formation').setAttribute('aria-pressed',String(!!m.flight));
   label('formation',m.flight?'敵　混成':'敵　KITE');
-  label('defeatedLabel',m.flight?'編隊撃破':'KITE 撃破');
-  $('facilities').hidden=!m.wide||!!r;
+  label('defeatedLabel',boss?'部位破壊':m.flight?'編隊撃破':'KITE 撃破');
+  $('facilities').hidden=!m.wide||!!r||boss;
   $('facilities').setAttribute('aria-pressed',String(!!p.site));
   label('facilities',p.site?'設備　ON':'設備　OFF');
   label('skyTip',m.flight?'白い指揮機を撃破し、護衛を巻き込め。':p.site?'橙の柵はブーストで突破。青い塔は遮蔽に使える。':'区画間は前進を続けると高速巡航に移る。');
-  label('briefSize',r&&m.flight?'指揮機 '+m.flight.destroyed+' / 4　連鎖誘爆 '+m.flight.chained:m.wide?'640 × 960 M':'320 × 320 M');
-  $('skyPlan').hidden=!m.wide;
-  $('planSky').style.display=m.wide?'':'none';$('planShort').style.display=m.wide?'none':'';
-  $('rushPlan').hidden=!m.rush||m.wide;$('classicPlan').hidden=m.rush;
+  label('briefSize',boss?'ORRERY　/　SOL ＋ LUNA':r&&m.flight?'指揮機 '+m.flight.destroyed+' / 4　連鎖誘爆 '+m.flight.chained:m.wide?'640 × 960 M':'320 × 320 M');
+  $('skyPlan').hidden=!m.wide||boss;
+  $('planSky').style.display=m.wide&&!boss?'':'none';$('planShort').style.display=m.wide?'none':'';
+  $('rushPlan').hidden=!m.rush||m.wide;$('classicPlan').hidden=m.rush||boss;
   $('extraWing').style.display=m.rush?'':'none';
   const viewing=!!m.scan&&m.brief;
   card.classList.toggle('identifying',viewing);
@@ -168,7 +175,7 @@ function syncMissionHUD(p,label){
    label('finalRank',r.rank);
    label('finalTime',r.time.toFixed(2)+' s');
    label('finalKills',r.kills+' / '+m.total);
-   label('finalAce',r.win?'撃破':p.ace?'健在':'未遭遇');
+   label('finalAce',r.win?'撃破':boss||p.ace?'健在':'未遭遇');
    label('finalHealth',r.health+' / 120');
    label('finalCuts',String(r.cuts));
    label('finalChain',String(r.best));
@@ -183,6 +190,23 @@ function syncMissionHUD(p,label){
   const bar=$('aceHud');
   bar.hidden=false;
   bar.classList.remove('opening','overdrive');
+  bar.classList.toggle('sealed',boss&&p.titan.broken<2);
+  if(boss){
+   const h=p.titan,open=h.broken===2,parts=p.arena.units;
+   const tone=['#ff8392','#d9a9ff','#ffcc72'][p.focus]||'#ffcc72';
+   $('kiteScope').style.setProperty('--unit',tone);
+   label('aceCall','ORRERY');
+   label('aceState',m.result?m.result==='win'?'撃破':'作戦失敗':open?'コア露出':'両翼　'+h.broken+' / 2');
+   for(const [j,id] of ['aceSH','aceHP','aceEN'].entries())$(id).style.setProperty('--level',parts[j].hp/parts[j].cap);
+   const age=p.time-m.last;
+   if(h.broken&&age<1.48&&!m.result){
+    flash.hidden=false;flash.classList.remove('warning','arrival');flash.style.opacity=gaitEase((1.48-age)/.32);
+    flash.style.setProperty('--progress',String(age/1.48));
+    label('sortieNotice',open?'CORE EXPOSED':(h.fallen[0]?'SOL':'LUNA')+'　/　BREAK');
+    label('sortieMsg',open?'中央のコアを撃破せよ':h.fallen[0]?'斉射停止　／　残る紫の翼を狙え':'照射停止　／　残る赤の翼を狙え');
+   }
+   return;
+  }
   label('aceCall',transit?'SECTOR '+('BC'[m.group]):m.phase==='alarm'?(m.approach?'CARMINE':'UNKNOWN'):(m.flight?'撃破　':'KITE　')+String(m.kills).padStart(2,'0')+' / '+total);
   label('aceState',m.phase==='alarm'?'急速接近':m.wide?transit?'光柱へ向かえ':m.phase==='inbound'?'区画制圧':'ABC'[m.group]+' 区　残 '+p.arena.units.filter(u=>!u.dead).length:m.phase==='inbound'?'増援接近':'第 '+(m.group+1)+' 波　 '+p.time.toFixed(1)+' s');
   for(let j=0;j<3;j++){

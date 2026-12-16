@@ -72,7 +72,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck light plume air finish optics service propulsion skyway facilities range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival obstacles flights mission kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view mission-view range-view squadron kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
+           'illumination deck light plume air finish optics service propulsion skyway facilities range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival obstacles flights mission eclipse kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view mission-view range-view squadron orrery-break orrery-view kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -114,7 +114,7 @@ air_stills = [(0, '交差', 'AT–12 S　一騎打ち　／　空中での斬り
 def flight_gallery(directory, stills, subject):
     lab_tiles = []
     for i, (frame, label, caption) in enumerate(stills, 1):
-        src = image(P(f'media/{directory}/{frame:03d}.webp'))
+        src = image(P(f'media/{directory}/{frame:03d}.webp') if isinstance(frame,int) else P(frame))
         checked = ' checked' if i == 1 else ''
         lab_tiles.append(
             f'<input type="radio" id="cut{i}" name="still" aria-label="{caption}"{checked}>'
@@ -128,19 +128,19 @@ def flight_gallery(directory, stills, subject):
     return lab_body
 
 
-sky_stills = [(0, '出撃', 'Ａ区　／　４機種の混成編隊と交戦'),
-              (1, '指揮', 'WARDEN　／　白い装甲が開き、コアが露出する'),
-              (2, '強襲', 'SWIFT　／　赤い翼で低空を横切る'),
-              (3, '狙撃', 'IRIS　／　高所から紫の射線を引く'),
-              (4, '誘爆', 'Ａ区　／　指揮機の爆発が護衛に伝わる'),
-              (5, '回避', 'Ｂ区　／　ステップで紫の光をかわす'),
-              (6, '掃討', 'Ｃ区　／　指揮機２機を含む48機と交戦')]
-lab_body = flight_gallery('skyway-1290', sky_stills, '作戦 03')
+eclipse_stills = [(0, '遭遇', '環蝕　／　超大型機 ORRERY と交戦'),
+                  (1, '照射', 'LUNA　／　紫の光を横にかわす'),
+                  (2, '破壊', 'SOL　／　赤い翼を破壊し、斉射を止める'),
+                  (3, '跳躍', '衝撃波　／　甲板を走る光の環を跳び越す'),
+                  (4, '露出', 'CORE　／　両翼を破壊し、中央に照準を移す'),
+                  (5, '回避', '反撃　／　コアが放つ三方向の光をかわす'),
+                  ('media/eclipse-1301/impact.webp', '撃破', '撃破　／　主環が砕け、墜落の衝撃が甲板を走る')]
+lab_body = flight_gallery('eclipse-1300', eclipse_stills, '作戦 04')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.29.0', 'AT-12 FLIGHT DECK · v1.29.0', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.30.1', 'AT-12 FLIGHT DECK · v1.30.1', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
-assert sky_stills[0][2] in motion
+assert eclipse_stills[0][2] in motion
 output('motion.html', motion)
 replay = motion.replace('data-lab="1"', 'data-lab="1" data-beam-demo="1"', 1)
 replay = replay.replace(lab_body, flight_gallery('air', air_stills, '一騎打ち'), 1)

@@ -8,7 +8,7 @@ with sync_playwright() as pw:
  p=b.new_page(viewport={'width':w,'height':h})
  errors=[];p.on('pageerror',lambda e:errors.append(str(e)));p.on('console',lambda m:errors.append(m.text[:720]) if m.type=='error' else None)
  p.set_default_timeout(120000);js=p.evaluate
- p.goto(P('motion.html').resolve().as_uri()+'?test=1&course=skyway'+os.getenv('OPTS',''))
+ p.goto(P(os.getenv('APP','motion.html')).resolve().as_uri()+'?test=1&course=skyway'+os.getenv('OPTS',''))
  js("""()=>{let q=document.querySelector('#quality');q.value='hi';q.onchange();meridian.pilot.enter()}""")
  if os.environ.get('MENU'):
   js("pilotStep(.02);pilotRender()");p.wait_for_timeout(650);p.screenshot(path=str(out/'menu.jpg'),quality=92)

@@ -30,6 +30,7 @@ function throwPoint(d,t){
  return {x:d.x+d.dx*r,y,z:d.z+d.dz*r,bank:d.bank};
 }
 function drillPoint(p,id,t){
+ if(p.titan)return rivalPoint(p,id,t);
  if(p.ace)return id===0?rivalCentre(p,t):kiteAt(id,t);
  const u=p.arena.units[id];
  if(u.dead)return throwPoint(u.dead,Math.min(t,u.dead.blast));
@@ -53,6 +54,7 @@ function drillEvent(a,kind,t,id,q,seed){
 // Single contact path. HIT statistics still report base power; only the
 // current life receives the reward for a heavy follow-up during BREAK.
 function strikeKite(p,id,kind,power,side=1){
+ if(p.titan)return strikeOrrery(p,id,kind,power);
  if(p.ace)return strikeRival(p,kind,power,side);
  const a=p.arena,u=a.units[id],t=p.time;
  if(u.dead)return;

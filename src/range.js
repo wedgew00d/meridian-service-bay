@@ -219,7 +219,7 @@ function dronePoint(p,id,time=p.time){
  if(p.cpu)return p.cpu.mark;
  if(p.ace&&id===0)return rivalCentre(p,time);
  const a=p.arena?drillPoint(p,id,time):kiteAt(id,kiteClock(p,id,time));
- if(p.arena?.units[id].dead)return a;
+ if(p.titan||p.arena?.units[id].dead)return a;
  if(id!==p.focus&&id!==p.combat.blade?.target){
   const x=a.x-p.x,z=a.z-p.z,r=Math.hypot(x,z);
   const dot=(Math.sin(p.yaw)*x+Math.cos(p.yaw)*z)/(r||1);
@@ -351,6 +351,7 @@ function moveInField(p,target,dt){
   p[key]=Math.sign(p[key])*Math.min(safe,Math.abs(p[key]));
   p[axis]=Math.max(-limit,Math.min(limit,p[axis]+p[key]*dt));
  }
+ if(p.titan)orreryClearance(p);
  if(p.site)siteMove(p,sx,sz);
  p.v=Math.hypot(p.vx,p.vz);
 }
@@ -668,7 +669,7 @@ function resolvePulses(p,i,dt){
    if(!kiteLive(p,id))continue;
    const q=dronePoint(p,id);
    const x=b.x-q.x,y=(b.y-q.y)*1.32,z=b.z-q.z;
-   const A=dx*dx+dy*dy*1.32*1.32+dz*dz,B=x*dx+y*dy*1.32+z*dz,C=x*x+y*y+z*z-(p.arena?.units[id]?.role===3?6.35:3.18)**2;
+   const A=dx*dx+dy*dy*1.32*1.32+dz*dz,B=x*dx+y*dy*1.32+z*dz,C=x*x+y*y+z*z-(p.titan?5.6:p.arena?.units[id]?.role===3?6.35:3.18)**2;
    const disc=B*B-A*C;
    if(disc<0)continue;
    const t=C<=0?0:(-B-Math.sqrt(disc))/A;
@@ -859,12 +860,12 @@ function rangeTick(p,i){
  const dt=rangeStep,priorCenter=p.duel?cockpitCenter(p):null;
  if(p.mission?.report)return;
  if(p.ace?.result&&p.time-p.ace.finish>(fullBurst(p)?2.86:1.85))return;
- if(p.duel?.down>=0||p.ace?.result)i={};
+ if(p.duel?.down>=0||p.ace?.result||p.titan&&p.mission.result)i={};
  p.time+=dt;p.footAge+=dt;p.land+=dt;p.jetCool-=dt;p.jumpBuffer-=dt;p.jetBuffer-=dt;
  p.quickAge+=dt;p.refill-=dt;p.airJet+=dt;p.boostAge+=dt;p.jumpAge+=dt;p.smokeClock-=dt;
  p.history=p.history.filter(e=>p.time-e.birth<e.life);
  while(p.combat.ribbon.length&&p.time-p.combat.ribbon[0].t>.235)p.combat.ribbon.shift();
- if(p.arena&&!p.ace)tickDrill(p,dt);
+ if(p.arena&&!p.ace&&!p.titan)tickDrill(p,dt);
  if(p.duel)moveRivals(p,dt);
  if(p.autoFocus&&i.assist!==false)assistKite(p,dt);
  const yaw0=p.yaw;
@@ -1568,7 +1569,7 @@ function rangePose(p,dt,omega){
 }
 function rangeAdvance(p,input,dt){
  if(p.mission&&(p.mission.brief||p.mission.report))return p.pose;
- if(p.duel?.down>=0||p.ace?.result)input={};
+ if(p.duel?.down>=0||p.ace?.result||p.titan&&p.mission.result)input={};
  if(input.focus!==undefined)selectKite(p,input.focus,input.snap);
  if(input.jump)p.jumpBuffer=.26;
  attackEdge(p,input);

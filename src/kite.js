@@ -137,6 +137,20 @@ function buildKites(horizon,material){
 }
 function flyKites(p){
  const deck=cockpit.yard;
+ deck.orrery?.sync(p);
+ if(p.titan){
+  if(deck.rival)deck.rival.root.visible=false;
+  for(const [i,hull] of deck.kites.entries()){
+   hull.visible=false;
+   if(i>=kiteLights)continue;
+   const q=p.duel.pilots[i];
+   if(q)hull.position.set(q.x,q.y,q.z);
+   deck.beacons[i].set(q?.x||0,q?.z||0,kiteLive(p,i)?1:-1);
+   deck.kites.heat[i].set(0,0,0,0);
+   uniforms.kiteSpots.value[i]=deck.beacons[i];uniforms.kiteHeat.value[i]=deck.kites.heat[i];
+  }
+  deck.kites.wrecks(p);return;
+ }
  if(p.ace||p.mission?.phase==='alarm'&&p.mission.approach){
   deck.rival??=buildRival(deck.horizon);
   deck.rival.sync(p);
@@ -204,13 +218,13 @@ function projectKites(p){
   ghost.uniforms.sight.value=fade;
   hull.material=fade<.999?ghost:opaque;
   for(const part of hull.children)part.material=hull.material;
-  hull.visible=!p.ace&&id<contactCount(p)&&fade>.001&&!p.arena?.units[id]?.dead?.burst;
+  hull.visible=!p.titan&&!p.ace&&id<contactCount(p)&&fade>.001&&!p.arena?.units[id]?.dead?.burst;
   q.applyMatrix4(cam.projectionMatrix);
   const x=depth>0?(1+q.x)*innerWidth/2:innerWidth*(.5+.52*dir);
   const y=depth>0?(1-q.y)*innerHeight/2:innerHeight*.44;
   const scale=focal/Math.max(1,depth);
   const role=p.arena?.units[id]?.role||0;
-  const w=Math.min(innerWidth*.24,[4.75,5.68,3.6,9.6][role]*scale+15),h=Math.min(innerHeight*.24,(p.ace?6.4:[2.6,2.1,5.8,5.2][role])*scale+16);
+  const w=Math.min(innerWidth*.24,(p.titan?9:[4.75,5.68,3.6,9.6][role])*scale+15),h=Math.min(innerHeight*.24,(p.ace?6.4:p.titan?8.8:[2.6,2.1,5.8,5.2][role])*scale+16);
   const visible=!p.ace?.result&&fade>.55&&kiteLive(p,id)&&depth>1&&x>=0&&x<innerWidth&&y>=0&&y<innerHeight;
   return {id,x,y,depth,dir,scale,w,h,visible};
  });
@@ -278,7 +292,7 @@ function syncKiteHUD(p){
  const {depth,dir,x:left,y:top,scale}=cockpit.spots[p.focus];
  const u=p.arena?.units[p.focus],role=u?.role||0;
  if(scope.dataset.kind!==String(role))scope.dataset.kind=String(role);
- const size=Math.max(56,Math.min(innerHeight*.48,innerWidth*.42,scale*(p.ace?18.5:role===3?24:role===2?16:14.2)));
+ const size=Math.max(56,Math.min(innerHeight*.48,innerWidth*.42,scale*(p.ace?18.5:p.titan?20.1:role===3?24:role===2?16:14.2)));
  const edge=depth<=0||left<size*.45||left>innerWidth-size*.45||top<38||top>innerHeight-40;
  scope.classList.toggle('edge',edge);
  scope.classList.toggle('tight',!!p.ace&&(top-size*.5<136||innerHeight<420));
@@ -303,6 +317,10 @@ function syncDrillHUD(p){
  const broken=u&&p.time<u.until;
  const write=(name,s)=>{const el=$(name);if(el.textContent!==s)el.textContent=s};
  syncRivalHUD(p,write);
+ if(p.titan){
+  $('integrity').hidden=note.hidden=true;scope.classList.remove('broken');
+  write('drillScore','ORRERY');return;
+ }
  if(p.ace){
   $('integrity').hidden=note.hidden=true;
   scope.classList.toggle('broken',p.ace.breakUntil>p.time);

@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  const gl=WebGL2RenderingContext.prototype, link=gl.linkProgram;
  gl.linkProgram=function(program){window.links++;return link.call(this,program)};""")
  js=p.evaluate
- p.goto(Path(os.getenv('APP','motion.html')).resolve().as_uri()+'?test=1&openExternalBrowser=1')
+ p.goto(Path(os.getenv('APP','motion.html')).resolve().as_uri()+'?test=1&openExternalBrowser=1&course=skyway')
  js('meridian.pilot.enter()')
  def step(t=0):return js('t=>pilotStep(t)',t)
  assert step()['mission']['formation']['roles'].count('WARDEN')==1
@@ -35,7 +35,7 @@ with sync_playwright() as pw:
  pad([2]);pad([]);assert p.locator('#sortieBrief').is_visible()
  p.tap('#sortieWatch')
  elapsed=0
- for t,phase in [(1,'sweep'),(3.4,'sweep'),(9.8,'transit'),(15.3,'reinforce'),(27,'reinforce'),(31.7,'reinforce'),(41.5,'alarm'),(44,'boss'),(58,'clear')]:
+ for t,phase in [(1,'sweep'),(3.4,'sweep'),(9.8,'transit'),(15.3,'reinforce'),(27.25,'reinforce'),(34.3,'reinforce'),(42.1,'alarm'),(45,'boss'),(60,'clear')]:
   a=step(t-elapsed);elapsed=t
   m=a['mission'];f=m['formation']
   js('pilotRender()')
@@ -46,11 +46,11 @@ with sync_playwright() as pw:
    assert p.locator('#kiteName').is_visible() and p.inner_text('#kiteName')=='CORE ×2'
   if t==3.4:assert f['overloads']>0 and m['structures']['rams']>0
   if t==15.3:assert m['pierced']>0
-  if t==27:
+  if t==27.25:
    assert m['live']==48 and f['roles'].count('WARDEN')==2
    links=js('window.links')
-  if t==31.7:assert f['overloads']>=4
-  if t==44:assert links==js('window.links') and a['rival']
+  if t==34.3:assert f['overloads']>=4
+  if t==45:assert links==js('window.links') and a['rival']
  assert m['report']['rank']=='S' and m['kills']==96 and f['destroyed']==4 and m['best']==48
  p.tap('#sortieAgain')
  a=step();m=a['mission'];f=m['formation']

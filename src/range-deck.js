@@ -344,5 +344,5 @@ function buildRange(){
   }else uniforms.navGate.value.z=0;
   uniforms.apronEdge.value=bound;uniforms.apronSignal.value=signal;
  }
- return {yard,horizon,resize,floor,sky,facilities,kites:buildKites(horizon,material),beacons,pulses:makePulses(horizon)};
+ return {yard,horizon,resize,makeOrrery:()=>buildOrrery(horizon,material),floor,sky,facilities,kites:buildKites(horizon,material),beacons,pulses:makePulses(horizon)};
 }

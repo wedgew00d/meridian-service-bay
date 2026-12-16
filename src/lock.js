@@ -10,7 +10,7 @@ function kiteAt(id,t){
  if(id===1)return {x:42+14*Math.sin(.55*t),z:-19+21*Math.cos(.55*t),y:9+3.7*Math.sin(.85*t+.61),bank:.24*Math.cos(.55*t)};
  return {x:-47-14*Math.cos(.68*t),z:-12+19*Math.sin(.51*t),y:10+4.4*Math.cos(.92*t),bank:-.26*Math.sin(.68*t)};
 }
-function kiteLive(p,id){return id>=0&&id<contactCount(p)&&!p.arena?.units[id].dead}
+function kiteLive(p,id){return id>=0&&id<contactCount(p)&&!p.arena?.units[id].dead&&(!p.titan||id!==2||p.titan.broken===2)}
 function kiteGuide(p,id){return p.cpu?p.cpu.mark:p.arena?drillPoint(p,id,p.time):kiteAt(id,p.time)}
 function nextKite(p,id){
  for(let n=1;n<=contactCount(p);n++){
@@ -121,6 +121,7 @@ function kiteDirection(p,sign){
 // cannot steal a valid lock. Use separate loss and reacquisition thresholds.
 function assistKite(p,dt){
  if(p.arena?.transfer>=0||p.mission?.deadline)return;
+ if(p.titan){if(p.focus<0&&!p.mission.result)selectKite(p,nearestKite(p));return}
  if(p.focus>=0){
   const far=kiteRange(p)>(p.mission?.wide?144:92);
   if(!far)p.farPick=false;

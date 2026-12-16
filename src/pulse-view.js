@@ -78,6 +78,15 @@ function makePulses(parent){
     }else if(mode<1.5){
      a=exp(-6.*r*r)+.14*exp(-36.*abs(q.y)-4.*abs(q.x));
      core=exp(-40.*r*r);
+    }else if(mode>=50.){
+     float u=mode-50.,phi=atan(q.y,q.x);
+     float d=.83-r,aa=max(.001,fwidth(r)*.67);
+     float width=.003+.031/(1.+u*7.);
+     float ridge=1.-smoothstep(width,width+aa,abs(d));
+     float wake=smoothstep(.0,.01,d)*exp(-max(0.,d)*21.);
+     float crests=pow(max(0.,.5+.5*cos(phi*79.+sin(18.*phi)*2.-u*7.+d*36.)),2.);
+     a=.89*ridge+exp(-abs(d)*47.)*.74+wake*(.41+.73*crests);
+     core=ridge*.88;
     }else if(mode>=40.){
      float t=mode-40.,phi=atan(q.y,q.x);
      float chop=sin(phi*9.+t*4.)*.61+cos(phi*15.-t*6.)*.39;
