@@ -23,6 +23,15 @@ const streetShader=`
 uniform sampler2D streetDepth;
 uniform mat4 streetVP;
 uniform float streetEye;
+uniform vec4 streetFire[3];
+vec3 fireBounce(vec3 W){
+ vec3 light=vec3(0.);
+ for(int i=0;i<3;i++){
+  vec4 s=streetFire[i];vec3 v=W-s.xyz;
+  light+=vec3(1.38,.316,.039)*s.w/(1.+.021*dot(v,v));
+ }
+ return light;
+}
 float streetSun(vec3 p,vec3 n){
  vec3 uv=(streetVP*vec4(p+n*.39,1.)).xyz*.5+.5;
  if(any(greaterThan(abs(uv.xy-.5),vec2(.498))))return 1.;
@@ -171,7 +180,7 @@ void main(){
  }
  float rim=max(abs(p.x)-apronEdge,abs(p.y)-apronDepth);
  lit+=vec3(1.76,.408,.025)*(frontLine(rim+2.,.13)+.57*frontLine(rim+3.,.4)*step(.45,fract((p.x+p.y)*.25)));
- lit+=boostLight(pos)*.95;
+ lit+=boostLight(pos)*.95+fireBounce(vec3(p.x,0.,p.y))*.53;
  lit+=vec3(.93,.186,.023)*pulseLight(pulseContact,pos,N,.022)*.55;
  lit+=vec3(1.14,.31,.056)*pulseLight(burstLight,pos,N,.0031)*.74;
  lit+=vec3(.047,.426,1.15)*pulseLight(pulseSource,pos,N,.017)*.56;
@@ -192,6 +201,8 @@ void main(){
 // metres so one floor retains its height across all the different towers.
 const urbanVertex=`
  attribute vec4 grade;
+ attribute float address;
+ varying float blockIndex;
  varying vec4 finishType;
  varying vec3 p,n,local;
  void main(){
@@ -199,11 +210,14 @@ const urbanVertex=`
   n=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*normal);
   p=v.xyz;
   local=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz))*(position+.5);
-  finishType=grade;
+  finishType=grade;blockIndex=address;
   gl_Position=projectionMatrix*viewMatrix*v;
  }
 `;
 const urbanFrag=harborDay+streetShader+`
+ varying float blockIndex;
+ uniform sampler2D cityMarks;
+
  varying vec4 finishType;
  varying vec3 p,n,local;
  uniform vec2 yardOffset;
@@ -265,6 +279,24 @@ const urbanFrag=harborDay+streetShader+`
   vec3 fill=mix(vec3(.199,.217,.247),vec3(.563,.736,1.014),ambient);
   vec3 light=fill*ao+vec3(2.81,2.39,1.974)*s;
   vec3 c=albedo*light*(.84+.31*age);
+  // Coordinates follow the pane as its floor falls. Five spatially
+  // distinct impact zones are retained per building until the next sortie.
+  float damage=0.,scar=0.,heat=0.,fall=0.;
+  if(blockIndex>=0.&&f<430.){
+   int id=int(blockIndex+.5);
+   vec4 state=texelFetch(cityMarks,ivec2(0,id),0);
+   if(state.x>0.){
+    damage=state.x;fall=state.y;
+    vec3 rest=W+vec3(0.,state.z,0.);
+    for(int k=1;k<6;k++){
+     vec4 h=texelFetch(cityMarks,ivec2(k,id),0);
+     if(h.w>0.)scar=max(scar,1.-length(rest-h.xyz)/h.w);
+    }
+    heat=state.w;
+    float scorch=smoothstep(.02,.5,scar+.15*(age-.5));
+    c*=1.-.79*scorch;
+   }
+  }
   if(type>.5&&type<6.5&&abs(N.y)<.5){
    float seed=albedo.b*47.;
    vec2 uv=vec2(abs(N.x)>.6?local.z:local.x,local.y);
@@ -313,6 +345,21 @@ const urbanFrag=harborDay+streetShader+`
     float highlight=exp(-.021*pow(abs(uv.x-11.),2.));
     c+=vec3(.081,.235,.326)*highlight*(.46+.54*sheen);
    }
+   if(damage>0.){
+    float v=bin(room+vec2(41.,9.));
+    float chip=scar*1.36+damage*.27+fall*.68-v*.76-.285;
+    float ragged=texture2D(noiseMap,uv*.48).r-.5;
+    float hole=smoothstep(-.095,.075,chip+.47*ragged+.055*age);
+    // Recessed, scorched offices behind jagged teeth of remaining glass.
+    vec3 roomC=vec3(.012,.015,.021)*(.4+1.5*id+.94*screen);
+    roomC+=vec3(.053,.049,.043)*spandrel*(.42+age);
+    roomC+=vec3(2.9,.43,.022)*smoothstep(.52,.89,id+ragged*.32)*heat*(.68+.32*sin(11.*seaTime+v*38.));
+    roomC=mix(roomC,rib*.34,frame*.74);
+    c=mix(c,roomC,hole);
+    float edge=1.-smoothstep(.01,.072,abs(chip+.47*ragged));
+    c+=edge*vec3(.47,.8,1.)*max(0.,scar)*(.54+.77*age);
+    c*=1.-.34*smoothstep(.06,.66,scar+.11*age);
+   }
    c*=ao*(.63+.37*sun);
   }else if(type>6.5&&type<7.5){
    c+=albedo*2.48;
@@ -326,11 +373,30 @@ const urbanFrag=harborDay+streetShader+`
    c*=1.-.59*frontGrid(q.x,2.76)-.31*frontGrid(q.y,1.64);
    c+=vec3(.071,.083,.11)*fres;
   }
+  // The foundation stays at street level. Negative IDs below -1 refer to
+  // the same parcel as its moving shell, but never inherit the drop.
+  if(blockIndex< -1.5&&f<390.){
+   float collapse=texelFetch(cityMarks,ivec2(0,int(-blockIndex-1.5)),0).y;
+   if(collapse>.35){
+    vec3 dust=texture2D(noiseMap,W.xz*.081).rgb;
+    float fleck=texture2D(noiseMap,W.xz*.93+dust.gb*.081).r;
+    float patchiness=.58*dust.r+.28*dust.b+.14*fleck;
+    float soot=smoothstep(.20,.70,patchiness);
+    vec3 burnt=vec3(.034,.029,.028)*light*(.43+.55*dust.g+.81*fleck);
+    c=mix(c,burnt,(.48+.49*soot)*smoothstep(.35,.88,collapse));
+   }
+  }else if(fall>.0){
+   float split=bin(floor(vec2(W.x+W.z,W.y)/vec2(2.4,3.76)));
+   float crumble=(1.-smoothstep(.0,13.,W.y))*smoothstep(.04,.4,fall);
+   c*=1.-(.51+.43*split)*crumble;
+   if(crumble>.46+.49*split&&N.y<.25)discard;
+  }
   if(N.y>.81&&f<81.&&W.y>3.){
    c*=padShade(p);
    float contact=exp(-dot(p.xz,p.xz)*.051-abs(p.y+6.62-streetEye)*.54);
    c*=1.-.56*contact;
   }
+  if(f<195.)c+=fireBounce(W)*(.29+.67*ambient);
   if(f<125.){
    vec3 b=burstLight.xyz-p;
    vec3 u=pulseSource.xyz-p;
@@ -348,13 +414,25 @@ function cityBuildings(root,detail,plan,light){
  // Batch by district rather than object. Cull railings and street furniture
  // by distance, while retaining the architectural silhouettes on mobile.
  const batches=new Map(),tmp=new T.Object3D(),ink=new T.Color(),boxGeo=new T.BoxGeometry();
- let district=root,small=false;
+ let district=root,small=false,lot=-1,prop=null;
+ const parcels=plan.lots.map(()=>[]),hardware=new Map();
+ const props=(type,x,z)=>plan.addresses.get(type+'/'+x+'/'+z);
+
  function add(x,y,z,w,h,d,color,type=0,angle=0,bank=0,pitch=0){
   const sector=small?168:450;
   const id=Math.floor(x/sector)+'/'+Math.floor(z/sector)+'/'+Number(small)+'/'+Number(district===detail);
-  if(!batches.has(id))batches.set(id,{m:[],c:[],short:small,district});
+  if(!batches.has(id))batches.set(id,{m:[],c:[],id:[],short:small,district});
   const batch=batches.get(id);
   tmp.position.set(x,y,z);tmp.scale.set(w,h,d);tmp.rotation.set(pitch,angle,bank,'YXZ');tmp.updateMatrix();
+  if(lot>=0||prop){
+   const entry={batch,slot:batch.m.length};
+   if(lot>=0)parcels[lot].push(entry);
+   if(prop){
+    if(!hardware.has(prop.id))hardware.set(prop.id,[]);
+    hardware.get(prop.id).push(entry);
+   }
+  }
+  batch.id.push(lot);
   batch.m.push(tmp.matrix.clone());
   ink.setHex(color);
   batch.c.push(ink.r,ink.g,ink.b,type);
@@ -438,7 +516,10 @@ function cityBuildings(root,detail,plan,light){
    add(x-3,h+radio*.3,z,.24,radio*.6,.24,cream);
   }
  }
- for(const b of plan.lots)office(b.x,b.z,b.w,b.d,b.h,b.style,true);
+ for(const [i,b] of plan.lots.entries()){
+  lot=i;office(b.x,b.z,b.w,b.d,b.h,b.style,true);
+ }
+ lot=-1;
  // The three cyan crowns are visible from both sides of the harbour.
  function crown(x,z,w,h){
   for(let tier=0;tier<4;tier++){
@@ -574,33 +655,44 @@ function cityBuildings(root,detail,plan,light){
  for(let i=0;i<32;i++)add(560+36*i,10,-544,32,16+8*rd(),40,0x788797,9);
  // Thresholds, wayfinding panels and arcades.
  small=true;
- for(const r of plan.lots){
+ for(const [i,r] of plan.lots.entries()){
   if(Math.max(Math.abs(r.x),Math.abs(r.z))>700)continue;
+  lot=-2-i;
   add(r.x,.116,r.z,r.w+9,.31,r.d+9,0x9b9893,9);
  }
+ lot=-1;
  for(const x of [500,340,180,20,-140,-300,-460])for(let j=-3;j<=3;j++){
   const z=160*j;
   for(const s of [-1,1]){
    const edge=x+26*s;
    if(x===20&&Math.abs(z)<240)continue;
    add(edge,.08,z+80,1.45,.22,111,0x8f9299,9);
+   prop=props("signal",edge,z-24*s);
    add(edge,3.86,z-24*s,.23,7.72,.23,trim);
    add(edge-4.4*s,7.25,z-24*s,9.3,.17,.17,trim);
    add(edge-8*s,6.9,z-24*s,2.56,.95,.55,0x1b242a);
    for(let k=0;k<3;k++)add(edge+(.76*k-8.7)*s,6.92,z-24*s,.52,.53,.65,k===0?0x19ffcb:0x272e32,k===0?7:0);
    for(const u of [-28,13,47]){
     const zz=z+80+u;
+    prop=props("lamp",edge,zz);
     add(edge,5.68,zz,.16,11.4,.16,0x454852);
     add(edge-1.46*s,11.39,zz,3.13,.15,.21,rim);
     add(edge-2.76*s,11.25,zz,1.22,.18,.49,cream);
    }
-   add(edge,1.22,z+80,.086,.098,101,trim);
-   add(edge,.62,z+80,.06,.064,101,base);
-   for(let k=-5;k<=5;k++)add(edge,.64,z+80+k*10,.117,1.28,.115,0x595856);
+   for(let k=-5;k<5;k++){
+    const zz=z+85+k*10;
+    prop=props("rail",edge,zz);
+    add(edge,1.22,zz,.086,.098,10,trim);
+    add(edge,.62,zz,.06,.064,10,base);
+    add(edge,.64,zz-5,.117,1.28,.115,0x595856);
+    if(k===4)add(edge,.64,zz+5,.117,1.28,.115,0x595856);
+   }
+   prop=null;
   }
  }
  district=detail;
  for(const [x,z,r,s] of plan.cars){
+  prop=props("car",x,z);
   const col=[0xc5d0de,0x363c47,0xe9e8e3,0x416189,0xb8542f][Math.floor(r*5)];
   add(x,.73,z,2.,.69,4.92,col,8);
   add(x,.42,z,1.98,.22,4.98,0x222631);
@@ -621,6 +713,7 @@ function cityBuildings(root,detail,plan,light){
    }
   }
  }
+ prop=null;
  for(const [x,z] of plan.trees){
   add(x,.36,z,2.89,.69,4.8,0xbbafa2,9);
   add(x,.81,z,2.56,.43,4.32,0x647636);
@@ -630,7 +723,8 @@ function cityBuildings(root,detail,plan,light){
  for(const group of batches.values()){
   const geometry=boxGeo.clone();
   geometry.setAttribute('grade',new T.InstancedBufferAttribute(new Float32Array(group.c),4));
-  const mesh=new T.InstancedMesh(geometry,paint,group.m.length);
+  geometry.setAttribute('address',new T.InstancedBufferAttribute(new Float32Array(group.id),1));
+  const mesh=group.mesh=new T.InstancedMesh(geometry,paint,group.m.length);
   group.m.forEach((m,i)=>mesh.setMatrixAt(i,m));
   mesh.computeBoundingSphere();
   mesh.name=group.short?'Street furniture':'Harbor district';
@@ -639,7 +733,7 @@ function cityBuildings(root,detail,plan,light){
   count+=mesh.count;
  }
  boxGeo.dispose();
- return {count,update(p){
+ return {count,hardware,parcels,update(p){
   for(const m of localItems){
    const s=m.boundingSphere;
    m.visible=Math.hypot(p.x-s.center.x,p.z-s.center.z)<(light?160:270)+s.radius;
@@ -739,6 +833,7 @@ function buildCityFront(parent,material){
    streetVP:{value:new T.Matrix4().multiplyMatrices(key.projectionMatrix,key.matrixWorldInverse)},
    streetDepth:{value:lightMap.depthTexture}});
  const architecture=cityBuildings(stock,detail,plan,light),trees=streetTrees(detail,plan,light);
+ const damage=buildFracture(group,architecture,plan,light,tops);
  // The alpha atlas selection lives in the instance attribute.
  const leafMask=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{leaf:{value:leaves}},colorWrite:false,
   vertexShader:`attribute vec2 choice;varying vec2 st;void main(){
@@ -799,6 +894,7 @@ function buildCityFront(parent,material){
   u.streetEye.value=p.y+6.62;
   u.seaTime.value=t;
   if(detail.visible!==cockpit.streetDetail){detail.visible=cockpit.streetDetail;pending=true}
+  if(damage(p))pending=true;
   if(pending)bake();
   architecture.update(p);
   // Sample the direct sun over the biped before applying it to its metal.
@@ -806,11 +902,13 @@ function buildCityFront(parent,material){
   const ray=day.colors.light;
   let brightness=1;
   for(const rect of plan.blocks){
+   const top=p.district?.facades[rect.lot]?.h??rect.h;
+   if(top<=0)continue;
    const x=(rect.x-p.x)/ray[0],z=(rect.z-p.z)/ray[2];
    const nx=rect.w/ray[0],nz=-rect.d/ray[2];
    const near=Math.max(0,x-nx,z-nz);
    if(near<Math.min(x+nx,z+nz)){
-    brightness=Math.min(brightness,.28+.72*gaitEase((p.y+11.6+near*ray[1]-rect.h)/9.));
+    brightness=Math.min(brightness,.28+.72*gaitEase((p.y+11.6+near*ray[1]-top)/9.));
    }
   }
   for(const {a,b} of plan.spans){

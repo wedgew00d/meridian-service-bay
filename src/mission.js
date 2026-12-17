@@ -145,7 +145,7 @@ function sendFormation(p,index){
    r.flyIn=.66+wing*.061+(i>=6?.21:0);
   }
  }
- if(p.front)for(const r of d.pilots)frontDrone(r,p.bound);
+ if(p.front)for(const r of d.pilots)frontDrone(r,p.bound,p.district);
  if(p.autoFocus){selectKite(p,0,!index);p.farPick=kiteRange(p)>92}
 }
 // Entry uses the same clock as movement. The visible flight precedes the
@@ -180,6 +180,7 @@ function updateApproach(p,gap){
  h.age=t-h.at;
  if(!h.touch&&h.age>=0){
   h.touch={x:h.x,y:.4,z:h.z};
+  if(p.front)districtBlast(p,h.touch,24,34,'arrival');
   if(p.site)siteShock(p,h.touch,14,'arrival');
  }
  if(!h.trail.length||t-h.trail.at(-1).time>=.015){
@@ -196,7 +197,7 @@ function intercept(p){
  // The opponent starts its own decision timers relative to the intrusion.
  openRival(p,m.impact,true);
  const a=p.ace,e=a.unit,plan=e.cpu.plan,q=m.approach?.target??arrival(p,[[63,-12,18]])[0];
- e.site=p.site;e.front=p.front;
+ e.site=p.site;e.front=p.front;e.district=p.district;
  Object.assign(e,q,{air:true,vy:-5,arc:'coast'});
  selectKite(e,0,true);
  e.vx=Math.sin(e.yaw)*28;e.vz=Math.cos(e.yaw)*28;

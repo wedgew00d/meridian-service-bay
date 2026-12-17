@@ -280,6 +280,28 @@ function motionSound(ctx,master,reverb,noise){
     edge(shear,now+.051,2740,324,.42*h.energy,.31);
    }
   }
+  if(flight?.district?.active){
+   const district=flight.district,t=flight.time;
+   const h=district.impacts.at(-1),b=district.drops.at(-1);
+   if(h&&h!==notice.chip&&t-h.birth<.105){
+    notice.chip=h;
+    const g=Math.min(.84,25/(Math.hypot(h.x-flight.x,h.z-flight.z)+1));
+    if(h.kind==='slab'){
+     edge(thump,now,104,31,g*.84,.92);
+     edge(rattle,now,1380,68,g*.84,1.65);
+    }else if(h.kind==='prop'){
+     edge(clang,now,542,89,.28*g,.32);
+     edge(rattle,now+.054,2284,367,.59*g,.33);
+    }else edge(fracture,now,4270,724,.37*g,.17);
+   }
+   if(b&&b!==notice.slab&&t-b.fall.birth<.2){
+    notice.slab=b;
+    const k=Math.min(1,63/(Math.hypot(b.x-flight.x,b.z-flight.z)+1));
+    edge(breach,now,1170,157,k*.25,.54);
+    edge(thump,now+.08,107,32,.57*k,.89);
+    edge(rattle,now+.17,1590,146,.72*k,b.fall.duration);
+   }
+  }
   if(flight?.site){
    const h=flight.site.events.at(-1);
    if(h&&h!==notice.yard&&flight.time-h.birth<.13){

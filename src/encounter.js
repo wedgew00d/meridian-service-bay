@@ -139,6 +139,7 @@ function tickDrill(p,dt){
     const q=throwPoint(d,d.blast);
     drillEvent(a,'blast',d.blast,id,q,d.seed);
     a.events.at(-1).role=d.role;
+    if(p.front)districtBlast(p,q,d.role===3?24:16,d.role===3?17:7,'wreck');
     if(p.site)siteShock(p,q,d.role===3?16:8.5,'wreck');
     if(d.role===3)dischargeWing(p,id,q);
    }

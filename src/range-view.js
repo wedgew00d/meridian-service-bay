@@ -125,6 +125,16 @@ function rangeCamera(p,film){
   // camera as the duel takes over. The orbit and input never change owners.
   cam.rotateX(.083*gaitEase((q+1.30)/.65)*(1-gaitEase((q-.59)/.72)));
  }
+ if(fx&&p.front&&p.district?.active){
+  const hit=p.district.drops.at(-1)?.fall;
+  if(hit){
+   const age=p.time-hit.birth;
+   const a=Math.min(1,50/(Math.hypot(hit.x-p.x,hit.z-p.z)+1));
+   const j=age-hit.duration;
+   const k=a*(.004*Math.exp(-age*4)+(j<0?0:.009*Math.exp(-j*4.3)));
+   cam.rotateX(k*Math.sin(58*age));cam.rotateZ(k*.41*Math.sin(71*age));
+  }
+ }
  if(p.titan)eclipseCamera(p);
  else if(p.mission)launchCamera(p);
  if(p.front)streetCamera(p,cam);

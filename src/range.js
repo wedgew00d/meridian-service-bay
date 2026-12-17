@@ -171,6 +171,7 @@ function sampleCut(p){
  const visibleBase=p.edgeSocket?p.edgeSocket(p,b,tip,release):base;
  f.ribbon.push({id:b.id,base:visibleBase,tip,t:p.time,heavy:b.heavy,
   intensity:release*(.28+.72*gaitSat(1-Math.abs(b.tick-b.hit)/(span+4)))});
+ if(p.front&&first)districtBlast(p,tip,b.heavy?12:6,b.heavy?31:10,'blade');
  if(p.site&&Math.abs(b.tick-b.hit)<=5)cutThroughSite(p,visibleBase,tip,b.heavy?2.1:1.2,'blade');
  if(!first)return;
  b.scored=true;
@@ -393,6 +394,7 @@ function advanceFlight(p,dt,quick){
  if(p.y<=deck&&p.vy<0){
   p.hit=Math.min(1.2,Math.abs(p.vy)/24);p.air=false;p.land=0;p.landings++;p.y=deck;p.vy=0;
   if(level)streetLanding(p,level);
+  if(p.front&&p.hit>.6)streetImpulse(p,p.x,p.y,p.z,6+p.hit*3);
   if(p.site&&deck>0&&p.hit>.74)siteShock(p,{x:p.x,y:p.y,z:p.z},1.2,'land');
   p.arc='';p.stepOpen=false;
   if(!p.autoJet)p.carryMask=0;
@@ -874,6 +876,7 @@ function rangeTick(p,i){
  p.quickAge+=dt;p.refill-=dt;p.airJet+=dt;p.boostAge+=dt;p.jumpAge+=dt;p.smokeClock-=dt;
  p.history=p.history.filter(e=>p.time-e.birth<e.life);
  while(p.combat.ribbon.length&&p.time-p.combat.ribbon[0].t>.235)p.combat.ribbon.shift();
+ if(p.front)advanceDistrict(p);
  if(p.arena&&!p.ace&&!p.titan)tickDrill(p,dt);
  if(p.duel)moveRivals(p,dt);
  if(p.autoFocus&&i.assist!==false)assistKite(p,dt);

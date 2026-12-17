@@ -59,8 +59,8 @@ function makeWrecks(parent,frames,material){
    h.spin=(rnd(1)-.5)*24;h.at=V(q.x+r.x,Math.max(.52,q.y+r.y),q.z+r.z);
    h.vel=V(r.x*3.85+11*(rnd(13)-.5)+d.dx*5,4+10*rnd(11)+.6*r.y,r.z*3.85+12*(rnd(9)-.5)+d.dz*5);
    h.bounce=(h.vel.y+Math.sqrt(h.vel.y**2+43*2*Math.max(0,h.at.y-.36)))/43;
-   h.floor=0;
-   if(front)Object.assign(h,streetScrap(h.at,h.vel,h.bounce));
+   h.floor=0;h.support=-1;
+   if(front)Object.assign(h,streetScrap(h.at,h.vel,h.bounce,front));
    h.span=.22+.21*rnd(14);
    h.life=long?18.8+1.2*rnd(15):3.48+.9*rnd(15);
   }
@@ -81,7 +81,7 @@ function makeWrecks(parent,frames,material){
     continue;
    }
    if(parts.parent!==d){
-    scatter(d,parts,!!a.scrap,p.front);
+    scatter(d,parts,!!a.scrap,p.front?p.district:null);
     if(p.sea&&p.splashPart&&p.time-d.blast<.5){
      // Select two actual pieces and register their first contact with water.
      // Reuses the existing drag law, independently of the camera and FPS.
@@ -105,7 +105,12 @@ function makeWrecks(parent,frames,material){
     const e=m.setFromMatrix4(o.matrix.makeRotationFromQuaternion(o.quaternion)).elements,sz=h.size;
     const base=.44*(Math.abs(e[1])*sz.x+Math.abs(e[4])*sz.y+Math.abs(e[7])*sz.z);
     const y=h.at.y+h.vel.y*age-21.5*age*age;
-    o.position.y=p.sky?y:lag<0?Math.max(h.floor+base,y+(base-.36)*(age/h.bounce)**4):h.floor+base+Math.max(0,21.5*lag*(s-lag));
+    // A wreck can outlive its roof. Keep the original ballistic arc until
+    // it meets the new support, including a roof actively being crushed.
+    const floor=p.front&&h.support>=0?p.district.facades[h.support].h:h.floor;
+    const contact=floor+base+Math.max(0,21.5*lag*(s-lag));
+    o.position.y=p.sky?y:lag<0?Math.max(floor+base,y+(base-.36)*(age/h.bounce)**4):
+     floor<h.floor?Math.max(contact,y+base-.36):contact;
     if(p.sea){
      // Damp the dry rebound and submerge each fragment on its own clock.
      if(lag>0){
@@ -135,7 +140,7 @@ function makeWrecks(parent,frames,material){
 }
 // A wrapping noise field shared across the instanced fire/smoke volumes.
 // Coordinates branch into two scroll rates for rolling, torn outer edges.
-function makePlumeBatch(parent){
+function thermalNoise(){
  const n=128,bytes=new Uint8Array(n*n*4);
  const mix=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*t);
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
@@ -150,6 +155,10 @@ function makePlumeBatch(parent){
  }
  const tex=new T.DataTexture(bytes,n,n);tex.wrapS=tex.wrapT=T.RepeatWrapping;
  tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true;
+ return tex;
+}
+function makePlumeBatch(parent){
+ const tex=thermalNoise();
  const g=new T.InstancedBufferGeometry(),quad=new T.PlaneGeometry(2,2);
  g.setIndex(quad.index);g.setAttribute('position',quad.attributes.position);
  const attrs=['cloud','life'].map(key=>{

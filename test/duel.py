@@ -26,7 +26,7 @@ with sync_playwright() as pw:
    return list.filter(x=>['#guardHud','#cueBand'].some(z=>hit(get(z),get(x))));
   }""")
  k=p.keyboard
- assert js('meridian.version')=='1.37.0'
+ assert js('meridian.version')=='1.38.1'
  assert step()['rig']=='AT-12 S' and p.input_value('#pilotCourse')=='duel'
  assert duel()['shield']==60 and duel()['hp']==120
  d=duel(2.26)

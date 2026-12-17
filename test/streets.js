@@ -5,7 +5,7 @@ const files='geometry arms legs weight gait run boost jump pilot lock range enco
 const source=files.split(' ').map(f=>fs.readFileSync('src/'+f+'.js','utf8')).join('\n')+
  fs.readFileSync('src/pulse-view.js','utf8').split('// One instanced HDR pass')[0];
 const api=vm.runInNewContext(source+`
-;({at12Profile,createBiped,rangeState,rangeAdvance,rangeStep,attachKit,pulseSocket,
+;({at12Profile,createBiped,rangeState,rangeAdvance,rangeStep,attachKit,pulseSocket,districtBlast,streetDistrict,streetImpulse,
  dorsalSocket,shoulderSocket,openMission,missionInput,missionReport,arrival,formations,rushFormations,wingSpread,releaseBeam,attackEdge,
  openDrill,openDuel,openRival,selectKite,kiteLive,newKite,sendFormation,intercept,pilotImpact,streetLevel,frontMove,frontTrace,frontRound,streetCamera,frontBeam,streetScrap,dronePoint,rangeCamera})`,
  {T,lab,cam,cockpit:{motion:true,az:0},pilotBindings:{},innerHeight:process.argv[2]==='--trace'?360:810,uniforms:{shotFocus:{}},dirty:false});
@@ -35,7 +35,7 @@ function ride(x=500,z=386){
 function drive(p,t,input={}){
  const ticks=Math.round(t*120);
  for(let i=0;i<ticks;i++){
-  const a={...input,jump:!i&&input.jump,boost:!i&&input.boost};
+  const a={...input,jump:!i&&input.jump,boost:!i&&input.boost,attack:!i&&input.attack};
   api.rangeAdvance(p,a,api.rangeStep);
   assert(Number.isFinite(p.y+p.x+p.z)&&p.y>=0&&p.y<=76);
   if(!p.air&&p.y>1)for(const side of [-1,1])
@@ -116,3 +116,48 @@ const close=(x,y)=>assert(Math.abs(x-y)<.001,JSON.stringify({x,y}));
  p.time+=1.2;aim();assert(p.boom>.99);
 }
 console.log('Street collision, roof, viaduct, overhang, sight lines, beam and camera OK');
+{
+ const start=at(499,9,379),end=at(401,9,379);
+ const shoot=p=>{
+  p.yaw=p.camYaw=Math.atan2(-68,-6);
+  drive(p,.3);drive(p,1.75,{attack:true,attackHeld:true});
+  assert(p.wallShots>=16);
+  return api.frontTrace(start,end,.12,1,0,p.district).box;
+ };
+ const p=ride(499,379),wall=shoot(p);
+ assert(wall.hp<wall.max&&wall.hp>0&&wall.marks.length>0&&wall.marks.length<=5);
+ drive(p,.24);
+ assert.equal(p.district.crashes,1);
+ assert(wall.fall&&wall.h===wall.top);
+ assert(api.frontTrace(start,end,.12,1,0,p.district));
+ drive(p,.74);
+ assert(wall.h>0&&wall.h<wall.top);
+ drive(p,1.7);
+ assert.equal(wall.h,0);
+ assert(!api.frontTrace(start,end,.12,1,0,p.district));
+ assert(api.frontTrace(start,end)); // Template stays immutable.
+ assert(p.district.bent.length>=3);
+ assert.equal(new Set(p.district.bent.map(x=>x.id)).size,p.district.bent.length);
+ drive(p,1.31,{forward:1,boost:true,boostHeld:true});assert(p.x<450);
+ const q=ride(499,379);q.cityDamage=false;
+ const solid=shoot(q);drive(q,2.2);
+ assert.equal(q.district.crashes,0);assert.equal(q.district.bent.length,0);
+ assert.equal(solid.hp,solid.max);assert.equal(solid.h,wall.top);
+ drive(q,1.31,{forward:1,boost:true,boostHeld:true});assert(q.x>461);
+}
+{
+ const p=ride(431,373);p.y=p.baseY=20.745;p.ground='roof';
+ const d=api.streetDistrict(p);
+ const roof=api.streetScrap(at(431,34,373),at(0,0,0),2,d);
+ const b=d.facades[roof.support];close(b.h,roof.floor);
+ api.districtBlast(p,at(431,21,373),15,105,'wreck');
+ drive(p,.83);assert(b.h<roof.floor&&b.h>0);
+ drive(p,2.2);
+ close(p.y,0);assert.equal(p.ground,'street');
+ close(api.streetScrap(at(431,34,373),at(0,0,0),2,d).floor,0);
+ const top=at(541,40,386),street=at(541,2,386);
+ for(let i=0;i<9;i++)api.frontRound(p,top,street,'beam');
+ drive(p,2);close(api.frontTrace(top,street,0,1,0,d).y,23.705);
+ assert.equal(d.crashes,1);
+}
+console.log('CITY FRONT breach, static comparison, falling roof, wreck supports and permanent viaduct OK');

@@ -10,7 +10,7 @@ function rivalResultDelay(p){return fullBurst(p)?1.46:.83}
 function openRival(p,enhanced=true,tactical=true){
  if(!p.duel)openDuel(p);
  const rig=createBiped(T,at12Profile(1.16,true)),e=rangeState(rig.profile.scale,-1,true);
- e.rig=rig;e.front=p.front;e.bound=p.bound;e.depth=p.depth;e.z=14;e.x=-1.4;e.facing='guard';
+ e.rig=rig;e.front=p.front;if(p.front)e.district=streetDistrict(p);e.bound=p.bound;e.depth=p.depth;e.z=14;e.x=-1.4;e.facing='guard';
  e.cpu={mark:cockpitCenter(p),observed:cockpitCenter(p),sample:0};
  if(tactical){e.cpu.plan=acePlan();e.cpu.offset=e.cpu.observed.y-p.y}
  e.socket=(who)=>pulseSocket(who,kitFrame(who));
@@ -40,6 +40,7 @@ function rivalCentre(p,t){
 function finishRival(p,win){
  const a=p.ace,d=p.duel,e=a.unit,t=p.time;
  if(a.result)return;
+ if(p.front&&win)districtBlast(p,cockpitCenter(e),43,58,'wreck');
  a.result=win?'win':'loss';a.finish=t;a.stage=win?'down':'victory';
  d.warning=null;a.slash=null;
  for(const b of d.bolts)if(!b.end)b.end=t;

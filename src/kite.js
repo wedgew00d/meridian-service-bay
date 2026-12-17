@@ -272,7 +272,7 @@ function syncKiteHUD(p){
  label(toggle.querySelector('kbd'),pad?'R3':'T');
  label(cycle.querySelector('kbd'),pad?'L3':'Y');
  if(p.front&&p.cruise&&!pad)
-  label($('courseHint'),matchMedia('(pointer:coarse)').matches?'左パッドで移動　ドラッグで旋回':'WASD で移動　X でブースト　右ドラッグで旋回');
+  label($('courseHint'),p.breach?(p.district.crashes?'ブーストで跡地へ　／　リセットで復元':'射撃長押し　満充電で離して外壁を破壊'):matchMedia('(pointer:coarse)').matches?'左パッドで移動　ドラッグで旋回':'WASD で移動　X でブースト　右ドラッグで旋回');
  else if(!pad&&p.mission?.wide&&matchMedia('(pointer:coarse)').matches)
   label($('courseHint'),p.mission.nav?'金色の光柱へ　左パッドを上へ':'敵をタップでロック　／　ドラッグで視点移動');
  else if(!pad)label($('courseHint'),p.ace?(active?'Z で誘導を切る　右長押しで解除':'右クリックでロック　右ドラッグで視点移動'):active?'右クリックで指定・送り　右長押しで解除':'右クリックで指定・最寄り　右ドラッグで視点移動');
@@ -312,7 +312,13 @@ function syncKiteHUD(p){
  const q=(p.site||p.front)&&dronePoint(p,p.focus);
  const cover=p.front?streetSight(p,q):q&&siteTrace(p.site,p.x,p.y+7.6,p.z,q.x,q.y,q.z,.12);
  scope.classList.toggle('obscured',!!cover);
- label($('kiteMeters'),p.front&&cover?'遮蔽　'+kiteRange(p).toFixed(0)+' m':cover?'遮蔽 '+Math.ceil(cover.b.hp/cover.b.max*100)+'%':kiteRange(p).toFixed(1)+' m');
+ const wall=cover&&(p.front?cover.box:cover.b);
+ let distance=kiteRange(p).toFixed(1)+' m';
+ if(wall){
+  if(p.front&&(!p.district?.active||!wall.max||wall.hp===wall.max))distance='遮蔽　'+kiteRange(p).toFixed(0)+' m';
+  else distance=wall.fall?'崩落中':'遮蔽 '+Math.ceil(wall.hp/wall.max*100)+'%';
+ }
+ label($('kiteMeters'),distance);
 }
 function syncDrillHUD(p){
  const a=p.arena,u=a&&p.focus>=0?a.units[p.focus]:null;

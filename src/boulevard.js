@@ -8,8 +8,8 @@ function surveyFront(){
  let state=18441;
  const rand=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
  const blocks=[],lots=[],cells=new Map(),spans=[],trees=[],cars=[];
- function solid(x,z,w,d,h,kind="pier"){
-  const rect={x,z,w:w*.5,d:d*.5,h,kind};
+ function solid(x,z,w,d,h,kind="pier",lot=-1){
+  const rect={x,z,w:w*.5,d:d*.5,h,kind,lot};
   for(let i=Math.floor((x-rect.w-6)/50);i<=Math.floor((x+rect.w+6)/50);i++)
    for(let j=Math.floor((z-rect.d-6)/50);j<=Math.floor((z+rect.d+6)/50);j++){
     const key=i*100+j;
@@ -20,7 +20,7 @@ function surveyFront(){
  }
  function lot(x,z,w,d,h,style){
   lots.push({x,z,w,d,h,style});
-  if(x+w/2>-621&&x-w/2<621&&Math.abs(z)-d/2<621)solid(x,z,w+1.2,d+1.2,h+.945,"roof");
+  if(x+w/2>-621&&x-w/2<621&&Math.abs(z)-d/2<621)solid(x,z,w+1.2,d+1.2,h+.945,"roof",lots.length-1);
  }
  // Break the office grid at the civic square and along the turning viaduct.
  // Keep a wide east-west view through the two battle plazas.
@@ -105,19 +105,39 @@ function surveyFront(){
  // Flank the first two crossings with continuous shopfront planting.
  for(const z of [354,371,387,406,427,443,253,274,292])
   if(trees.every(([x,y])=>Math.abs(x-469)>7||Math.abs(z-y)>10))trees.push([469,z,12.8+rand()*3.6,rand()]);
- return streetSurvey={blocks,lots,cells,spans,trees,cars};
+ // The same fixture index is used by fixed-step physics and the renderer.
+ const fittings=new Map(),addresses=new Map();
+ function place(x,z,h,r,kind){
+  const id=addresses.size,key=Math.floor(x/40)*100+Math.floor(z/40);
+  const data={id,x,z,h,r,fixture:kind};
+  addresses.set(kind+'/'+x+'/'+z,data);
+  if(!fittings.has(key))fittings.set(key,[]);
+  fittings.get(key).push(data);
+ }
+ for(const x of [500,340,180,20,-140,-300,-460])for(let j=-3;j<=3;j++){
+  const z=160*j;
+  for(const s of [-1,1]){
+   if(x===20&&Math.abs(z)<240)continue;
+   const side=x+26*s;
+   place(side,z-24*s,7.7,1.55,'signal');
+   for(const u of [-28,13,47])place(side,z+80+u,11.5,.76,'lamp');
+   for(let k=-5;k<5;k++)place(side,z+85+k*10,1.32,3.15,'rail');
+  }
+ }
+ for(const [x,z] of cars)place(x,z,1.7,1.9,'car');
+ return streetSurvey={blocks,lots,cells,spans,trees,cars,fittings,addresses};
 }
 // Formation spawn and emergency depenetration use the same footprint atlas.
-function streetBlock(x,z,y,radius){
+function streetBlock(x,z,y,radius,city){
  const list=surveyFront().cells.get(Math.floor(x/50)*100+Math.floor(z/50));
  if(list)for(const r of list){
-  if(y<r.h&&Math.abs(x-r.x)<r.w+radius&&Math.abs(z-r.z)<r.d+radius)return r;
+  if(y<(city?.facades[r.lot]?.h??r.h)&&Math.abs(x-r.x)<r.w+radius&&Math.abs(z-r.z)<r.d+radius)return r;
  }
  return null;
 }
-function frontClear(body,radius=2.52,limit=body.bound??600){
+function frontClear(body,radius=2.52,limit=body.bound??600,city=body.district){
  const x=body.x,z=body.z,y=body.y??0;
- const first=streetBlock(x,z,y,radius);
+ const first=streetBlock(x,z,y,radius,city);
  if(!first)return;
  // At the play-area edge the nearest side may be outside the boundary.
  // A new formation can also overlap two adjoining podiums. Follow their
@@ -130,7 +150,7 @@ function frontClear(body,radius=2.52,limit=body.bound??600){
    do{
     const end=r[key]+sign*(r[half]+radius+.0001);
     if(Math.abs(end)>limit||Math.abs(end-start)>=best)break;
-    r=streetBlock(dx?end:x,dx?z:end,y,radius);
+    r=streetBlock(dx?end:x,dx?z:end,y,radius,city);
     if(!r){axis=key;delta=end-start;best=Math.abs(delta)}
    }while(r);
   }

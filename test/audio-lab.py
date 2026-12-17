@@ -125,6 +125,16 @@ if os.getenv('CITY_FRONT')=='1':
  """+src[b:]
   src=src.replace('ROOF_RUN','true' if os.getenv('ROOFTOP')=='1' else 'false')
   src=src.replace('pil.bound=320;pil.depth=480;', 'pil.front=true;pil.x=frontAxis;pil.bound=pil.depth=600;')
+  if os.getenv('BREACH')=='1':
+   a=src.index(' function cruiseTape(');b=src.index('// CITY FRONT / local space',a)
+   src=src[:a]+"""
+ function cruiseTape(i){
+  const k=i/5;
+  return {attack:k===7,attackHeld:k>=7&&k<49,forward:+(k>=148&&k<179),boost:k===152,boostHeld:k>=152&&k<177};
+ }
+ """+src[b:]
+   src=src.replace('pil.x=frontAxis;', 'pil.x=499;pil.yaw=pil.camYaw=Math.atan2(-68,-6);').replace('pil.z=386;', 'pil.z=379;')
+   src=src.replace('const audio=await ctx.startRendering()', 'if(!pil.district.crashes)throw Error("Missing collapse in audio replay");const audio=await ctx.startRendering()')
 if tape in ('break','burn'):
  src=src.replace('const pil=rangeState()',P('src/encounter.js').read_text()+'\n const pil=rangeState(6.4,0,true);openDrill(pil);pil.autoFocus=true')
 if tape in ('lift','cross'):

@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  js=p.evaluate
  p.goto(url+'?test=1&openExternalBrowser=1')
  js('meridian.pilot.enter()')
- assert js("meridian.version")=='1.37.0'
+ assert js("meridian.version")=='1.38.1'
  def state(t=0):
   return js('(time)=>pilotStep(time)',t)
  def screen(name):
@@ -125,6 +125,21 @@ with sync_playwright() as pw:
   p.set_viewport_size({'width':w,'height':h});state()
   if snap:screen('field'+str(w))
  def select(key):p.select_option('#pilotCourse',key,force=True)
+ select('breach')
+ assert state()['street']['breach'] and state()['street']['damage']
+ p.mouse.move(469,180);p.mouse.down();s=state(1.75);p.mouse.up()
+ assert s['street']['impacts']>4 and not s['street']['falling']
+ s=state(.72);assert s['street']['falling']==1 and s['beams']==1
+ screen('collapse')
+ s=state(3.48);assert s['street']['demolished']==1 and s['street']['props']>=3
+ screen('smoke')
+ p.keyboard.down('w');p.keyboard.down('x');s=state(1.1)
+ assert s['x']<449
+ p.keyboard.up('w');p.keyboard.up('x');screen('fire')
+ p.keyboard.press('r');s=state(.21)
+ assert s['x']==499 and s['street']['props']==s['street']['demolished']==0
+ screen('repaired')
+ print('Breach replay, drive through rubble and reset OK',flush=True)
  select('front');p.tap('#environment')
  assert not state()['front'] and state()['city'] and state()['sky'] and state()['weather']=='night'
  p.tap('#environment');assert state()['sky'] and not state()['city']

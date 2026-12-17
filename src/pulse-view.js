@@ -253,7 +253,7 @@ function makePulses(parent){
   const hold=beamLevel(age);
   const aim=b.exit||(b.target>=0?dronePoint(p,b.target):b.end);
   const source=tip||b.start;
-  const wall=p.front&&(streetSight(p,source)||frontTrace(source,aim,.35));
+  const wall=p.front&&(streetSight(p,source)||frontTrace(source,aim,.35,1,0,p.district));
   const end=wall||aim;
   if(hold>.001){
    const peak=Math.exp(-age*15);

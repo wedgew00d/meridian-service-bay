@@ -90,6 +90,7 @@ function strikeOrrery(p,id,kind,power){
  if(d.warning?.id===id){d.warning=null;d.stops++;d.lastStop=t;h.next=t+1.03}
  const stamp={...q,yaw:h.yaw,birth:t,id};
  if(id<2){
+  if(p.front)districtBlast(p,stamp,54,33,'wreck');
   h.fallen[id]=stamp;
   h.broken++;m.kills=h.broken;m.last=t;
   orreryBurst(p,stamp,9.3);
@@ -98,6 +99,7 @@ function strikeOrrery(p,id,kind,power){
    d.warning=null;d.lastStop=t;
   }
  }else{
+  if(p.front)districtBlast(p,stamp,112,128,'wreck');
   h.finish=t;h.state='burst';m.result='win';m.phase='clear';m.end=t;
   d.warning=null;d.bolts=[];h.waves=[];h.rays=[];a.transfer=-1;
   orreryBurst(p,stamp,12);
