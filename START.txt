@@ -1,5 +1,15 @@
-MERIDIAN v1.33.1　OCEAN FRONT　／　海上の光と天候・超大型機の着水
-2026-12-17　v1.33.0 試遊版の海上撃破演出を修正
+MERIDIAN v1.34.0　STRATOS　／　雲上の迎撃線
+2026-12-17　WebGL 2 対応ブラウザで sky.html を開く。単体でオフライン動作。
+
+「自由飛行」で W ＋ X で加速し、A を加えて旋回。飛行雲が進路に沿って残る。
+Space で上昇、離してから D ＋ Z で空中ステップ。高度 4,200 m に戻ると EN が回復する。
+「出撃する」で作戦 03。「作戦 04 へ」で超大型機戦。「作戦実演」または I で自動操縦。
+月下の超大型機戦は sky.html?course=eclipse&weather=night からも開始できる。
+飛行中は / で天候、ピリオド（.）で飛行雲を切り替える。C で一時停止・再開。
+スマホは横向き推奨。自由飛行中は左上の「飛行雲」と「設定」をタップ。天候はコース名から選ぶ。
+プレイ映像は media/Meridian-v1340.mp4、静止画は media/stratos-1340/ を参照。
+
+海上戦　OCEAN FRONT
 
 ocean.html を WebGL 2 対応ブラウザで開く。単体でオフライン動作。
 最初は晴天。出撃前の「晴天　⇄」か「モード選択」で夕焼け、夜、雨を選択。
@@ -27,6 +37,7 @@ npm install
 python build.py
 
 検証には Playwright と Chromium を使用。環境変数 CHROME でブラウザのパスを指定。
+python test/stratos.py
 node test/weather.js
 python test/weather-reference.py
 python test/weather.py
@@ -41,7 +52,12 @@ python test/eclipse.py
 weather-reference.py は FFmpeg を使用。既定は v1.32.0 の同梱 WebP 画像と照合。
 引数に旧版の単体 HTML を指定すると、両版を起動して滑走の同一瞬間を比較する。
 
-同梱の比較画像から比較 HTML を作成し、起動を確認する。
+雲上戦の収録には FFmpeg も使用。初回のビルドには同梱の静止画を使用する。
+python test/stratos-film.py --stills
+python build.py
+python test/stratos-film.py
+
+海上戦の比較画像から比較 HTML を作成し、起動を確認する。
 python tools/weather-review.py ../Meridian-Compare-v1330.html
 python test/weather-review.py ../Meridian-Compare-v1330.html
 

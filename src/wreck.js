@@ -97,13 +97,13 @@ function makeWrecks(parent,frames,material){
     o.visible=age<h.life;
     if(!o.visible)continue;
     const drift=(1-Math.exp(-1.36*age))/1.36;
-    o.quaternion.setFromAxisAngle(h.axis,h.spin*Math.min(age,h.bounce+s)).multiply(h.rot);
+    o.quaternion.setFromAxisAngle(h.axis,h.spin*(p.sky?age:Math.min(age,h.bounce+s))).multiply(h.rot);
     o.position.copy(h.at).addScaledVector(h.vel,drift);
     // Use the rotated support height to keep tilted vanes out of the deck.
     const e=m.setFromMatrix4(o.matrix.makeRotationFromQuaternion(o.quaternion)).elements,sz=h.size;
     const base=.44*(Math.abs(e[1])*sz.x+Math.abs(e[4])*sz.y+Math.abs(e[7])*sz.z);
     const y=h.at.y+h.vel.y*age-21.5*age*age;
-    o.position.y=lag<0?Math.max(base,y+(base-.36)*(age/h.bounce)**4):base+Math.max(0,21.5*lag*(s-lag));
+    o.position.y=p.sky?y:lag<0?Math.max(base,y+(base-.36)*(age/h.bounce)**4):base+Math.max(0,21.5*lag*(s-lag));
     if(p.sea){
      // Damp the dry rebound and submerge each fragment on its own clock.
      if(lag>0){
@@ -111,12 +111,12 @@ function makeWrecks(parent,frames,material){
       if(sink>=1){o.visible=false;continue}
       o.position.y+=dip*(-.48-.84*base+.17*Math.sin(age*3.74+i*4.27))-sink*(base*2.5+1.43);
      }
-    }else o.position.y-=gaitEase((age-h.life+.52)/.52)*(base*2.5+.35);
+    }else if(!p.sky)o.position.y-=gaitEase((age-h.life+.52)/.52)*(base*2.5+.35);
     // Keep close-range wreckage out of the sight line while the pilot
     // dashes through it. Shrink around the part's own rotating centre.
     const distance=Math.hypot(o.position.x-p.x-cam.position.x,o.position.y-cam.position.y,o.position.z-p.z-cam.position.z);
     const scale=p.mission?.rush?gaitEase((distance-5)/10):1;
-    const size=scale*(reuse?remaining:1);
+    const size=scale*(reuse?remaining:1)*(p.sky?gaitEase((y+102)/63):1);
     o.scale.setScalar(size);o.visible=size>.01;
     if(!o.visible)continue;
     o.position.sub(v.copy(h.center).multiplyScalar(size).applyQuaternion(o.quaternion));
@@ -217,7 +217,7 @@ function makePlumeBatch(parent){
   }
   if(p.site)ventFacilities(p,put);
   const wide=p.mission?.wide,rows=p.arena?.scrap??p.arena?.units;
-  if(orreryCut(p.titan))orreryClouds(p.titan,p.time-p.titan.finish,put,cockpit.motion,cockpit.trail,p.sea);
+  if(orreryCut(p.titan))orreryClouds(p.titan,p.time-p.titan.finish,put,cockpit.motion,cockpit.trail,p.sea,p.sky);
   else if(p.titan)for(const h of p.arena.events)if(h.size)plume(h,p.time-h.birth,h.seed,4.25,.94,Math.sqrt(h.size/4.4));
   if(rows)for(let k=0;k<rows.length&&count<96;k++){
    const d=wide?rows[rows.length-1-k]:rows[k].dead;
@@ -329,7 +329,7 @@ function wreckSparks(p,add,fx,impact){
    const x=Math.sin(a)*speed,z=Math.cos(a)*speed;
    const y=(deck?.15:blast?-.22:-.64)*speed+speed*wreckHash(j-2)*(deck?.45:blast?1.1:1.58);
    const at=s=>{const d=(1-Math.exp(-s*2.4))/2.4;return {x:h.x+x*d,y:h.y+y*d-7.8*s*s,z:h.z+z*d}};
-   const u=at(age);if(u.y<.04)continue;
+   const u=at(age);if(!p.sky&&u.y<.04)continue;
    const v=at(Math.max(0,age-(big?.108:blast?.066:.037)*(.38+.8*k)));
    const energy=(1-age/span)**1.4*gain;
    add(v,u,(big?.173:blast?.135:.068)*(.28+k),0,i%5?color:white,1.64*energy);

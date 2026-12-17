@@ -321,24 +321,28 @@ function buildRange(){
  gateMat.transparent=true;gateMat.side=T.FrontSide;gateMat.depthWrite=false;gateMat.blending=T.AdditiveBlending;
  begin();tube(0,41,0,6,82,cool,3,24);
  const gate=finish('SKYWAY / next sector',horizon,gateMat);
- let sea,maritime=false;
+ let sea,skyfield,maritime=false,aloft=false;
  const dawn=buildDawn(horizon,material);
  const facilities=buildFacilities(horizon,material);
  function resize(bound,signal,depth=bound,mission){
   maritime=cockpit.ocean&&!fitting.active;
+  aloft=cockpit.sky&&!fitting.active;
+  if(aloft&&!skyfield)skyfield=buildStratos(horizon);
+  if(skyfield)skyfield.group.visible=aloft;
+  const outdoors=maritime||aloft;
   if(maritime&&!sea)sea=buildOcean(horizon);
   if(sea)sea.group.visible=maritime;
-  uniforms.seaMode.value=+maritime;
-  sky.visible=floor.visible=!maritime;
-  const active=!maritime&&depth>bound&&cockpit.dawn;
+  uniforms.seaMode.value=+outdoors;
+  sky.visible=floor.visible=!outdoors;
+  const active=!outdoors&&depth>bound&&cockpit.dawn;
   uniforms.dawnMode.value=active?1:0;
-  cam.far=uniforms.farZ.value=maritime?5000:active?1600:680;
+  cam.far=uniforms.farZ.value=outdoors?5000:active?1600:680;
   dawn(active,lab.t);
-  perimeter.visible=!active&&!maritime;
+  perimeter.visible=!active&&!outdoors;
   const f=(bound+6)/(fieldLimit+6);
   const dim=(depth+6)/(fieldLimit+6);
   floor.scale.set(f,1,dim);perimeter.scale.set(f,1,dim);
-  galleries.visible=depth>bound&&!active&&!maritime;
+  galleries.visible=depth>bound&&!active&&!outdoors;
   // Keep even the diagonal ray of the cubical sky inside the 680 m far plane.
   sky.scale.setScalar(galleries.visible?1.07:1);
   uniforms.apronDepth.value=depth;
@@ -352,7 +356,8 @@ function buildRange(){
  }
  return {yard,horizon,resize,makeOrrery:()=>buildOrrery(horizon,material),
   get ocean(){return maritime?sea:null},
-  get sky(){return maritime?sea.sky:sky},
+  get stratos(){return aloft?skyfield:null},
+  get sky(){return aloft?skyfield.sky:maritime?sea.sky:sky},
   get floor(){return maritime?sea.water:floor},
   facilities,kites:buildKites(horizon,material),beacons,pulses:makePulses(horizon)};
 }

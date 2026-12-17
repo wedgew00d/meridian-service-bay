@@ -118,6 +118,7 @@ function orreryTick(p){
  // A detached nacelle reaches the deck at its own ballistic impact time.
  for(const [i,f] of h.fallen.entries()){
   if(!f||f.landed)continue;
+  if(p.sky){f.air=1.75;continue}
   f.air??=(4+Math.sqrt(16+80*Math.max(0,f.y-3)))/40;
   if(t-f.birth>=f.air){
    f.landed=true;
@@ -129,7 +130,7 @@ function orreryTick(p){
   while(h.stage<9&&elapsed>=[.16,.34,.55,.71,.87,1.04,1.24,1.51,2.07][h.stage]){
    const i=h.stage++,k=i%2?1:-1,v=[9,12,15,21,14,7,3,0,0][i];
    const q=orreryWorld(h,{x:k*v,y:i>=7?-h.y+6:4+9*Math.sin(i*2.55)-6*elapsed,z:5});
-   q.y=Math.max(1.2,q.y);
+   q.y=p.sky&&i>=7?keelInFlight(h,elapsed):Math.max(1.2,q.y);
    orreryBurst(p,q,i===7?19:i===8?11:6+i*.68);
   }
  }
@@ -138,6 +139,9 @@ function orreryTick(p){
   m.best=h.jumped;m.report=missionReport(p);
  }
 }
+// Clouds never hold a wreck. Use a single gravity clock for the hull,
+// late detonations and fragment release poses, including on a replay seek.
+function keelInFlight(h,t){return h.y-10*t*t}
 function fallingPod(f,t){
  const s=f.id===0?-1:1,d=(1-Math.exp(-t*1.7))/1.7;
  return {x:f.x+d*(s*18*Math.cos(f.yaw)-12*Math.sin(f.yaw)),

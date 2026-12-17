@@ -72,11 +72,13 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck weather light plume air finish optics service propulsion skyway facilities surface ocean range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival obstacles flights mission eclipse kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view mission-view range-view squadron orrery-break orrery-view kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
+           'illumination deck weather light plume air finish optics service propulsion skyway facilities surface ocean stratos range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival obstacles flights mission eclipse kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view mission-view range-view squadron orrery-break orrery-view kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
 build = build.replace('CUMULUS_WEBP', image(P('lighting/cumulus.webp')))
+build = build.replace('STRATUS_WEBP', image(P('lighting/stratus.webp')))
+build = build.replace('ISLES_WEBP', image(P('lighting/isles.webp')))
 for key, path in [('SQUALL_RG', 'squall.rg'), ('SWELL_DATA', 'swell.rgba'), ('BOUNCE_DATA', 'bounce.rgba'), ('GLOSS_DATA', 'probes.rgba'),
                   ('GI_PREV', 'bounce040.rgba'), ('ENV_PREV', 'probes040.rgba'),
                   ('PLUME_RLE', 'plume.rle')]:
@@ -139,12 +141,12 @@ eclipse_stills = [(0, '遭遇', '環蝕　／　超大型機 ORRERY と交戦'),
 lab_body = flight_gallery('eclipse-1300', eclipse_stills, '作戦 04')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.33.1', 'AT-12 FLIGHT DECK · v1.33.1', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.34.0', 'AT-12 FLIGHT DECK · v1.34.0', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
 assert eclipse_stills[0][2] in motion
 output('motion.html', motion)
 ocean = motion.replace('data-lab="1"', 'data-lab="1" data-ocean="1"', 1)
-ocean = ocean.replace('AT-12 FLIGHT DECK · v1.33.1', 'OCEAN FRONT · v1.33.1', 1)
+ocean = ocean.replace('AT-12 FLIGHT DECK · v1.34.0', 'OCEAN FRONT · v1.34.0', 1)
 ocean_stills = [(0,'夕焼け','夕陽へ向かって滑走する AT–12 S'),
                 (1,'晴天','午前の白い雲と二筋の白波'),
                 (2,'夜','港の誘導灯と月光の反射'),
@@ -152,12 +154,29 @@ ocean_stills = [(0,'夕焼け','夕陽へ向かって滑走する AT–12 S'),
                 (4,'上昇','夕焼けを背に海面を離れる'),
                 (5,'夜戦','月下の海域に現れた超大型機 ORRERY'),
                 (6,'迎撃','作戦 03　／　風雨の中で敵編隊と交差する')]
-water_body = flight_gallery('ocean-1330', ocean_stills, '海上戦').replace('FLIGHT DECK', 'OCEAN FRONT')
-# The trial runs entirely from a local file, including the no-script view.
-water_body = water_body.split('<nav>')[0] + '<p>3D版はこのHTMLを保存し、ブラウザで開いてください。</p>' + water_body.split('</nav>')[1]
+def offline_gallery(directory, stills, subject, title):
+    body = flight_gallery(directory, stills, subject).replace('FLIGHT DECK', title)
+    # The trial runs entirely from a local file, including the no-script view.
+    start, rest = body.split('<nav>', 1)
+    return start + '<p>3D版はこのHTMLを保存し、ブラウザで開いてください。</p>' + rest.split('</nav>', 1)[1]
+
+water_body = offline_gallery('ocean-1330', ocean_stills, '海上戦', 'OCEAN FRONT')
 ocean = ocean.replace(lab_body, water_body, 1)
 assert ocean_stills[0][2] in ocean and 'FLIGHT DECK <em>' not in water_body
 output('ocean.html', ocean)
+sky = ocean.replace('data-ocean="1"', 'data-sky="1"', 1)
+sky = sky.replace('OCEAN FRONT · v1.34.0', 'STRATOS · v1.34.0', 1)
+airspace_stills = [(0,'巡航','高度 4,200 m　／　雲海と空中母艦'),
+                   (1,'旋回','進路を曲げても残る二筋の飛行雲'),
+                   (2,'上昇','夕日へ向かって急上昇'),
+                   (3,'復帰','空中ステップの後、巡航高度に復帰'),
+                   (4,'雨天','雨中で混成編隊を迎撃'),
+                   (5,'月下','作戦 04　／　月下の超大型機 ORRERY'),
+                   (6,'撃破','装甲と主環が雲海へ落下')]
+sky_body = offline_gallery('stratos-1340', airspace_stills, '雲上戦', 'STRATOS')
+sky = sky.replace(water_body, sky_body, 1)
+assert airspace_stills[0][2] in sky and ocean_stills[0][2] not in sky
+output('sky.html', sky)
 replay = motion.replace('data-lab="1"', 'data-lab="1" data-beam-demo="1"', 1)
 replay = replay.replace(lab_body, flight_gallery('air', air_stills, '一騎打ち'), 1)
 assert 'AT–12 S　一騎打ち' in replay

@@ -367,7 +367,7 @@ function moveAce(p,dt){
    // Keep a single, fixed socket frame. Even a seek directly to the aftermath
    // must eject the same panels, independent of the most recent rendered pose.
    const h=p.arena.events.at(-1),f=kitFrame(e);
-   a.burst={...h,y:h.y+1.43,base:e.y,yaw:bodyYaw(e),vy:e.vy,
+   a.burst={...h,sky:p.sky,y:h.y+1.43,base:e.y,yaw:bodyYaw(e),vy:e.vy,
     dynamics:{line:e.dynamics.line,lineV:e.dynamics.lineV},kit:{fan:e.kit.fan},
     frame:{profile:f.profile,transforms:{waist:f.transforms.waist.clone()}}};
   }

@@ -6,3 +6,4 @@ __pycache__/
 .DS_Store
 model/maps/
 model/Meridian-AT12-v030.glb
+/lighting/stratus.rgba

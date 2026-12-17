@@ -106,3 +106,33 @@ cockpit.motion=true;
 assert.equal(sample(pilot(),2.15),start);
 assert(keel.visible&&pods.every(o=>o.visible)&&shadows.count>0&&spall()===116);
 console.log('Sea: pods, hull, 137 pieces, 24/60 Hz contact identity, reduced FX and deck reuse OK');
+
+// In the sky all parts pass through the old contact plane. Test the last
+// simulation tick, including discontinuous seeks and return to a dry deck.
+function aloft(hz,y,fx=true){
+ cockpit.motion=fx;
+ const p=pilot(.83,y),h=p.titan;
+ p.sky=true;p.splashPart=()=>assert.fail('No spray in flight');
+ let below=0;
+ const at=t=>{p.time=h.finish+t;rig.sync(p)};
+ for(let i=0;i<hz*api.orreryAftermath;i++){
+  at(i/hz);assert(!shadows.count);
+  for(const d of h.fragments){
+   const a=i/hz-d.at;
+   assert(d.freefall&&!d.dive&&d.hit===Infinity);
+   if(a<=0||!d.node&&!fx)continue;
+   assert(Math.abs(d.point.y-(d.start.y+d.vel.y*a-21*a*a))<.00001);
+   if(d.obj?.visible&&d.point.y<-6)below++;
+  }
+ }
+ assert(below>0);
+ at(api.orreryAftermath);assert(!spall()&&!keel.visible&&pods.every(o=>!o.visible));
+ assert(h.fragments.every(d=>!d.node||!d.obj.visible&&!d.node.visible));
+ at(2.22);
+ return h.fragments.map(d=>[d.point.y,d.obj?.visible]);
+}
+for(const y of [12,17,24,40])assert.deepEqual(aloft(24,y),aloft(60,y));
+aloft(24,18,false);
+cockpit.motion=true;assert.equal(sample(pilot(),2.15),start);
+assert(keel.scale.x===1&&shadows.count>0&&p.titan.fragments.every(d=>!d.obj||d.obj.scale.x===1));
+console.log('STRATOS: 137 ballistic parts, no contacts, 24/60 Hz + return to deck OK');

@@ -329,7 +329,7 @@ function syncDrillHUD(p){
  }
  $('integrity').hidden=!u;
  scope.classList.toggle('broken',!!broken);
- write('drillScore',a?'撃破 / '+String(a.kills).padStart(2,'0'):'FD / 208 M');
+ write('drillScore',a?'撃破 / '+String(a.kills).padStart(2,'0'):p.sky?'ALT / 4200 M':p.cruise?'640×960 M':'FD / 208 M');
  note.hidden=dt>1.14;
  if(!note.hidden){
   const m=p.mission,rush=m?.rush,b=p.combat.beam;

@@ -7,11 +7,13 @@ const cockpit={mixed:pilotOptions.get('formation')!=='classic',structures:pilotO
 cockpit.climate=marineClimate(pilotOptions.get('weather'));
 cockpit.fluid=pilotOptions.get('wake')!=='classic';
 cockpit.cruise=pilotOptions.get('course')==='cruise';
-cockpit.ocean=cockpit.cruise||(pilotOptions.has('env')?pilotOptions.get('env')==='ocean':!!document.documentElement.dataset.ocean);
+cockpit.sky=pilotOptions.has('env')?pilotOptions.get('env')==='sky':!!document.documentElement.dataset.sky;
+cockpit.condensation=pilotOptions.get('vapor')!=='0';
+cockpit.ocean=!cockpit.sky&&(cockpit.cruise||(pilotOptions.has('env')?pilotOptions.get('env')==='ocean':!!document.documentElement.dataset.ocean));
 const directMission=['mission','rush','skyway','eclipse'].includes(pilotOptions.get('course'))||
  (document.documentElement.dataset.lab&&!document.documentElement.dataset.fit&&!cockpit.demo&&
   !['course','ai','demo','pose','kit','skin','lane','training','free','fit','legs','impact','air','blast'].some(k=>pilotOptions.has(k)));
-cockpit.eclipse=pilotOptions.get('course')==='eclipse'||directMission&&!cockpit.ocean&&!pilotOptions.has('course')&&!['formation','structures','deck','entry'].some(q=>pilotOptions.has(q));
+cockpit.eclipse=pilotOptions.get('course')==='eclipse'||directMission&&!cockpit.ocean&&!cockpit.sky&&!pilotOptions.has('course')&&!['formation','structures','deck','entry'].some(q=>pilotOptions.has(q));
 cockpit.wide=cockpit.eclipse||pilotOptions.get('course')==='skyway'||directMission&&!pilotOptions.has('course');
 cockpit.rush=pilotOptions.get('course')==='rush'||directMission&&pilotOptions.get('course')!=='mission';
 cockpit.legacySize=pilotOptions.get('course')==='compact';
@@ -58,16 +60,17 @@ function pilotHUD(){
  const dive=p.field&&divingBeam(p),cut=p.combat?.blade;
  const rising=p.field&&p.air&&p.vy>.05&&isBraced(p.combat);
  const airborne=p.field?p.air:p.act==='jump',ready=p.field?p.jetCool<=0&&p.fuel>=boostCost:airborne?!p.airUsed&&p.age<1.51:p.jetCool<=0;
- label('pilotPhase',paused?'一時停止':cut?(cut.heavy?'溜め斬り':'格闘 '+cut.stage+'段'):state==='beam'?(rising?'上昇照射':dive?'降下照射':p.combat.beam.slide?'滑走照射':pilotNames.beam):state==='quick'?pilotNames.quick:p.autoJet?'自動噴射':p.sustain?'継続噴射':pilotNames[state]);
- label('pilotCode',paused?'PAUSE':cut?(cut.heavy?'BURST':'BLADE'):state==='beam'?(rising?'RISE':dive?'DIVE':p.combat.beam.slide?'SLIDE':'BEAM'):state==='quick'?'QUICK':p.autoJet?'AUTO':p.sustain?'CRUISE':state.toUpperCase());
- label('pilotSpeed',speed.toFixed(1));label('pilotHeight',(p.pose.walk.jump?.height||0).toFixed(2));
+ label('pilotPhase',paused?'一時停止':cut?(cut.heavy?'溜め斬り':'格闘 '+cut.stage+'段'):state==='beam'?(rising?'上昇照射':dive?'降下照射':p.combat.beam.slide?'滑走照射':pilotNames.beam):state==='quick'?pilotNames.quick:p.autoJet?'自動噴射':p.sustain?'継続噴射':p.sky&&['idle','hover','land','launch'].includes(state)?(state==='land'?'巡航復帰':state==='launch'?'急上昇':'巡航'):pilotNames[state]);
+ label('pilotCode',paused?'PAUSE':cut?(cut.heavy?'BURST':'BLADE'):state==='beam'?(rising?'RISE':dive?'DIVE':p.combat.beam.slide?'SLIDE':'BEAM'):state==='quick'?'QUICK':p.autoJet?'AUTO':p.sustain?'CRUISE':p.sky&&['idle','hover','land'].includes(state)?'LEVEL':state.toUpperCase());
+ label('pilotSpeed',speed.toFixed(1));label('pilotHeight',p.sky?(4200+p.y).toFixed(1):(p.pose.walk.jump?.height||0).toFixed(2));
  if(p.field){
   const a=$('climbInfo');
-  a.hidden=!p.air;
+  a.hidden=!p.air&&!p.sky;
   a.style.setProperty('--alt',Math.min(1,p.y/flightCeiling));
   const top=p.y>=flightCeiling-.01;
   a.classList.toggle('limit',top);
-  label('verticalRate',top?'MAX  28 m':(p.vy>.05?'↑ ':p.vy<-.05?'↓ ':'')+Math.abs(p.vy).toFixed(1)+' m/s');
+  const flightState=top?'上限':p.air?(p.vy>1?'上昇':p.vy< -1?'降下':'飛行'):p.land<.68?'巡航復帰':'巡航';
+  label('verticalRate',p.sky?flightState+(p.air?'  '+(p.vy>=0?'+':'')+p.vy.toFixed(1)+' m/s':p.fuel<1&&p.refill<=0&&!p.sustain?'  EN ↑':'') : top?'MAX  28 m':(p.vy>.05?'↑ ':p.vy<-.05?'↓ ':'')+Math.abs(p.vy).toFixed(1)+' m/s');
  }
  label('pilotThrust',p.needsRelease?'押し直し':p.sustain?'噴射中':airborne?'空中噴射':'ブースト');
  label('pilotView',(p.field?['追従','側面','正面']:['斜め','側面','正面'])[cockpit.view]);
@@ -76,11 +79,11 @@ function pilotHUD(){
   const canStep=canStartStep(p,p.stepAge,1);
   $('pilotStepButton').classList.toggle('charging',!canStep);
   $('cockpit').classList.toggle('cancel',p.stepOpen&&p.fuel>=hopCost);
-  label('pilotJump',p.stepOpen&&p.fuel>=hopCost?'フワステ':!p.air&&(p.v>10.4||p.boost>0)?'慣性跳躍':'跳躍 / 上昇');
+  label('pilotJump',p.sky&&!p.stepOpen?'急上昇':p.stepOpen&&p.fuel>=hopCost?'フワステ':!p.air&&(p.v>10.4||p.boost>0)?'慣性跳躍':'跳躍 / 上昇');
   $('pilotMotion').setAttribute('aria-pressed',String(cockpit.motion));
  }
  label('pilotRange',p.field?'EN '+Math.round(p.fuel*100).toString().padStart(3,'0'):p.z.toFixed(1)+' m');
- label('pilotTitle',p.mission?(cockpit.demo?'実演':p.titan?'作戦 04':p.mission.wide?'作戦 03':p.mission.rush?'作戦 02':'作戦 01'):p.field?(cockpit.demo?'DEMO  /  AUTO':p.ace?(cockpit.tactical?'一騎打ち':'従来戦'):p.duel?'模擬戦':p.arena?'撃破演習':p.cruise?'自由航行':'無限訓練'):'PILOT MODE');
+ label('pilotTitle',p.mission?(cockpit.demo?'実演':p.titan?'作戦 04':p.mission.wide?'作戦 03':p.mission.rush?'作戦 02':'作戦 01'):p.field?(cockpit.demo?'DEMO  /  AUTO':p.ace?(cockpit.tactical?'一騎打ち':'従来戦'):p.duel?'模擬戦':p.arena?'撃破演習':p.cruise?(p.sky?'自由飛行':'自由航行'):'無限訓練'):'PILOT MODE');
  label('runLabel',p.field?'急加速':'走行');
  if(p.field){
   const f=p.combat,recent=p.time-f.contact;
@@ -155,7 +158,7 @@ function pilotHUD(){
  $('pilotBoost').style.setProperty('--ready',(p.sustain?100*p.fuel:ready?100:p.field?100*Math.min(p.fuel/boostCost,gaitSat(1-p.jetCool/.256)):airborne?0:100*(1-p.jetCool/1.29))+'%');
  if(!p.field)$('pilotMarker').style.left=(p.z/pilotLimit+1)*50+'%';
  const menu=$('seaChoices');
- if(menu.disabled===!!p.sea)menu.hidden=menu.disabled=!p.sea;
+ if(menu.disabled===!!p.outdoors)menu.hidden=menu.disabled=!p.outdoors;
  if(!$('pilotCourse').value.startsWith('climate-'))cockpit.courseBeforeWeather=$('pilotCourse').value;
  syncMissionHUD(p,label);
  $('pilotSound').setAttribute('aria-pressed',$('sound').getAttribute('aria-pressed'));
@@ -166,17 +169,18 @@ function pilotFrame(){
  lab.frame=lab.rig.sample(()=>p.pose,lab.t,{},true);
  if(p.field){
   p.sea=cockpit.ocean&&!fitting.active;
+  p.sky=cockpit.sky&&!fitting.active;p.outdoors=p.sky||p.sea;
   cockpit.yard.resize(p.bound,p.mission?.phase==='alarm'?.85:.0,p.depth??p.bound,p.mission);
   model.root.rotation.y=bodyYaw(p);flyKites(p);cockpit.yard.pulses.update(p);
   cockpit.yard.facilities(p);
   cockpit.yard.horizon.position.set(-p.x,0,-p.z);
   uniforms.yardOffset.value.set(p.x,p.z);
-  const ocean=cockpit.yard.ocean;
-  if(ocean){
-   p.recordWake=ocean.log;p.splashPart=ocean.wreck;
+  const environment=cockpit.yard.ocean||cockpit.yard.stratos;
+  if(environment){
+   p.recordWake=environment.log;p.splashPart=environment.wreck||null;
    syncMaritimeLight(cockpit.climate);
    p.seaRain=cockpit.climate.mix[3];
-   ocean.update(p,p.time+(p.titan?.show||p.mission?.seaClock||0));
+   environment.update(p,p.time+(p.titan?.show||p.mission?.seaClock||0));
   }else p.recordWake=p.splashPart=null;
  }
  syncTrail(p);placeUnit(p.field?0:p.z);pilotCamera();syncSoles();pilotHUD();
@@ -203,12 +207,12 @@ const pilotTapes=new Map([['rival',duelRecording],['dodge',dodgeTape],['guard',g
  ['flow',flowTape],['blade',bladeTape],['beam',beamTape],['pulse',pulseTape],['facing',facingTape]]);
 function pilotUpdate(dt){
  if(fitting.active)return tickFit(dt);
- if(lab.pilot.sea)cockpit.climate.advance(dt);
+ if(lab.pilot.outdoors)cockpit.climate.advance(dt);
  if(lab.pilot.ace)lab.pilot.ace.slow=cockpit.motion;
  if(lab.pilot.mission){
   lab.pilot.mission.slow=cockpit.motion;
   if(missionMenu(lab.pilot)){
-   if(lab.pilot.sea&&!lab.pilot.titan&&lab.pilot.mission.brief&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   if(lab.pilot.outdoors&&!lab.pilot.titan&&lab.pilot.mission.brief&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
     const m=lab.pilot.mission;m.seaClock=(m.seaClock||0)+dt;pilotFrame();
    }
    if(lab.pilot.titan&&lab.pilot.mission.brief&&!matchMedia('(prefers-reduced-motion: reduce)').matches){lab.pilot.titan.show=(lab.pilot.titan.show||0)+dt;pilotFrame()}
@@ -253,13 +257,14 @@ function pilotReset(recording=null){
  const auto=cockpit.demo||drillTape(recording)||pilotOptions.get('free')!=='1';
  lab.pilot=cockpit.field?rangeState(lab.rig.profile.scale,auto?0:-1,lab.rig.profile.slim):pilotState(lab.rig.profile.scale);
  if(cockpit.field){
+  lab.pilot.sky=cockpit.sky&&!fitting.active;
   const finite=recording?drillTape(recording):cockpit.demo?drillTape(cockpit.demoMode):cockpit.drill;
   const course=recording||cockpit.demoMode;
   if(course==='mission'&&(finite||cockpit.demo)){
    if(cockpit.eclipse)cockpit.yard.orrery??=cockpit.yard.makeOrrery();
    prepareSortie(cockpit.yard);
    if(cockpit.eclipse)openEclipse(lab.pilot,!recording&&!cockpit.demo,pilotOptions.get('breakup')!=='classic');
-   else openMission(lab.pilot,!recording&&!cockpit.demo,cockpit.impact,cockpit.rush,cockpit.wide,!cockpit.ocean&&cockpit.structures,cockpit.mixed,pilotOptions.get('entry')!=='classic');
+   else openMission(lab.pilot,!recording&&!cockpit.demo,cockpit.impact,cockpit.rush,cockpit.wide,!cockpit.ocean&&!cockpit.sky&&cockpit.structures,cockpit.mixed,pilotOptions.get('entry')!=='classic');
   }else if(finite)openDrill(lab.pilot);
   if(!lab.pilot.mission&&finite&&(recording?duelTape(recording):cockpit.demo?duelTape(cockpit.demoMode):cockpit.duel))openDuel(lab.pilot);
   if(lab.pilot.duel&&(recording||cockpit.demoMode)==='rival'){
@@ -272,7 +277,7 @@ function pilotReset(recording=null){
    const p=lab.pilot;p.cruise=true;p.focus=-1;p.autoFocus=false;p.lockMix=0;
    p.bound=320;p.depth=480;p.z=386;
   }
-  $('pilotCourse').value=lab.pilot.cruise?'cruise':lab.pilot.mission?(lab.pilot.titan?'eclipse':lab.pilot.mission.wide?'skyway':lab.pilot.mission.rush?'rush':'mission'):lab.pilot.ace?(cockpit.tactical?(lab.pilot.bound===fieldLimit?'compact':'rival'):'classic'):lab.pilot.duel?'duel':lab.pilot.arena?'field':'training';
+  $('pilotCourse').value=lab.pilot.cruise?(cockpit.sky?'fly':'cruise'):lab.pilot.mission?(lab.pilot.titan?'eclipse':lab.pilot.mission.wide?'skyway':lab.pilot.mission.rush?'rush':'mission'):lab.pilot.ace?(cockpit.tactical?(lab.pilot.bound===fieldLimit?'compact':'rival'):'classic'):lab.pilot.duel?'duel':lab.pilot.arena?'field':'training';
   lab.pilot.verticalPose=pilotOptions.get('pose')!=='117';lab.pilot.fullMotion=cockpit.fullMotion;lab.pilot.actionPose=cockpit.actionPose;
   lab.pilot.dynamicPose=cockpit.dynamicPose;lab.pilot.poseMix=+cockpit.dynamicPose;
   lab.pilot.form={};lab.pilot.pose=rangePose(lab.pilot,0,0);
@@ -335,33 +340,34 @@ function pilotFocus(id){
  selectKite(p,id);cockpit.look=0;pilotFrame();
 }
 function setSeaWeather(name){
- if(!lab.pilot?.sea)return;
+ if(!lab.pilot?.outdoors)return;
  const quiet=paused||!cockpit.motion||matchMedia('(prefers-reduced-motion: reduce)').matches;
  const duration=quiet||lab.pilot.mission?.report ? 0 : missionMenu(lab.pilot) ? .78 : 1.36;
  if(!cockpit.climate.set(name,duration))return;
  pilotFrame();dirty=true;
  if(!missionMenu(lab.pilot)){
-  const badge=$('washMode');badge.textContent='海上　'+cockpit.climate.preset.name;badge.hidden=false;
+  const badge=$('washMode');badge.textContent=(lab.pilot.sky?'雲上　':'海上　')+cockpit.climate.preset.name;badge.hidden=false;
   clearTimeout(cockpit.washNote);cockpit.washNote=setTimeout(()=>badge.hidden=true,1250);
  }
 }
 function pilotChange(action){
  if(action==='weather'){setSeaWeather();return}
- if(action==='waterFx'&&lab.pilot.sea){
-  cockpit.fluid=!cockpit.fluid;
+ if(action==='waterFx'&&lab.pilot.outdoors){
+  if(lab.pilot.sky)cockpit.condensation=!cockpit.condensation;
+  else cockpit.fluid=!cockpit.fluid;
   pilotFrame();dirty=true;
   if(!missionMenu(lab.pilot)){
-   const badge=$('washMode');badge.textContent=cockpit.fluid?'航跡　流体':'航跡　従来';badge.hidden=false;
+   const badge=$('washMode');badge.textContent=lab.pilot.sky?(cockpit.condensation?'飛行雲　ON':'飛行雲　OFF'):cockpit.fluid?'航跡　流体':'航跡　従来';badge.hidden=false;
    clearTimeout(cockpit.washNote);cockpit.washNote=setTimeout(()=>badge.hidden=true,1250);
   }
   return;
  }
  if(action==='environment'&&lab.pilot.mission?.brief){
-  cockpit.ocean=!cockpit.ocean;
+  cockpit.ocean=!cockpit.ocean;cockpit.sky=false;
   switchCourse(true);return;
  }
  if(action==='cruise'){
-  const target=$('pilotCourse');target.value='cruise';target.dispatchEvent(new Event('change'));return;
+  const target=$('pilotCourse');target.value=cockpit.sky?'fly':'cruise';target.dispatchEvent(new Event('change'));return;
  }
  if(action==='sortieSwap'){
   const course=$('pilotCourse');course.value=lab.pilot.titan?'skyway':'eclipse';course.dispatchEvent(new Event('change'));return;
@@ -378,7 +384,7 @@ function pilotChange(action){
   return;
  }
  if(action==='apron'&&lab.pilot.mission?.wide){
-  if(cockpit.ocean)return;
+  if(cockpit.ocean||cockpit.sky)return;
   cockpit.dawn=!cockpit.dawn;
   pilotFrame();dirty=true;
   return;
@@ -501,10 +507,10 @@ function pilotChange(action){
 function pilotKey(e){
  if(fitting.active)return fitKey(e);
  if(e.altKey||e.ctrlKey||e.metaKey||e.target?.tagName==='SELECT')return;
- if(e.code==='Slash'&&lab.pilot.sea){
+ if(e.code==='Slash'&&lab.pilot.outdoors){
   e.preventDefault();if(!e.repeat)setSeaWeather();return;
  }
- if(e.code==='Period'&&lab.pilot.sea){
+ if(e.code==='Period'&&lab.pilot.outdoors){
   e.preventDefault();if(!e.repeat)pilotChange('waterFx');return;
  }
  if(e.code==='Digit0'&&lab.pilot.mission?.wide){
@@ -558,13 +564,14 @@ function setupPilot(){
   if(key.startsWith('climate-')){
    e.target.value=cockpit.courseBeforeWeather;setSeaWeather(key.slice(8));return;
   }
-  if(key==='water'||key==='land'){
+  if(key==='water'||key==='land'||key==='sky'){
+   cockpit.sky=key==='sky';
    cockpit.ocean=key==='water';
    key='skyway';
   }
-  cockpit.cruise=key==='cruise';
+  cockpit.cruise=key==='cruise'||key==='fly';
   if(cockpit.cruise){
-   stopDemo();cockpit.ocean=true;cockpit.duel=cockpit.drill=false;cockpit.demoMode='action';
+   stopDemo();cockpit.ocean=key==='cruise';cockpit.sky=key==='fly';cockpit.duel=cockpit.drill=false;cockpit.demoMode='action';
    switchCourse(true);return;
   }
   if(key==='eclipse'||key==='skyway'||key==='rush'||key==='mission'||key==='missionDemo'){
@@ -620,7 +627,7 @@ function setupPilot(){
 function pilotInfo(){
  if(!cockpit.active)return {active:false};
  const p=lab.pilot;
- return {active:true,ocean:!!p.sea,weather:p.sea?cockpit.climate.preset.id:null,weatherMix:p.sea?cockpit.climate.mix.slice():null,water:p.sea&&cockpit.fluid?{...cockpit.yard.ocean.flow.stats}:null,cruise:!!p.cruise,mission:missionInfo(p),width:p.field?p.bound*2:0,depth:p.field?(p.depth??p.bound)*2:0,impact:impactInfo(p),rival:aceInfo(p),duel:duelInfo(p),arena:drillInfo(p),paused,t:p.time,z:p.z,velocity:p.v,height:p.pose.walk.jump?.height||0,
+ return {active:true,ocean:!!p.sea,sky:!!p.sky,altitude:p.sky?4200+p.y:null,flight:p.sky?{...cockpit.yard.stratos.stats}:null,weather:p.outdoors?cockpit.climate.preset.id:null,weatherMix:p.outdoors?cockpit.climate.mix.slice():null,water:p.sea&&cockpit.fluid?{...cockpit.yard.ocean.flow.stats}:null,cruise:!!p.cruise,mission:missionInfo(p),width:p.field?p.bound*2:0,depth:p.field?(p.depth??p.bound)*2:0,impact:impactInfo(p),rival:aceInfo(p),duel:duelInfo(p),arena:drillInfo(p),paused,t:p.time,z:p.z,velocity:p.v,height:p.pose.walk.jump?.height||0,
   fullMotion:p.fullMotion,reel:cockpit.demoMode||'action',actionPose:p.actionPose,cutStage:p.combat?.blade?.stage,heavyCut:p.combat?.blade?.heavy,dynamicPose:p.dynamicPose,fanHits:p.combat?.fanHits,echoHits:p.combat?.echoHits,
   equipped:!!p.kit,sculpt:cockpit.sculpt,skin:cockpit.skin,rig:lab.rig.profile.id,verticalPose:p.verticalPose,fit:fitting.active?fitting.index:null,fitZoom:fitting.active?fitting.zoom:null,field:!!p.field,fastAir:!!p.fastAir,support:!!p.combat?.support,auxShots:p.combat?.auxShots,auxHits:p.combat?.auxHits,auxFlying:p.combat?.wings.length,auxKind:activeWing(p.combat),attackKind:p.combat?.kind,near:p.field?bladeTarget(p):-1,
   stage:p.combat?.blade?.stage,heavy:!!p.combat?.blade?.heavy,swings:p.combat?.swings,

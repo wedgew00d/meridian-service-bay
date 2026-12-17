@@ -516,16 +516,18 @@ function motionSound(ctx,master,reverb,noise){
     impact+=weight*(tail(0,10)*.61+tail(.084,6.6)*.85);
    }
   }
-  const sea=flight&&flight.sea,seaTime=sea?flight.time:0;
+  const sea=flight&&flight.sea,sky=flight&&flight.sky,seaTime=sea||sky?flight.time:0;
   const depth=sea?Math.max(0,1-flight.y/5):0;
   const runSpeed=sea?Math.min(1.25,flight.v/56):0;
   const landing=sea?flight.hit*Math.exp(-flight.land*3.9):0;
   const kick=sea?Math.exp(-8*Math.min(flight.stepAge,flight.quickAge,flight.boostAge))*depth:0;
   const coast=depth*runSpeed;
-  const squall=sea?(flight.seaRain||0):0;
+  const squall=sea||sky?(flight.seaRain||0):0;
   const wind=.71+.2*Math.sin(seaTime*1.27)+.09*Math.cos(seaTime*3.26);
   apply(rainfall,2890+420*wind,.128*squall*(.81+.32*wind),.2);
-  apply(gust,320+197*wind,.153*squall*(wind+.14*runSpeed),.27);
+  const slip=sky?Math.min(1.4,Math.hypot(flight.v,flight.vy)/62):0;
+  const flare=sky?flight.hit*Math.exp(-flight.land*5.4):0;
+  apply(gust,320+197*wind+365*slip+470*flare,.153*squall*(wind+.14*runSpeed)+(sky?.045*wind+.23*slip+.29*flare:0),sky?.11:.27);
   const surfLevel=(sea?.038:0)+.30*coast+.49*landing+.17*kick;
   apply(surf,204+91*coast+101*landing,surfLevel,sea?.12:.05);
   for(let j=0;j<2;j++){
@@ -533,6 +535,7 @@ function motionSound(ctx,master,reverb,noise){
    const spray=(depth*.02+.104*coast+.25*landing+.058*kick)*chop;
    apply(spume[j],1040+791*j+810*coast+135*chop,spray,.075);
   }
+  if(sky){feet[0]=feet[1]=0;impact*=.19}
   if(sea){feet[0]*=.18;feet[1]*=.18;impact*=.73}
   apply(jet,630+570*rush,.17*rush,.033);
   apply(damper,310+416*braking,.38*braking,.041);

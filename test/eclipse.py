@@ -28,7 +28,7 @@ with sync_playwright() as pw:
   p.set_viewport_size(dict(width=w,height=h));step(.0001)
  def marker(index):
   return js("""id=>{const q=document.querySelector('#pick'+id);return [q.hidden,parseFloat(q.style.left),parseFloat(q.style.top)]}""",index)
- assert js('meridian.version')=='1.33.1'
+ assert js('meridian.version')=='1.34.0'
  assert step()['mission']['titan']['parts']==[147,147,255]
  assert p.inner_text('#briefTitle')=='ECLIPSE'
  for w,h in [(1280,720),(390,844),(320,568),(667,375),(568,320)]:

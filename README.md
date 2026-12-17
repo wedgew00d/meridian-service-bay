@@ -1,10 +1,22 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.33.1　2026-12-17**　WebGL 2、Three.js r170。外洋と軌道ステーションを舞台にしたメカアクションと整備格納庫。
+**v1.34.0　2026-12-17**　WebGL 2、Three.js r170。雲上、外洋、軌道ステーションを舞台にしたメカアクションと整備格納庫。
 
-海上戦は `ocean.html`、甲板戦は `motion.html`、整備格納庫は `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
+雲上戦は `sky.html`、海上戦は `ocean.html`、甲板戦は `motion.html`、整備格納庫は `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
+
+## v1.34.0　STRATOS　雲上の迎撃線
+
+[雲上戦](sky.html)　·　[モバイル・LINE 共有用](sky.html?openExternalBrowser=1)　·　[夕焼けの自由飛行](sky.html?course=cruise&weather=sunset)　·　[月下の作戦 04](sky.html?course=eclipse&weather=night)　·　[音声付き映像](media/Meridian-v1340.mp4)
+
+[![飛行雲を引いて島の上空を巡航する AT–12 S](media/stratos-1340/clear.webp)](sky.html?course=cruise)
+
+「自由飛行」で W ＋ X を押して加速し、A を加えて左へ。旋回前の航跡が二筋の飛行雲になってしばらく残る。Space で上昇し、離してから D ＋ Z で空中ステップ。高度 4,200 m に戻ると足元に薄い凝結雲が広がり、EN が回復する。右側の高度計と昇降表示で復帰を確認できる。
+
+「出撃する」で作戦 03 を開始。「作戦 04 へ」で超大型機 ORRERY 戦に切り替える。「作戦実演」または I で自動操縦。晴天・夕焼け・夜・雨を / で順送りし、ピリオド（.）で飛行雲を切り替える。C で一時停止したまま同一構図で比較できる。
+
+戦闘空域は巡航高度から上に 28 m。上昇と回避には甲板戦と同じ操作を使う。空中母艦と護衛艦は空域の外にある方角の目印。遠くの島々は背景で、着艦や地上への降下はできない。
 
 ## v1.33.1　OCEAN FRONT　超大型機の着水と沈降
 

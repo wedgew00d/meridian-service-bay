@@ -193,7 +193,7 @@ vec3 rainRing(vec2 p,float tm,float aa){
 // A single draw of fine rain. Both endpoints are reconstructed from the same
 // position in a repeating world-space cell. Camera motion affects the streak,
 // not the rain direction or the location at which it crosses the frame.
-function squallLines(group,light){
+function squallLines(group,light,sky=false){
  const total=light?6300:12600;
  const tracks=new Float32Array(total*6);
  let seed=132022;
@@ -225,7 +225,7 @@ function squallLines(group,light){
     vec3 streak=dir*(.012+.015*position.x)*(.6+.4*mot)*smoothstep(.0,10.,distanceToEye);
     vec3 pt=head-tip*streak;
     opacity=weight*(.071+.274*position.x*position.x)*seaWeather.w*(1.-.83*tip)
-     *smoothstep(-.29,.49,pt.y)*(.7+.3*mot);
+     *${sky?"1.":"smoothstep(-.29,.49,pt.y)"}*(.7+.3*mot);
     vec4 clip=viewMatrix*vec4(pt,1.);
     gl_Position=projectionMatrix*clip;
    }`,

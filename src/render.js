@@ -135,7 +135,7 @@ function render(t,force=false){
    orbit.visible=deck.visible=ceiling.visible=sun.visible=true;
  }
  lamps.visible=!!(uniforms.rig.value&&uniforms.finalPass.value&&uniforms.lightFX.value&&uniforms.cinema.value);
- if(uniforms.hasMirror.value&&!uniforms.diagnostic.value){
+ if(uniforms.hasMirror.value&&!uniforms.diagnostic.value&&!lab.pilot?.sky){
   mirrorCam.position.copy(cam.position);mirrorCam.position.y*=-1;
   const v=cam.getWorldDirection(V());v.y*=-1;
   const u=V(0,1,0).applyQuaternion(cam.quaternion);u.y*=-1;

@@ -15,7 +15,7 @@ function burstPaths(h){
   const speed=(wing?29:22)+rnd(1)*20;
   const vel=V(Math.sin(dir)*speed,(wing?9-lane*8:14-23*lane)+rnd(2)*16,Math.cos(dir)*speed);
   const axis=V(.5-rnd(4),.5-rnd(5),.5-rnd(6)).normalize();
-  const hit=(vel.y+Math.sqrt(vel.y*vel.y+94*Math.max(.1,at.y-.58)))/47;
+  const hit=h.sky?Infinity:(vel.y+Math.sqrt(vel.y*vel.y+94*Math.max(.1,at.y-.58)))/47;
   paths.push({q,at,vel,pivot,axis,hit,s,spin:(6+12*rnd(10))*s,span:.23+.22*rnd(12),
    life:1.67+.46*rnd(8),lag:.008+.052*rnd(7)});
  }
@@ -69,7 +69,7 @@ function makeRivalDebris(root,kit){
    const center=burstPosition(d,age,v);
    // A tumbling foil must rest on its low end, even when almost vertical.
    offset.copy(d.pivot).multiplyScalar(shrink).applyQuaternion(m.quaternion);
-   center.y=Math.max(center.y,Math.abs(offset.y)+.17);
+   if(!h.sky)center.y=Math.max(center.y,Math.abs(offset.y)+.17);
    m.position.set(center.x-h.x,center.y,center.z-h.z).sub(offset);
   }
   return !!active;
@@ -136,7 +136,7 @@ function rivalFlash(h,t,add,fx,impact,p){
   }
  }
  const u=(t-.122)/1.04;
- if(u>0&&u<1&&h.base<12){
+ if(u>0&&u<1&&!h.sky&&h.base<12){
   const deck={x:h.x,y:.37,z:h.z};
   add(deck,up,1+32*(1-(1-u)**2.4),40+u,gold,(1-u)**2.23*1.12*gain);
  }

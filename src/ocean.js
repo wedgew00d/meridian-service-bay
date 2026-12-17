@@ -518,20 +518,26 @@ function makeSpray(parent,random){
  const spray=new T.Points(geometry,mat);spray.frustumCulled=false;spray.renderOrder=8;
  spray.name='Jet mist';parent.add(spray);return spray;
 }
-function buildOcean(horizon){
- let state=72817;
- const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
- const group=new T.Group();group.name='OCEAN FRONT';horizon.add(group);
+// Both outdoor views sample the same sky and animate one weather clock.
+function initWeatherMaps(){
+ if(uniforms.cumulus)return;
  const skyTex=new T.TextureLoader().load('CUMULUS_WEBP',()=>{dirty=true});
  skyTex.wrapS=T.MirroredRepeatWrapping;
- const slopes=new T.DataTexture(unpackBake('SWELL_DATA',256*256*4),256,256);
- slopes.wrapS=slopes.wrapT=T.RepeatWrapping;
- slopes.generateMipmaps=true;slopes.minFilter=T.LinearMipmapLinearFilter;
- slopes.magFilter=T.LinearFilter;slopes.anisotropy=2;slopes.needsUpdate=true;
  const shelf=new T.DataTexture(unpackBake('SQUALL_RG',2048*320*2),2048,320,T.RGFormat);
  shelf.wrapS=T.RepeatWrapping;shelf.generateMipmaps=true;shelf.minFilter=T.LinearMipmapLinearFilter;
  shelf.magFilter=T.LinearFilter;shelf.needsUpdate=true;
  uniforms.shelfCloud={value:shelf};
+ uniforms.cumulus={value:skyTex};uniforms.seaTime={value:0};
+}
+function buildOcean(horizon){
+ let state=72817;
+ const random=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
+ const group=new T.Group();group.name='OCEAN FRONT';horizon.add(group);
+ initWeatherMaps();
+ const slopes=new T.DataTexture(unpackBake('SWELL_DATA',256*256*4),256,256);
+ slopes.wrapS=slopes.wrapT=T.RepeatWrapping;
+ slopes.generateMipmaps=true;slopes.minFilter=T.LinearMipmapLinearFilter;
+ slopes.magFilter=T.LinearFilter;slopes.anisotropy=2;slopes.needsUpdate=true;
  const wake=makeSeaWake();
  const light=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
  const flow=makeSurfaceWake(light?128:176),field=flow.field;
@@ -540,7 +546,7 @@ function buildOcean(horizon){
  const rect=new T.Vector4();
  let packed=-1;
  Object.assign(uniforms,{motionSea:{value:map},flowRect:{value:rect}});
- Object.assign(uniforms,{seaTime:{value:0},cumulus:{value:skyTex},windSlopes:{value:slopes},
+ Object.assign(uniforms,{windSlopes:{value:slopes},
   foamOrigin:{value:wake.origin},spindrift:{value:wake.field},filmMove:{value:new T.Vector4()}});
  const skymat=new T.ShaderMaterial({uniforms,depthWrite:false,side:T.BackSide,
   vertexShader:`varying vec3 ray;

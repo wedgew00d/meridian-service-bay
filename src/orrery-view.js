@@ -207,13 +207,15 @@ function buildOrrery(parent,material){
    box(0,4.54,.07,.34,1.88,.24,accent,3);
   })));
  }
- function poseParts(h,t,drop,open,sea){
+ function poseParts(h,t,drop,open,sea,sky){
   const cut=orreryCut(h);
-  hull.position.y=cut?sinkingKeel(h,drop,sea)-h.y:-Math.min(h.y-3,drop*drop*5);
+  hull.position.y=sky?keelInFlight(h,drop)-h.y:cut?sinkingKeel(h,drop,sea)-h.y:-Math.min(h.y-3,drop*drop*5);
   const tip=cut?Math.min(drop,keelImpact)+.33*gaitEase((drop-keelImpact)/.7):drop;
   hull.rotation.z=-h.lean*.078+tip*.21;
   hull.rotation.x=-.16*tip-(cut?.73*gaitEase((drop-keelImpact)/.7):0);
-  hull.visible=cut?(!sea||drop<keelImpact+keelDive):drop<1.62;
+  const size=sky?1-gaitEase((drop-2.05)/1.12):1;
+  hull.scale.setScalar(size);
+  hull.visible=sky?size>0:cut?(!sea||drop<keelImpact+keelDive):drop<1.62;
   for(let i=0;i<2;i++)if(h.fallen[i])arms[i].rotation.z=(i?-.98:.98)*gaitEase((t-h.fallen[i].birth)/1.35);
   for(const [i,plate] of plates.entries()){
    plate.position.set(0,open*5.86,open*1.3);
@@ -238,7 +240,7 @@ function buildOrrery(parent,material){
   {items:vanes,when:[.44,.72,.94,.61,.82,.53,1.07,.67]},
   {items:ribs,when:[.93,1.21,.88,1.12]},
   {items:[...arms.map(a=>a.children[0]),spinner],when:[1.415,1.55,1.53]}
- ],(h,drop,sea)=>poseParts(h,h.finish+drop,drop,gaitEase((h.finish+drop-h.opened)/1.22),sea));
+ ],(h,drop,sea,sky)=>poseParts(h,h.finish+drop,drop,gaitEase((h.finish+drop-h.opened)/1.22),sea,sky));
  const sync=p=>{
   const h=p.titan;frame.visible=!!h;
   if(!h){for(const o of pods)o.visible=false;return}
@@ -249,7 +251,7 @@ function buildOrrery(parent,material){
   heat.set(glow.x-p.x,glow.y,glow.z-p.z,1+energy*2.1);
   frame.position.set(h.x,h.y,h.z);frame.rotation.y=h.yaw;
   scatter(p,drop);
-  poseParts(h,t,drop,open,p.sea);
+  poseParts(h,t,drop,open,p.sea,p.sky);
   const cut=orreryCut(h);
   body.material=cut&&drop>=keelImpact?charred:coat;
   charred.uniforms.orreryDusk.value=1+Math.max(.11,Math.exp(-1.1*drop)+.9*Math.exp(-2.1*Math.abs(drop-keelImpact)));
@@ -258,16 +260,16 @@ function buildOrrery(parent,material){
    // SOL and LUNA detach before the final breakup and have independent
    // world-space paths. Retain the deck pose, but let them roll under at sea.
    const plunge=p.sea&&f&&f.air!=null?Math.max(0,t-f.birth-f.air):0;
-   o.visible=plunge<1.65;
+   o.visible=p.sky&&f?t-f.birth<2.48:plunge<1.65;
    if(!o.visible)continue;
    for(const mesh of o.children)mesh.material=f&&t-f.birth>.16?cinder:coat;
-   const age=f?Math.min(p.time-f.birth,f.air??0)-Math.expm1(-3*plunge)/3:0;
+   const age=p.sky&&f?p.time-f.birth:f?Math.min(p.time-f.birth,f.air??0)-Math.expm1(-3*plunge)/3:0;
    const q=f?fallingPod(f,age):r;
    const a=f?gaitEase((t-f.birth)/1.35):0;
-   const y=p.sea&&f?q.y-16*waterPlunge(plunge/1.65):Math.max(8.5,q.y);
+   const y=p.sky?q.y:p.sea&&f?q.y-16*waterPlunge(plunge/1.65):Math.max(8.5,q.y);
    o.position.set(q.x,y,q.z);
    o.rotation.set(-age*.84,f?f.yaw+age*.23*s:h.yaw,-s*(age*1.32+.071*Math.sin(t*1.4+i)),'YXZ');
-   o.scale.setScalar(f?.97-.34*a:1);
+   o.scale.setScalar((f?.97-.34*a:1)*(p.sky&&f?1-gaitEase((age-1.6)/.88):1));
    wheels[i].rotation.z=s*(f?f.birth*1.4+age*.86:t*1.4+energy*1.25);
    arms[i].rotation.z=s*(f?-.98*a:Math.atan2(r.y-h.y,18));
   }

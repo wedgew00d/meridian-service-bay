@@ -96,6 +96,20 @@ if os.getenv('WEATHER')=='1' and tape=='cruise':
     jump:k===65,jumpHeld:k>=65&&k<71,evade:k===79,evadeHeld:k>=79&&k<80,quick:k===209};
  }
  """+src[b:]
+if os.getenv('STRATOS')=='1':
+ src=src.replace('pil.sea=true;', 'pil.sky=true;')
+ if tape=='mission' and os.getenv('ECLIPSE')!='1':
+  src=src.replace('pil.sky=true;', 'pil.sky=true;pil.seaRain=1;')
+ if tape=='cruise':
+  a=src.index(' function cruiseTape(');b=src.index(' const pil=rangeState(',a)
+  src=src[:a]+"""
+ function cruiseTape(i){
+  const k=i/5;
+  return {forward:+(k<141),side:k>=38&&k<47?-1:k>=76&&k<86?1:0,
+    boost:k===9||k===106,boostHeld:k>=9&&k<60||k>=106&&k<140,
+    jump:k===65,jumpHeld:k>=65&&k<71,evade:k===79,evadeHeld:k===79};
+ }
+ """+src[b:]
 if tape in ('break','burn'):
  src=src.replace('const pil=rangeState()',P('src/encounter.js').read_text()+'\n const pil=rangeState(6.4,0,true);openDrill(pil);pil.autoFocus=true')
 if tape in ('lift','cross'):
