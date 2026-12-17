@@ -1,0 +1,222 @@
+// Fixed-step queries are all in metres, independent of the floating origin.
+// The deck is a finite sloped prism. Its headroom, road surface and sides
+// must agree for a missile, an ascending AT-12 and a trailing camera.
+const frontHeight=14.5,frontRadius=2.52;
+let streetVolumes;
+function frontSpace(){
+ if(streetVolumes)return streetVolumes;
+ const list=[],cells=new Map(),plan=surveyFront();
+ function insert(b){
+  const a=Math.abs(b.cos)*b.w+Math.abs(b.sin)*b.d+6;
+  const c=Math.abs(b.cos)*b.d+Math.abs(b.sin)*b.w+6;
+  for(let i=Math.floor((b.x-a)/50);i<=Math.floor((b.x+a)/50);i++)
+   for(let j=Math.floor((b.z-c)/50);j<=Math.floor((b.z+c)/50);j++){
+    const key=i*100+j;
+    if(!cells.has(key))cells.set(key,[]);
+    cells.get(key).push(b);
+   }
+  list.push(b);
+ }
+ for(const b of plan.blocks){
+  insert({...b,cos:1,sin:0,low:-2,slope:0});
+ }
+ for(const {a,b} of plan.spans){
+  const x=(a[0]+b[0])*.5,z=(a[1]+b[1])*.5,y=(a[2]+b[2])*.5;
+  if(Math.max(Math.abs(x),Math.abs(z))>666)continue;
+  const dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);
+  insert({x,z,h:y+.705,low:y-2.82,w:8.37,d:l*.5+.74,
+    cos:dz/l,sin:dx/l,slope:(b[2]-a[2])/l,kind:'road'});
+ }
+ return streetVolumes={list,cells};
+}
+const emptyStreet=[];
+function nearStreet(x,z){
+ return frontSpace().cells.get(Math.floor(x/50)*100+Math.floor(z/50))||emptyStreet;
+}
+// Inflate the slab by the moving radius. Positive height means a sweep
+// from the feet, while a camera or projectile has a symmetric radius.
+function frontTrace(a,b,r=.12,limit=1,height=0){
+ const dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
+ const local=Math.floor(a.x/50)===Math.floor(b.x/50)&&Math.floor(a.z/50)===Math.floor(b.z/50);
+ let result=null;
+ const items=local?nearStreet(a.x,a.z):frontSpace().list;
+ const ymin=Math.min(a.y,b.y),ymax=Math.max(a.y,b.y)+height;
+ const xmax=Math.max(a.x,b.x)+r,xmin=Math.min(a.x,b.x)-r,zmax=Math.max(a.z,b.z)+r,zmin=Math.min(a.z,b.z)-r;
+ for(const box of items){
+  const c=box.cos,s=box.sin,pad=Math.abs(box.slope)*box.d;
+  if(ymin>=box.h+pad+r||ymax<box.low-pad-r)continue;
+  let w=box.w+r,d=box.d+r;
+  const ex=Math.abs(c)*w+Math.abs(s)*d,ez=Math.abs(c)*d+Math.abs(s)*w;
+  if(box.x-ex>xmax||box.x+ex<xmin||box.z-ez>zmax||box.z+ez<zmin)continue;
+  const x=(a.x-box.x)*c-(a.z-box.z)*s,z=(a.x-box.x)*s+(a.z-box.z)*c;
+  const vx=dx*c-dz*s,vz=dx*s+dz*c;
+  const y=a.y-box.slope*z,vy=dy-box.slope*vz;
+  const lo=box.low-(height||r),hi=box.h+(height?-.0001:r);
+  if(height&&box.kind==='road'&&y>=hi-.11)continue;
+  if(height&&Math.abs(x)<w&&Math.abs(z)<d&&y>=lo&&y<hi){
+   // On leaving a roof the toes can clear the lip before the full
+   // avoidance radius does. Allow travel out, but never back into the wall.
+   if(Math.abs(x)-box.w>Math.abs(z)-box.d)w=Math.abs(x);
+   else d=Math.abs(z);
+  }
+  if(!vx&&Math.abs(x)>w||!vz&&Math.abs(z)>d||!vy&&(y<lo||y>hi))continue;
+  const tx=vx?((vx>0?-w:w)-x)/vx:-Infinity;
+  const tz=vz?((vz>0?-d:d)-z)/vz:-Infinity;
+  const ty=vy?((vy>0?lo:hi)-y)/vy:-Infinity;
+  const t=Math.max(tx,ty,tz);
+  const far=Math.min(vx?((vx>0?w:-w)-x)/vx:Infinity,
+    vz?((vz>0?d:-d)-z)/vz:Infinity,vy?((vy>0?hi:lo)-y)/vy:Infinity);
+  if(t>limit||far<0||t>far||height&&t<-.00001)continue;
+  // The underside of a slope is handled by the headroom query.
+  if(height&&t===ty)continue;
+  const nx=t===tx?-Math.sign(vx):0,nz=t===tz?-Math.sign(vz):0;
+  limit=Math.max(0,t);
+  result={box,t:limit,nx:nx*c+nz*s,nz:nz*c-nx*s,
+   x:a.x+dx*limit,y:a.y+dy*limit,z:a.z+dz*limit};
+ }
+ return result;
+}
+function streetLevel(p){
+ const x=p.x,z=p.z,y=p.y;
+ let floor=0,ceiling=Infinity,kind='street';
+ for(const b of nearStreet(x,z)){
+  if(b.kind==='pier')continue;
+  const u=(x-b.x)*b.cos-(z-b.z)*b.sin,v=(x-b.x)*b.sin+(z-b.z)*b.cos;
+  const edge=Math.max(Math.abs(u)-b.w,Math.abs(v)-b.d);
+  const top=b.h+b.slope*v;
+  if(edge<=(b.kind==='road'?.64:.35)&&top<=y+(p.air?.0002:.2)&&top>floor){
+   floor=top;kind=b.kind;
+  }else if(b.kind==='road'&&edge<=frontRadius&&y<b.low+b.slope*v){
+   const room=b.low+b.slope*v-frontHeight;
+   if(y<=room+.12)ceiling=Math.min(ceiling,room);
+  }
+ }
+ return {floor,kind,ceiling:Math.min(ceiling,Math.min(76,(p.baseY||0)+flightCeiling))};
+}
+function streetLanding(p,level){
+ p.ground=level.kind;p.baseY=level.floor;
+ p.streetLandings=(p.streetLandings||0)+Number(level.floor>0);
+}
+// Solve the descending arc at scatter time. The horizontal drag matches
+// wreck.js, so a skipped frame cannot lose a piece through a landing pad.
+function streetScrap(at,vel,ground){
+ const fall=(height)=>vel.y*vel.y+86*(at.y-height-.36);
+ let floor=0,bounce=ground;
+ const drag=t=>(1-Math.exp(-1.36*t))/1.36;
+ for(const b of frontSpace().list){
+  if(b.kind==='pier'||at.y<b.low-Math.abs(b.slope)*b.d)continue;
+  if(Math.abs(at.x-b.x)>b.w+b.d+Math.abs(vel.x)/1.36||
+     Math.abs(at.z-b.z)>b.w+b.d+Math.abs(vel.z)/1.36)continue;
+  const x=at.x-b.x,z=at.z-b.z;
+  const along=x*b.sin+z*b.cos,speed=vel.x*b.sin+vel.z*b.cos;
+  const y=b.h+b.slope*along;
+  if(at.y<y-.15||fall(y)<0)continue;
+  let t=(vel.y+Math.sqrt(fall(y)))/43;
+  const deck=y+b.slope*speed*drag(t);
+  if(t<=0||fall(deck)<0)continue;
+  t=(vel.y+Math.sqrt(fall(deck)))/43;
+  if(t<=0||t>=bounce)continue;
+  const s=drag(t),v=along+speed*s;
+  const u=(x+vel.x*s)*b.cos-(z+vel.z*s)*b.sin;
+  if(Math.abs(u)>b.w||Math.abs(v)>b.d)continue;
+  floor=b.h+b.slope*v;bounce=t;
+ }
+ return {floor,bounce};
+}
+function frontMove(p,x,z){
+ const start={x,z,y:p.y},goal={x:p.x,z:p.z,y:p.y};
+ for(let i=0;i<3;i++){
+  const hit=frontTrace(start,goal,frontRadius,1,frontHeight);
+  if(!hit)break;
+  p.wallTime=p.time;
+  const {nx,nz}=hit;
+  const approach=(goal.x-hit.x)*nx+(goal.z-hit.z)*nz;
+  const speed=p.vx*nx+p.vz*nz;
+  start.x=hit.x+nx*.001;start.z=hit.z+nz*.001;
+  goal.x+=nx*(.001-approach);goal.z+=nz*(.001-approach);
+  if(speed<0){p.vx-=speed*nx;p.vz-=speed*nz}
+ }
+ p.x=goal.x;p.z=goal.z;
+ if(streetBlock(p.x,p.z,p.y,.09))frontClear(p,frontRadius);
+ const level=streetLevel(p);
+ if(!p.air){
+  if(p.y-level.floor>.32){
+   p.air=true;p.arc='coast';p.vy=0;p.jumpAge=1;p.ground='air';
+  }else{
+   p.y=level.floor;p.baseY=level.floor;p.ground=level.kind;
+  }
+ }
+}
+function frontDrone(d,limit){
+ frontClear(d,4,limit);
+ // Pick the nearest side of the slab, then stay there while crossing it.
+ for(const b of nearStreet(d.x,d.z)){
+  if(b.kind!=='road')continue;
+  const u=(d.x-b.x)*b.cos-(d.z-b.z)*b.sin,v=(d.x-b.x)*b.sin+(d.z-b.z)*b.cos;
+  if(Math.abs(u)>b.w+2.6||Math.abs(v)>b.d+2.6)continue;
+  const lo=b.low+b.slope*v-2.42,hi=b.h+b.slope*v+2.42;
+  if(d.y<=lo||d.y>=hi)continue;
+  if(d.y<(lo+hi)*.5){d.y=lo;d.vy=Math.min(0,d.vy)}
+  else{d.y=hi;d.vy=Math.max(0,d.vy)}
+ }
+}
+function streetSight(p,q){
+ return frontTrace({x:p.x,y:p.y+7.6,z:p.z},q,.13);
+}
+function frontRound(p,a,b,kind,limit=1,r=.13){
+ const h=frontTrace(a,b,r,Math.min(1,limit));
+ if(!h)return null;
+ if(kind==='cover')p.coverCount=(p.coverCount||0)+1;
+ else p.wallShots=(p.wallShots||0)+1;
+ return h;
+}
+// A strike can light up the visible wall but cannot give a hit to an
+// unseen victim. Resolve this before updating the relay / chain counters.
+function frontBeam(p,b,hits){
+ const o={x:p.x,y:p.y+7.6,z:p.z};
+ const stop=frontRound(p,o,b.start,'beam',1,.31)||frontRound(p,b.start,b.exit||b.end,'beam',1,.52);
+ if(stop){
+  b.wall=true;b.exit={x:stop.x,y:stop.y,z:stop.z};
+  const length=Math.hypot(stop.x-b.start.x,stop.y-b.start.y,stop.z-b.start.z);
+  hits=hits.filter(k=>(k.depth??Infinity)<length);
+ }
+ hits=hits.filter(k=>!streetSight(p,k.q)&&!frontTrace(b.start,k.q,.18));
+ b.contacts=hits.map(k=>k.q);
+ b.target=hits.length?hits[0].id:-1;
+ if(hits.length)b.end=hits[0].q;
+ else if(stop)b.end=b.exit;
+ return hits;
+}
+function streetCamera(p,camera){
+ const dest=camera.position;
+ const core={x:p.x,y:p.y+7.95,z:p.z};
+ const eye={x:dest.x+p.x,y:dest.y,z:dest.z+p.z};
+ const dx=eye.x-core.x,dy=eye.y-core.y,dz=eye.z-core.z;
+ const dist=Math.hypot(dx,dy,dz);
+ if(dist<1)return;
+ const a=frontTrace(core,eye,.83);
+ const safe=a?Math.max(.02,a.t-.58/dist):1;
+ // Shorten immediately on impact. Restore the full boom gradually on
+ // exit. Never rotate the player's facing or replace the lock target.
+ const dt=Math.max(0,p.time-(p.boomAt??p.time));
+ const old=p.boom??1;
+ p.boom=Math.min(safe,1-(1-old)*Math.exp(-dt*7.55));p.boomAt=p.time;
+ if(p.boom>.999)return;
+ const k=p.boom;
+ dest.set(dx*k,core.y+dy*k,dz*k);
+ // If the wall reaches the backpack, climb above the shoulders rather
+ // than looking through the rig. A second sweep respects low bridges.
+ const tight=gaitEase((.425-k)/.24);
+ if(tight>0){
+  const rise=Math.max(0,p.y+17.8-dest.y)*tight;
+  const above={x:p.x+dest.x,y:dest.y+rise,z:p.z+dest.z};
+  const beam=frontTrace(core,above,.58);
+  const f=beam?Math.max(0,beam.t-.012):1;
+  dest.set(dest.x*f,core.y+(above.y-core.y)*f,dest.z*f);
+ }
+ const pull=Math.min(1,(1-k)*1.6);
+ const scale=Math.min(1.43,1/Math.max(.55,k));
+ camera.fov=Math.min(94,2*Math.atan(Math.tan(camera.fov*Math.PI/360)*scale)*180/Math.PI);
+ camera.rotateX(.073*pull-.435*tight);
+}
+

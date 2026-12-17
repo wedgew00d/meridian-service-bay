@@ -309,10 +309,10 @@ function syncKiteHUD(p){
  const exposed=!p.ace&&role===3&&wardOpen(p,p.focus)>.72;
  scope.classList.toggle('coreOpen',exposed);
  label($('kiteName'),p.ace?rivalName:exposed?'CORE ×2':contactName(p,p.focus));
- const q=p.site&&dronePoint(p,p.focus);
- const cover=q&&siteTrace(p.site,p.x,p.y+7.6,p.z,q.x,q.y,q.z,.12);
+ const q=(p.site||p.front)&&dronePoint(p,p.focus);
+ const cover=p.front?streetSight(p,q):q&&siteTrace(p.site,p.x,p.y+7.6,p.z,q.x,q.y,q.z,.12);
  scope.classList.toggle('obscured',!!cover);
- label($('kiteMeters'),cover?'遮蔽 '+Math.ceil(cover.b.hp/cover.b.max*100)+'%':kiteRange(p).toFixed(1)+' m');
+ label($('kiteMeters'),p.front&&cover?'遮蔽　'+kiteRange(p).toFixed(0)+' m':cover?'遮蔽 '+Math.ceil(cover.b.hp/cover.b.max*100)+'%':kiteRange(p).toFixed(1)+' m');
 }
 function syncDrillHUD(p){
  const a=p.arena,u=a&&p.focus>=0?a.units[p.focus]:null;

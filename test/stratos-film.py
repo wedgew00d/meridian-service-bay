@@ -17,8 +17,10 @@ stills={31:'clear',44:'turn',76:'climb',96:'cruise',154:'rain',214:'night',264:'
 if city:
  stills={4:'moon',45:'bank',86:'step',135:'bay',154:'sortie',213:'ring',264:'blast'}
 if front:
- keys={0:('w',1),9:('x',1),49:('Space',1),55:('Space',0),140:('x',0),141:('w',0)}
- stills={4:'avenue',14:'boost',60:'climb',96:'viaduct',154:'sortie',213:'ring',264:'blast'}
+ clips=[('cruise',72,0),('rooftop',88,0),('mission',42,27),('eclipse',62,474)]
+ keys={0:('w',1),9:('x',1),70:('x',0),71:('w',0)}
+ roof={0:[('Space',1)],21:[('a',1),('x',1)],27:[('x',0),('a',0),('Space',0)]}
+ stills={4:'avenue',42:'boost',108:'climb',141:'rooftop',170:'sortie',210:'ring',245:'blast'}
 photos='--stills' in sys.argv
 def capture():
  with sync_playwright() as pw:
@@ -38,6 +40,8 @@ def capture():
   for mode,n,offset in clips:
    if mode=='cruise':
     p.click('#sail')
+   elif mode=='rooftop':
+    p.keyboard.press('r')
    else:
     p.keyboard.press('c')
     if not front:p.select_option('#pilotCourse','climate-'+('rain' if not city and mode=='mission' else 'night'),force=True)
@@ -45,6 +49,8 @@ def capture():
     p.click('#sortieWatch')
     p.evaluate('(s)=>pilotStep(s)',offset/24)
    for j in range(n):
+    if mode=='rooftop':
+     for name,down in roof.get(j,[]):(p.keyboard.down if down else p.keyboard.up)(name)
     if mode=='cruise':
      if i in keys:
       name,down=keys[i]
@@ -52,7 +58,8 @@ def capture():
      if not (front or city) and i==52:p.keyboard.press('/')
     s=p.evaluate('pilotStep(1/24)')
     assert s['front'] if front else s['sky'] and s['flight']['enabled']
-    if mode!='cruise':
+    if mode=='rooftop' and j>=55:assert s['street']['level']=='roof'
+    if mode not in ('cruise','rooftop'):
      assert s['demo'] and s['weather']==('clear' if front else 'rain' if not city and mode=='mission' else 'night')
      assert abs((j+1+offset)/24-s['t'])<.01
     path=out/f'frame{i:03d}.jpg'
@@ -65,7 +72,7 @@ def capture():
      data=p.evaluate("()=>{pilotRender();return document.getElementById('view').toDataURL('image/jpeg',.982)}")
      path.write_bytes(base64.b64decode(data.split(',')[1]))
      if photos:
-      dest=P('media/city-front-1360' if front else 'media/metropolis-1350' if city else 'media/stratos-1340')
+      dest=P('media/city-front-1370' if front else 'media/metropolis-1350' if city else 'media/stratos-1340')
       dest.mkdir(exist_ok=True)
       for file,width in [(stills[i],1280),(f'{list(stills).index(i):03d}',640)]:
        subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(path),'-vf',f'scale={width}:-2:flags=lanczos','-quality','92',str(dest/(file+'.webp'))],check=True)
@@ -79,7 +86,7 @@ def encode():
  for mode,n,k in clips:
   if '--reuse-audio' in sys.argv and (out/mode/'servo.wav').exists():continue
   subprocess.run([sys.executable,'test/audio-lab.py'],check=True,env=dict(os.environ,
-    TAPE='mission' if mode=='eclipse' else mode,ECLIPSE=str(int(mode=='eclipse')),OCEAN='1',
+    TAPE='mission' if mode=='eclipse' else 'cruise' if mode=='rooftop' else mode,ROOFTOP=str(int(mode=='rooftop')),ECLIPSE=str(int(mode=='eclipse')),OCEAN='1',
     SKYWAY='1',MIXED='1',SURFACE='1',WEATHER='1',STRATOS=str(int(not front)),CITY_FRONT=str(int(front)),METROPOLIS=str(int(city)),OUT=str(out/mode)))
  with wave.open(str(out/'mix.wav'),'wb') as mix:
   for j,(mode,n,k) in enumerate(clips):
@@ -89,11 +96,12 @@ def encode():
     a.setpos(round(k*rate/24))
     mix.writeframes(a.readframes(round(n*rate/24)))
  if '--audio-only' in sys.argv:return
+ end=sum(n for _,n,_ in clips)/24-.29
  subprocess.run(['ffmpeg','-loglevel','error','-y','-framerate','24','-i',str(out/'frame%03d.jpg'),'-i',str(out/'mix.wav'),
-   '-vf','scale=1280:720:flags=lanczos,setsar=1,fade=t=out:st=12.21:d=0.29',
-   '-af','afade=t=out:st=12.21:d=0.29','-pix_fmt','yuv420p','-c:v','libx264','-threads','4',
+   '-vf',f'scale=1280:720:flags=lanczos,setsar=1,fade=t=out:st={end}:d=0.29',
+   '-af',f'afade=t=out:st={end}:d=0.29','-pix_fmt','yuv420p','-c:v','libx264','-threads','4',
    '-crf','18','-maxrate','7450k','-bufsize','8600k','-preset','medium','-c:a','aac','-b:a','160k',
-   '-metadata','title=MERIDIAN v1.36.0 / CITY FRONT' if front else 'title=MERIDIAN v1.35.0 / METROPOLIS' if city else 'title=MERIDIAN v1.34.0 / STRATOS','-movflags','+faststart','media/Meridian-v1360.mp4' if front else 'media/Meridian-v1350.mp4' if city else 'media/Meridian-v1340.mp4'],check=True)
+   '-metadata','title=MERIDIAN v1.37.0 / CITY FRONT' if front else 'title=MERIDIAN v1.35.0 / METROPOLIS' if city else 'title=MERIDIAN v1.34.0 / STRATOS','-movflags','+faststart','media/Meridian-v1370.mp4' if front else 'media/Meridian-v1350.mp4' if city else 'media/Meridian-v1340.mp4'],check=True)
 if __name__=='__main__':
  if '--encode' not in sys.argv and '--audio-only' not in sys.argv:capture()
  if not photos and '--capture' not in sys.argv:encode()

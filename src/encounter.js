@@ -188,7 +188,7 @@ function tickDrill(p,dt){
    const stalled=p.mission?.flight?.packets.some(b=>b.id===j&&!b.end);
    const score=range+(p.mission?.rush?33:24)*angle-(relay?42:0)
     +(stalled?200:0)-(role===3&&angle<.95?26:0)
-    +(reserved>=a.units[j].hp?140:0);
+    +(reserved>=a.units[j].hp?140:0)+(p.front&&streetSight(p,q)?400:0);
    if((range<110||p.mission)&&score<cost){best=j;cost=score}
   }
   if(best>=0){

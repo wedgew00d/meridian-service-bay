@@ -104,6 +104,13 @@ function syncMissionHUD(p,label){
    if(opt)opt.textContent='作戦 03　'+(p.front?'海岸通りの防衛線':p.city?'湾岸の迎撃線':p.sky?'雲上の迎撃線':p.sea?'外洋の迎撃線':'暁の回廊');
   }
  }
+ if(root.dataset.streetForm!==(p.front?String(cockpit.deepTrees):'')){
+  root.dataset.streetForm=p.front?String(cockpit.deepTrees):'';
+  for(const opt of root.querySelectorAll('option[value=streetTrees]')){
+   opt.disabled=opt.hidden=!p.front;
+   opt.textContent='街路樹　'+(cockpit.deepTrees?'立体 → 従来':'従来 → 立体')+'　,';
+  }
+ }
  if(root.dataset.cityLamp!==(p.city?String(cockpit.cityLight):'')){
   root.dataset.cityLamp=p.city?String(cockpit.cityLight):'';
   for(const opt of root.querySelectorAll('option[value=cityLight]')){

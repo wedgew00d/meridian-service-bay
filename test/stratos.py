@@ -17,7 +17,7 @@ with sync_playwright() as pw:
  js=p.evaluate
  p.goto(url+'?test=1&openExternalBrowser=1')
  js('meridian.pilot.enter()')
- assert js("meridian.version")=='1.36.0'
+ assert js("meridian.version")=='1.37.0'
  def state(t=0):
   return js('(time)=>pilotStep(time)',t)
  def screen(name):

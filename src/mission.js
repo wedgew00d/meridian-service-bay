@@ -145,7 +145,7 @@ function sendFormation(p,index){
    r.flyIn=.66+wing*.061+(i>=6?.21:0);
   }
  }
- if(p.front)for(const r of d.pilots)frontClear(r,4,p.bound);
+ if(p.front)for(const r of d.pilots)frontDrone(r,p.bound);
  if(p.autoFocus){selectKite(p,0,!index);p.farPick=kiteRange(p)>92}
 }
 // Entry uses the same clock as movement. The visible flight precedes the

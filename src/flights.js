@@ -119,7 +119,7 @@ function attackRole(p,dt,r,u,id,prev){
  const b=r.pass;
  if(!b||p.time>b.end||b.hit||u.dead||u.until>p.time)return;
  const hit=flaredContact(prev,r,cockpitCenter(p),cockpitCenter(p));
- if(hit<0)return;
+ if(hit<0||p.front&&streetSight(p,r))return;
  b.hit=true;
  pilotImpact(p,r,16,r.flank);
 }
@@ -153,7 +153,7 @@ function releaseThreat(p,w){
   const y=a.y-q.y,k=Math.min(185/l,y<0?q.y/-y:100);
   let end={x:q.x+k*x,y:q.y+k*y,z:q.z+k*z};
   const c=cockpitCenter(p),hit=flaredContact(q,end,c,c);
-  const wall=p.site&&siteRound(p,q,end,8,'cover',hit<0?1:hit,.35);
+  const wall=p.front?frontRound(p,q,end,'cover',hit<0?1:hit,.35):p.site&&siteRound(p,q,end,8,'cover',hit<0?1:hit,.35);
   if(wall)end={x:wall.x,y:wall.y,z:wall.z};
   else if(hit>=0){
    end={x:q.x+hit*k*x,y:q.y+hit*k*y,z:q.z+hit*k*z};

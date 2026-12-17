@@ -189,7 +189,9 @@ function orreryResolve(p,prev){
    const k=Math.min(230/len,y<0?(q.y-.15)/-y:999);
    const end={x:q.x+(x-lane*12*z/len)*k,y:q.y+y*k,z:q.z+(z+lane*12*x/len)*k};
    const contact=flaredContact(q,end,prev,c);
-   if(!hit&&contact>=0){pilotImpact(p,c,s?36:29,1);hit=true}
+   const block=p.front&&frontRound(p,q,end,'cover',contact<0?1:contact,.74);
+   if(block){end.x=block.x;end.y=block.y;end.z=block.z}
+   else if(!hit&&contact>=0){pilotImpact(p,c,s?36:29,1);hit=true}
    h.rays.push({from:q,to:end,birth:t});
    duelSpark(p,'floor',end,1);
   }

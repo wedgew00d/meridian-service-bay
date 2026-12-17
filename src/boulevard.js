@@ -8,8 +8,8 @@ function surveyFront(){
  let state=18441;
  const rand=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296);
  const blocks=[],lots=[],cells=new Map(),spans=[],trees=[],cars=[];
- function solid(x,z,w,d,h){
-  const rect={x,z,w:w*.5,d:d*.5,h};
+ function solid(x,z,w,d,h,kind="pier"){
+  const rect={x,z,w:w*.5,d:d*.5,h,kind};
   for(let i=Math.floor((x-rect.w-6)/50);i<=Math.floor((x+rect.w+6)/50);i++)
    for(let j=Math.floor((z-rect.d-6)/50);j<=Math.floor((z+rect.d+6)/50);j++){
     const key=i*100+j;
@@ -20,7 +20,7 @@ function surveyFront(){
  }
  function lot(x,z,w,d,h,style){
   lots.push({x,z,w,d,h,style});
-  if(x+w/2>-621&&x-w/2<621&&Math.abs(z)-d/2<621)solid(x,z,w+1.2,d+1.2,h);
+  if(x+w/2>-621&&x-w/2<621&&Math.abs(z)-d/2<621)solid(x,z,w+1.2,d+1.2,h+.945,"roof");
  }
  // Break the office grid at the civic square and along the turning viaduct.
  // Keep a wide east-west view through the two battle plazas.
@@ -28,7 +28,7 @@ function surveyFront(){
   const x=420-160*i,z=80+160*j;
   if((Math.abs(x)<145&&Math.abs(z)<170)||(x>=260&&Math.abs(z)<=240))continue;
   if(x===420&&z===400){
-   lot(431,373,54,43,68,0);lot(428,426,61,51,103,1);
+   lot(431,373,54,43,19.8,0);lot(428,426,61,51,103,1);
    lot(387,399,21,96,127,3);
    continue;
   }
@@ -42,12 +42,12 @@ function surveyFront(){
     east?42:w,east?d:42,h*(s===1?1:.5+rand()*.83),Math.floor(rand()*5));
   }
  }
- lot(403,270,61,46,96,1);lot(389,219,39,40,132,0);
- lot(261,232,75,73,69,4);
- lot(246,-226,61,74,101,1);lot(245,-380,75,65,63,4);
- lot(147,41,48,67,58,2);
+ lot(403,270,61,46,40.6,1);lot(389,219,39,40,132,0);
+ lot(261,232,75,73,20.2,4);
+ lot(246,-226,61,74,22,1);lot(245,-380,75,65,41,4);
+ lot(147,41,48,67,18.7,2);
  lot(145,-83,56,73,124,0);
- lot(254,119,54,29,92,2);
+ lot(254,119,54,29,39.6,2);
  // The elevated coast road curves over the boulevard, then passes the
  // north end of the park. Piers are inset from the crossings.
  function motorway(path,step){
@@ -107,8 +107,7 @@ function surveyFront(){
   if(trees.every(([x,y])=>Math.abs(x-469)>7||Math.abs(z-y)>10))trees.push([469,z,12.8+rand()*3.6,rand()]);
  return streetSurvey={blocks,lots,cells,spans,trees,cars};
 }
-// A first wall stop for the fixed step simulation. The facades do not use
-// SKYWAY's destructible tower HP or its roof/line-of-sight model.
+// Formation spawn and emergency depenetration use the same footprint atlas.
 function streetBlock(x,z,y,radius){
  const list=surveyFront().cells.get(Math.floor(x/50)*100+Math.floor(z/50));
  if(list)for(const r of list){

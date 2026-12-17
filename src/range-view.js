@@ -58,7 +58,7 @@ function rangeCamera(p,film){
  // In a close aerial exchange leave clearance for the rival's head.
  const lift=p.ace&&p.focus===0?blend*gaitEase((26-kiteRange(p,0))/11)*
   Math.max(0,Math.min(8,p.ace.unit.y-p.y-.5))*(!p.ace.result?1:gaitEase(1-(t-p.ace.finish)/.35)):0;
- const height=5.68+(p.outdoors?1.03:0)+lift*.51+raised*(1.34+.84*portrait)+(lab.ratio-1)*2.81+(.84+.12*high)*p.y-.37*punch;
+ const height=5.68+(p.outdoors?1.03:0)+lift*.51+raised*(1.34+.84*portrait)+(lab.ratio-1)*2.81+(p.front?1:.84+.12*high)*p.y-.37*punch;
  const center=V(-Math.cos(yaw)*along,height,Math.sin(yaw)*along);
  // The rig follows the input immediately. The boom trails acceleration,
  // then passes the stopping point by a small, bounded amount.
@@ -127,7 +127,10 @@ function rangeCamera(p,film){
  }
  if(p.titan)eclipseCamera(p);
  else if(p.mission)launchCamera(p);
- cam.updateProjectionMatrix();uniforms.shotFocus.value=distance;dirty=true;
+ if(p.front)streetCamera(p,cam);
+ cam.updateProjectionMatrix();
+ uniforms.shotFocus.value=p.front?distance*Math.max(.5,p.boom??1):distance;
+ dirty=true;
 }
 function queueQuick(){
  const i=pilotKeys();

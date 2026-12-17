@@ -54,7 +54,7 @@ void frontNear(vec3 p){
  vec3 v=p-cameraPosition;
  vec3 ray=vec3(0.,streetEye,0.)-cameraPosition;
  float k=clamp(dot(v,ray)/max(.01,dot(ray,ray)),0.,1.);
- if(dot(v,v)<2.5||length(v-k*ray)<mix(2.9,5.7,k))discard;
+ if(dot(v,v)<1.35||length(v-k*ray)<mix(1.4,2.1,k))discard;
 }
 `;
 const cityRoad=()=>`
@@ -208,7 +208,17 @@ const urbanFrag=harborDay+streetShader+`
  varying vec3 p,n,local;
  uniform vec2 yardOffset;
  uniform vec4 burstLight,pulseSource,pulseContact;
- uniform sampler2D streetTops;
+ uniform sampler2D streetTops,smap;
+ uniform mat4 sunVP;
+ float padShade(vec3 v){
+  vec3 uv=(sunVP*vec4(v+vec3(0,.046,0),1.)).xyz*.5+.5;
+  if(max(abs(uv.x-.5),abs(uv.y-.5))>.494)return 1.;
+  vec2 du=1./vec2(textureSize(smap,0));
+  float lit=0.;
+  for(int j=-1;j<=1;j++)for(int k=-1;k<=1;k++)
+   lit+=step(uv.z-.00044,texture2D(smap,uv.xy+vec2(float(j),float(k))*du).r);
+  return .39+.61*lit/9.;
+ }
  float bin(vec2 uv){vec3 a=fract(uv.xyx*.1031);a+=dot(a,a.yzx+33.33);return fract((a.xxy+a.yzz).x*a.z);}
  // A low resolution plan of the actual towers anchors the reflected city
  // across the avenue. Raise the query point along the reflected sight line.
@@ -309,10 +319,17 @@ const urbanFrag=harborDay+streetShader+`
   }else if(type>7.5&&type<8.5){
    c+=harborSky(r,3.)*vec3(.046,.12,.19)*(.5+.74*fres);
    c+=sun*vec3(1.42,1.04,.82)*pow(max(0.,dot(r,sunSea)),59.);
+  }else if(type>9.5){
+   c*=.72+.31*age-.23*max(frontGrid(W.x,4.),frontGrid(W.z,4.));
   }else if(type>8.5){
    vec2 q=vec2(local.x+local.z,local.y);
    c*=1.-.59*frontGrid(q.x,2.76)-.31*frontGrid(q.y,1.64);
    c+=vec3(.071,.083,.11)*fres;
+  }
+  if(N.y>.81&&f<81.&&W.y>3.){
+   c*=padShade(p);
+   float contact=exp(-dot(p.xz,p.xz)*.051-abs(p.y+6.62-streetEye)*.54);
+   c*=1.-.56*contact;
   }
   if(f<125.){
    vec3 b=burstLight.xyz-p;
@@ -350,8 +367,8 @@ function cityBuildings(root,detail,plan,light){
  const glazing=[0x234361,0x1d3458,0x345a6e,0x294863,0x2a394e,0x22344a];
  function office(x,z,w,d,h,style,rich){
   const color=glazing[style],stone=style%3===0?cream:style%3===1?0xc2bfb8:0x89969c;
-  const podium=rich?Math.min(h*.25,12.36):0;
-  const width=w*.86,depth=d*.88;
+  const podium=rich?12.36:0;
+  const pad=rich&&h<75,width=pad?w:w*.86,depth=pad?d:d*.88;
   if(rich){
    add(x,2.93,z,w-2,5.86,d-2,0x182d46,6);
    add(x,6.16,z,w+.68,1.,d+.68,stone,9);
@@ -385,6 +402,28 @@ function cityBuildings(root,detail,plan,light){
     add(x,y,z,width+1.62,1.5,depth+1.62,stone);
   }
   add(x,h,z,width+1.16,1.89,depth+1.16,stone);
+  if(pad){
+   // Mark a clear touchdown zone, keeping plant rooms off the landing pads.
+   add(x,h+.958,z,width-.4,.026,depth-.4,0x495763,10);
+   const radius=Math.min(Math.min(width,depth)*.346,17);
+   for(let i=0;i<32;i++){
+    const a=i*Math.PI/16;
+    add(x+radius*Math.cos(a),h+.99,z+radius*Math.sin(a),.45,.04,radius*.172,0xf2de9e,0,-a);
+   }
+   for(const s of [-1,1]){
+    add(x+s*radius*.31,h+1,z,1.07,.042,radius*.94,0xe2e7dd);
+    add(x,h+1,z+s*radius*1.12,.74,.055,2,0xffb248);
+    for(const k of [-1,1]){
+     const xx=x+s*(width*.5-2.1),zz=z+k*(depth*.5-2.1);
+     add(xx,h+1.3,zz,1.18,.7,1.18,0x263747);
+     add(xx,h+1.8,zz,1.12,.42,1.12,0x45edee,7);
+    }
+    add(x+s*(width*.5-.87),h+1,z,.32,.05,depth-1.7,0xffaa22);
+    add(x,h+1,z+s*(depth*.5-.87),width-1.7,.05,.32,0xffaa22);
+   }
+   add(x,h+1,z,radius*.55,.048,.9,cream);
+   return;
+  }
   add(x,h+2.8,z,width*.68,4.57,depth*.64,base,9);
   if(!rich)return;
   for(let i=0;i<5;i++){
@@ -444,6 +483,8 @@ function cityBuildings(root,detail,plan,light){
   // leave a wedge of sky visible from directly below the flyover.
   const along=(u,y,w,h,c,t=0)=>rail(point(A,u,y),point(B,u,y),w,h,c,t,.06+.162*(Math.abs(u)+w/2));
   along(0,0,17,1.13,0xa3a4a1);along(0,.61,16,.16,0x41424a);
+  along(0,.70,.23,.025,0xf7b84e);
+  for(const u of [-7.45,7.45])along(u,.70,.19,.025,0xe8ece0);
   for(const s of [-1,1]){
    along(8.31*s,1.19,.55,1.22,limestone);
    along(8.31*s,2.34,.18,.19,rim);
@@ -612,15 +653,15 @@ function cityBuildings(root,detail,plan,light){
 // silhouettes as the main view.
 function streetTrees(parent,plan,light){
  const material=new T.ShaderMaterial({uniforms,side:T.DoubleSide,
-  vertexShader:`varying vec2 st;varying vec3 p;varying float shade;
+  vertexShader:treeViewVertex+`varying vec2 st;varying vec3 p;varying float shade;
    attribute vec2 choice;
    void main(){
     st=vec2(mix(.005,.995,uv.x)*.5+choice.x*.5,uv.y);
-    shade=choice.y;
+    shade=choice.y;treeVisibility=crownVisibility(.168);
     vec4 v=modelMatrix*instanceMatrix*vec4(position,1.);
     p=v.xyz;gl_Position=projectionMatrix*viewMatrix*v;
    }`,
-  fragmentShader:'uniform vec3 sunSea;\n'+streetShader+`
+  fragmentShader:'uniform vec3 sunSea;\n'+streetShader+treeViewFragment+`
    varying vec3 p;
    varying vec2 st;
    varying float shade;
@@ -629,7 +670,7 @@ function streetTrees(parent,plan,light){
    void main(){
     vec4 leaf=texture2D(streetLeaves,st);
     if(leaf.a<.48)discard;
-    frontNear(p);
+    treeFade();
     float d=length(p-cameraPosition);
     vec3 w=p+vec3(yardOffset.x,0.,yardOffset.y);
     float light=streetSun(w+sunSea*2.,vec3(0,1,0));
@@ -704,11 +745,12 @@ function buildCityFront(parent,material){
     st=vec2(mix(.005,.995,uv.x)*.5+choice.x*.5,uv.y);
     gl_Position=projectionMatrix*viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.);
    }`,fragmentShader:`uniform sampler2D leaf;varying vec2 st;void main(){if(texture2D(leaf,st).a<.48)discard;gl_FragColor=vec4(1.);}`});
+ const grove=streetGrove(detail,plan,light);
  const sunScene=new T.Scene();
  function bake(){
   const previous=renderer.getRenderTarget();
   const original=[];
-  architecture.showAll();
+  architecture.showAll();grove.shadows(true);
   sunScene.add(stock);
   stock.traverse(o=>{
    if(!o.isMesh)return;
@@ -719,7 +761,7 @@ function buildCityFront(parent,material){
    pending=false;
   }finally{
    for(const [o,m] of original)o.material=m;
-   group.add(stock);renderer.setRenderTarget(previous);
+   grove.shadows(false);group.add(stock);renderer.setRenderTarget(previous);
   }
  }
  const floorMat=material(streetShader+cityRoad());
@@ -747,7 +789,12 @@ function buildCityFront(parent,material){
  const bay=new T.Mesh(new T.PlaneGeometry(6700,6700),waterMat);
  bay.rotation.x=-Math.PI/2;bay.position.y=-1.24;group.add(bay);
  function update(p,t){
+  day.eyeY=Math.max(0,Math.round(p.y/4)*4);
   syncMaritimeLight(day);
+  if(trees.visible===cockpit.deepTrees||grove.root.visible!==cockpit.deepTrees){
+   trees.visible=!cockpit.deepTrees;grove.root.visible=cockpit.deepTrees;pending=true;
+  }
+  grove.update(p);
   const u=uniforms;
   u.streetEye.value=p.y+6.62;
   u.seaTime.value=t;

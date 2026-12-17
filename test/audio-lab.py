@@ -111,17 +111,19 @@ if os.getenv('STRATOS')=='1':
  }
  """+src[b:]
 if os.getenv('CITY_FRONT')=='1':
- src=src.replace('const pil=rangeState(',P('src/boulevard.js').read_text()+'\n const pil=rangeState(')
+ src=src.replace('const pil=rangeState(',P('src/boulevard.js').read_text()+'\n'+P('src/front-space.js').read_text()+'\n const pil=rangeState(')
  src=src.replace('pil.sea=true;', '').replace('const pil=rangeState(lab.rig.profile.scale,0,true);','const pil=rangeState(lab.rig.profile.scale,0,true);pil.front=true;')
  if tape=='cruise':
   a=src.index(' function cruiseTape(');b=src.index('// CITY FRONT / local space',a)
   src=src[:a]+"""
  function cruiseTape(i){
   const k=i/5;
-  return {forward:+(k<141),boost:k===9,boostHeld:k>=9&&k<140,
-    jump:k===49,jumpHeld:k>=49&&k<55};
+  if(ROOF_RUN)return {jump:k===0,jumpHeld:k<27,side:k>=21&&k<27?-1:0,
+    boost:k===21,boostHeld:k>=21&&k<27};
+  return {forward:+(k<71),boost:k===9,boostHeld:k>=9&&k<70};
  }
  """+src[b:]
+  src=src.replace('ROOF_RUN','true' if os.getenv('ROOFTOP')=='1' else 'false')
   src=src.replace('pil.bound=320;pil.depth=480;', 'pil.front=true;pil.x=frontAxis;pil.bound=pil.depth=600;')
 if tape in ('break','burn'):
  src=src.replace('const pil=rangeState()',P('src/encounter.js').read_text()+'\n const pil=rangeState(6.4,0,true);openDrill(pil);pil.autoFocus=true')

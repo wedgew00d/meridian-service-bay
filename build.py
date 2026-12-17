@@ -72,7 +72,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck weather light plume air finish optics service propulsion skyway facilities surface ocean stratos metropolis boulevard city-front range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival obstacles flights mission eclipse kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view mission-view range-view squadron orrery-break orrery-view kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
+           'illumination deck weather light plume air finish optics service propulsion skyway facilities surface ocean stratos metropolis boulevard front-space canopy city-front range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival obstacles flights mission eclipse kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view mission-view range-view squadron orrery-break orrery-view kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -143,12 +143,12 @@ eclipse_stills = [(0, '遭遇', '環蝕　／　超大型機 ORRERY と交戦'),
 lab_body = flight_gallery('eclipse-1300', eclipse_stills, '作戦 04')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.36.0', 'AT-12 FLIGHT DECK · v1.36.0', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.37.0', 'AT-12 FLIGHT DECK · v1.37.0', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
 assert eclipse_stills[0][2] in motion
 output('motion.html', motion)
 ocean = motion.replace('data-lab="1"', 'data-lab="1" data-ocean="1"', 1)
-ocean = ocean.replace('AT-12 FLIGHT DECK · v1.36.0', 'OCEAN FRONT · v1.36.0', 1)
+ocean = ocean.replace('AT-12 FLIGHT DECK · v1.37.0', 'OCEAN FRONT · v1.37.0', 1)
 ocean_stills = [(0,'夕焼け','夕陽へ向かって滑走する AT–12 S'),
                 (1,'晴天','午前の白い雲と二筋の白波'),
                 (2,'夜','港の誘導灯と月光の反射'),
@@ -167,7 +167,7 @@ ocean = ocean.replace(lab_body, water_body, 1)
 assert ocean_stills[0][2] in ocean and 'FLIGHT DECK <em>' not in water_body
 output('ocean.html', ocean)
 sky = ocean.replace('data-ocean="1"', 'data-sky="1"', 1)
-sky = sky.replace('OCEAN FRONT · v1.36.0', 'STRATOS · v1.36.0', 1)
+sky = sky.replace('OCEAN FRONT · v1.37.0', 'STRATOS · v1.37.0', 1)
 airspace_stills = [(0,'巡航','高度 4,200 m　／　雲海と空中母艦'),
                    (1,'旋回','進路を曲げても残る二筋の飛行雲'),
                    (2,'上昇','夕日へ向かって急上昇'),
@@ -180,7 +180,7 @@ sky = sky.replace(water_body, sky_body, 1)
 assert airspace_stills[0][2] in sky and ocean_stills[0][2] not in sky
 output('sky.html', sky)
 metro = sky.replace('data-sky="1"', 'data-sky="1" data-city="1"', 1)
-metro = metro.replace('STRATOS · v1.36.0', 'METROPOLIS · v1.36.0', 1)
+metro = metro.replace('STRATOS · v1.37.0', 'METROPOLIS · v1.37.0', 1)
 metro_stills = [(0,'月夜','高度 4,200 m　／　光の湾を望む'),
                 (1,'旋回','摩天楼を右手に飛行雲を引いて旋回'),
                 (2,'回避','上昇から右へ空中ステップ'),
@@ -193,18 +193,26 @@ metro = metro.replace(sky_body, metro_body, 1)
 assert metro_stills[0][2] in metro and airspace_stills[0][2] not in metro
 output('metropolis.html', metro)
 front = metro.replace('data-sky="1" data-city="1"', 'data-front="1"', 1)
-front = front.replace('METROPOLIS · v1.36.0', 'CITY FRONT · v1.36.0', 1)
+front = front.replace('METROPOLIS · v1.37.0', 'CITY FRONT · v1.37.0', 1)
 front_stills = [(0,'海岸通り','晴天　／　青いガラスと赤い高架の間に立つ AT–12 S'),
                 (1,'加速','海岸通りをブーストで北上'),
-                (2,'跳躍','交差点で跳び、湾岸の三塔を望む'),
-                (3,'高架下','橋脚の脇をすり抜けて中央広場へ'),
+                (2,'跳躍','立体の街路樹を見下ろし、左へブースト'),
+                (3,'屋上着地','ヘリポートから高架と海岸通りを望む'),
                 (4,'迎撃','作戦 03　／　海岸通りの防衛線'),
-                (5,'環蝕','作戦 04　／　摩天楼を背に進む超大型機 ORRERY'),
+                (5,'環蝕','作戦 04　／　摩天楼を背に炎上する超大型機 ORRERY'),
                 (6,'撃破','主環が砕け、装甲片が市街地に降り注ぐ')]
-front_body = offline_gallery('city-front-1360', front_stills, '地上都市戦', 'CITY FRONT')
+front_body = offline_gallery('city-front-1370', front_stills, '地上都市戦', 'CITY FRONT')
 front = front.replace(metro_body, front_body, 1)
 assert front_stills[0][2] in front and metro_stills[0][2] not in front
 output('city-front.html', front)
+trees = text('src/trees.html')
+for frame in ('grove', 'avenue', 'above'):
+    pair = []
+    for mode, label in [('old', '従来　交差板'), ('new', '新版　立体樹冠')]:
+        pic = encoded(P(f'media/city-front-1370/{frame}-{mode}.webp').read_bytes())
+        pair.append(f'<figure><img alt="{label}" draggable="false" src="data:image/webp;base64,{pic}"><figcaption>{label}</figcaption></figure>')
+    trees = trees.replace('{{' + frame + '}}', ''.join(pair))
+output('trees.html', trees)
 replay = motion.replace('data-lab="1"', 'data-lab="1" data-beam-demo="1"', 1)
 replay = replay.replace(lab_body, flight_gallery('air', air_stills, '一騎打ち'), 1)
 assert 'AT–12 S　一騎打ち' in replay

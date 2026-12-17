@@ -21,7 +21,7 @@ const mainPulse={name:'PULSE',periods:[16,13,11,9,8],speed:166,windup:.066,life:
 // Free aim only assists a contact in front. It never changes the camera lock.
 const bladeRange=20,bladeCone=Math.cos(24*Math.PI/180);
 function bladeTarget(p){
- const inReach=id=>kiteLive(p,id)&&kiteRange(p,id)<=bladeRange&&Math.abs(dronePoint(p,id).y-p.y-7.6)<=10;
+ const inReach=id=>kiteLive(p,id)&&kiteRange(p,id)<=bladeRange&&Math.abs(dronePoint(p,id).y-p.y-7.6)<=10&&(!p.front||!streetSight(p,dronePoint(p,id)));
  if(p.focus>=0)return inReach(p.focus)?p.focus:-1;
  let best=-1,score=Infinity;
  for(let id=0;id<contactCount(p);id++){
@@ -39,7 +39,7 @@ function bladeTarget(p){
 function relayTarget(p){
  const m=p.mission,id=p.focus;
  if(!m?.rush||p.ace||m.linkUntil<=p.time||!kiteLive(p,id))return -1;
- return kiteRange(p,id)<=38&&Math.abs(dronePoint(p,id).y-p.y-7.6)<=9?id:-1;
+ return kiteRange(p,id)<=38&&Math.abs(dronePoint(p,id).y-p.y-7.6)<=9&&(!p.front||!streetSight(p,dronePoint(p,id)))?id:-1;
 }
 function relayCut(p,id){
  const m=p.mission;
@@ -174,7 +174,7 @@ function sampleCut(p){
  if(p.site&&Math.abs(b.tick-b.hit)<=5)cutThroughSite(p,visibleBase,tip,b.heavy?2.1:1.2,'blade');
  if(!first)return;
  b.scored=true;
- if(d>reach+3.2||!kiteLive(p,b.target))return;
+ if(d>reach+3.2||!kiteLive(p,b.target)||p.front&&streetSight(p,target))return;
  const id=b.target,amount=b.heavy?32:[0,7,9,15][b.stage];
  b.hold=b.heavy?9:b.stage===3?7:4;
  if(b.relay)p.mission.relays++;
@@ -326,8 +326,12 @@ function releaseBeam(p){
   b.contacts=hits.map(h=>h.q);
   if(hits.length){
    b.target=hits[0].id;b.end=hits[0].q;
-   p.mission.pierced+=hits.length-1;
+   if(!p.front)p.mission.pierced+=hits.length-1;
   }else b.target=-1;
+ }
+ if(p.front){
+  hits=frontBeam(p,b,hits);
+  if(p.mission?.rush&&!p.ace)p.mission.pierced+=Math.max(0,hits.length-1);
  }
  if(p.site)cutThroughSite(p,{x:p.x,y:p.y+7.6,z:p.z},b.exit||b.end,2.5,'beam');
  for(const {id,q} of hits){
@@ -353,7 +357,7 @@ function moveInField(p,target,dt){
  }
  if(p.titan)orreryClearance(p);
  if(p.site)siteMove(p,sx,sz);
- if(p.front)frontClear(p);
+ if(p.front)frontMove(p,sx,sz);
  p.v=Math.hypot(p.vx,p.vz);
 }
 // A neutral stick retains momentum throughout the discharge. Keep the exact
@@ -380,13 +384,16 @@ function advanceFlight(p,dt,quick){
   p.vy=Math.min(tune.liftCap,p.vy+accel*dt);
  }else p.vy=Math.max(-fallLimit,p.vy-gravity*dt);
  // Limit the last few metres of upward travel only. No hover assist on release.
- if(p.vy>0)p.vy=Math.min(p.vy,Math.sqrt(2*90*Math.max(0,flightCeiling-p.y)));
- const deck=p.site?siteFloor(p):0;
+ const level=p.front?streetLevel(p):null;
+ const maxY=level?level.ceiling:flightCeiling;
+ if(p.vy>0)p.vy=Math.min(p.vy,Math.sqrt(2*90*Math.max(0,maxY-p.y)));
+ const deck=level?level.floor:p.site?siteFloor(p):0;
  p.y+=p.vy*dt;
- if(p.y>=flightCeiling){p.y=flightCeiling;p.vy=0}
+ if(p.y>=maxY){p.y=maxY;p.vy=0}
  if(p.y<=deck&&p.vy<0){
   p.hit=Math.min(1.2,Math.abs(p.vy)/24);p.air=false;p.land=0;p.landings++;p.y=deck;p.vy=0;
-  if(deck>0&&p.hit>.74)siteShock(p,{x:p.x,y:p.y,z:p.z},1.2,'land');
+  if(level)streetLanding(p,level);
+  if(p.site&&deck>0&&p.hit>.74)siteShock(p,{x:p.x,y:p.y,z:p.z},1.2,'land');
   p.arc='';p.stepOpen=false;
   if(!p.autoJet)p.carryMask=0;
   if(!quick)p.refill=Math.min(p.refill,.05);
@@ -644,10 +651,10 @@ function advanceWings(p,first=0){
    at={x:at.x+(q.x-at.x)*u+b.sx*fan,y:at.y+(q.y-at.y)*u+b.arc*arc,z:at.z+(q.z-at.z)*u+b.sz*fan};
    if(v>=1)b.arrive=true;
   }
-  if(p.site&&!b.retired){
+  if((p.site||p.front)&&!b.retired){
    const o=b.at||b.start;
    if(o){
-    const h=siteRound(p,o,at,b.near?1:3,'link');
+    const h=p.front?frontRound(p,o,at,'link'):siteRound(p,o,at,b.near?1:3,'link');
     if(h){b.hit=true;at={x:h.x,y:h.y,z:h.z}}
    }
   }
@@ -677,11 +684,12 @@ function resolvePulses(p,i,dt){
    if(t>=0&&t<=1&&t<at){at=t;contact=id}
   }
   if(b.y+dy<=0&&dy<0&&-b.y/dy<at){at=-b.y/dy;contact=-1}
-  if(p.site){
+  if(p.site||p.front){
    // Start at the chassis on the first tick. A long barrel can cross the wall.
-   const guard=b.checked?null:siteRound(p,{x:p.x,y:p.y+7.5,z:p.z},b,1,'pulse');
+   const center={x:p.x,y:p.y+7.5,z:p.z};
+   const guard=b.checked?null:p.front?frontRound(p,center,b,'pulse'):siteRound(p,center,b,1,'pulse');
    b.checked=true;
-   const h=guard||siteRound(p,b,next,1,'pulse',at);
+   const h=guard||(p.front?frontRound(p,b,next,'pulse',at):siteRound(p,b,next,1,'pulse',at));
    if(h){
     if(guard){b.x=h.x;b.y=h.y;b.z=h.z}
     at=guard?0:h.t;contact=-1;
@@ -752,7 +760,7 @@ function vaporEvent(p,type,x,z,h,dx,dz,power){
 }
 function rangeEmit(p,type,force){
  const dx=type===2?0:p.vx/(Math.abs(p.v)||1),dz=type===2?0:p.vz/(Math.abs(p.v)||1);
- vaporEvent(p,type,p.x,p.z,type===2?0:p.y,-dx,-dz,force);
+ vaporEvent(p,type,p.x,p.z,type===2&&!p.front?0:p.y,-dx,-dz,force);
 }
 // Step impulse and jump-cancel use separate windows. Direction belongs to
 // the button edge, even if the stick has already returned to neutral.
@@ -1034,13 +1042,14 @@ function rangeTick(p,i){
   const x=p.x,z=p.z;
   advanceImpact(p,i,dt);
   if(p.site&&(p.x!==x||p.z!==z))siteMove(p,x,z);
-  if(p.front)frontClear(p);
+  if(p.front&&(p.x!==x||p.z!==z))frontMove(p,x,z);
  }
  if(p.air&&cut){
   p.lift=false;
   const q=dronePoint(p,cut.target);
   p.vy=slew(p.vy,Math.max(-23,Math.min(14,(q.y-p.y-7.6)*6)),140*dt);
-  p.y=Math.min(flightCeiling,Math.max(.01,p.site?siteFloor(p):0,p.y+p.vy*dt));
+  const level=p.front?streetLevel(p):null;
+  p.y=Math.min(level?level.ceiling:flightCeiling,Math.max(.01,level?level.floor:p.site?siteFloor(p):0,p.y+p.vy*dt));
  }else if(p.air)advanceFlight(p,dt,quick);
  // Keep the HUD continuous at the fixed tick where the paid burst ends.
  if(p.fuel<=0){p.linked=p.autoJet=p.sustain=false;p.carryMask=0}
@@ -1060,7 +1069,7 @@ function rangeTick(p,i){
  p.braking=slew(p.braking,stopping?1:0,dt*10);
  if(stopping&&v0>10&&p.stopAge>.44){
   p.stopAge=0;p.stopPower=gaitSat(v0/23);
-  vaporEvent(p,1,p.x,p.z,0,-oldX/v0,-oldZ/v0,.65*p.stopPower);
+  vaporEvent(p,1,p.x,p.z,p.front?p.y:0,-oldX/v0,-oldZ/v0,.65*p.stopPower);
  }
  trackImpulse(p,oldX,oldZ,ax,az);
  const damp=1-Math.exp(-dt*8);
@@ -1144,7 +1153,7 @@ function flightResponse(p,dt,cmd,feet,free,lift,sink,squat){
   foot.anchorZ=foot.nextZ=foot.step;
  }
  // Rebound happens after the existing IK compression, without lifting a pad.
- const rebound=p.hit*gaitSat(1-p.y/2)*Math.sin(Math.PI*gaitSat((p.land-.14)/.29));
+ const rebound=p.hit*gaitSat(1-heightAboveDeck(p)/2)*Math.sin(Math.PI*gaitSat((p.land-.14)/.29));
  return [-.044*snap, w*(.023*rebound-.014*sink-.014*brace+.016*launch),-twist,3.6*snap+1.8*w*lead*jet];
 }
 // Direction and timing stay on the 120 Hz simulation clock. The shoulders
@@ -1257,7 +1266,9 @@ function actionForm(p,dt,cmd,feet,body,lift,sink){
   shoe.lift=mix(shoe.lift,p.y/p.scale+pad,blend);
   shoe.heading=mix(shoe.heading,local('dir',s*.043+.14*side+.19*swing*wind,4),blend);
   if(!p.air&&!moving&&!b&&pad<.0004&&blend>.99999){
-   shoe.lift=shoe.pitch=0;shoe.step=s*.145;shoe.stepX=s*.071;shoe.heading=s*.043;
+   // IK solves in world space. A planted foot on a roof must retain
+   // its elevation even once the landing blend has settled completely.
+   shoe.lift=p.front?p.y/p.scale:0;shoe.pitch=0;shoe.step=s*.145;shoe.stepX=s*.071;shoe.heading=s*.043;
    shoe.stage='flat';
   }else shoe.stage='swing';
   shoe.anchorZ=shoe.nextZ=shoe.step;
@@ -1404,7 +1415,7 @@ function loadTransfer(p,dt,cmd,feet,body,boost){
  const across=stop*((m.brakeX||0)*c-(m.brakeZ||0)*s);
  // Extend the lead heel just before touchdown, absorb the impact in two
  // legs, then lift the torso out of the squat without a second bounce.
- const hit=p.air?gaitEase((-p.vy-5)/15)*gaitEase(1-p.y/Math.max(.001,-p.vy*.28)):
+ const hit=p.air?gaitEase((-p.vy-5)/15)*gaitEase(1-heightAboveDeck(p)/Math.max(.001,-p.vy*.28)):
   gaitSat(p.hit)*(1-gaitEase((p.land-.04)/.22));
  const crouch=active&&!p.air?gaitSat(p.hit)*envelope(p.land,.109,.143,.42):0;
  const land=follow('plant',active?hit:0,24,8);
@@ -1459,7 +1470,7 @@ function verticalLine(p,dt,cmd,feet,body){
  m.lineV=p.jumpAge<=dt?p.vy:slew(m.lineV??p.vy,p.vy,dt*94);
  if(!m.line||!valid||!p.air)return;
  const fall=gaitEase((-m.lineV+4)/23),rise=gaitEase((m.lineV-2)/22);
- const apex=1-rise-fall,ready=gaitEase(p.y/Math.max(2.6,-m.lineV*.258));
+ const apex=1-rise-fall,ready=gaitEase(heightAboveDeck(p)/Math.max(2.6,-m.lineV*.258));
  const w=gaitEase(m.line)*ready;
  const arm=1-gaitEase(p.combat.raise);
  const mix=(x,y,f=w)=>x+(y-x)*f;
@@ -1497,10 +1508,13 @@ function verticalLine(p,dt,cmd,feet,body){
   a.clearance=Math.max(0,a.lift-alt);a.anchorZ=a.nextZ=a.step;
  }
 }
+function heightAboveDeck(p){
+ return p.front?Math.max(0,p.y-streetLevel(p).floor):p.y;
+}
 function rangePose(p,dt,omega){
  const k=p.scale;
  const gait=gaitSat(p.v/4),slide=p.glide||0,air=p.air;
- const lift=gaitEase(p.y/3.44),free=Math.max(lift,slide);
+ const lift=gaitEase(heightAboveDeck(p)/3.44),free=Math.max(lift,slide);
  // Unload the previous landing as the next jump tucks the knees.
  const sink=(1-lift)*p.hit*gaitSat(p.land/.132)*(2-gaitSat(p.land/.132))*(1-gaitEase((p.land-.13)/.43));
  const pre=p.arc==="float"?0:p.pending>=0?1-p.pending/.108:1-gaitEase(p.jumpAge/.153);

@@ -251,8 +251,10 @@ function makePulses(parent){
   b.waves.forEach((w,j)=>pressureFront(w,j,clock,fx));
   const age=(b.tick-beamDelay)*rangeStep;
   const hold=beamLevel(age);
-  const end=b.exit||(b.target>=0?dronePoint(p,b.target):b.end);
+  const aim=b.exit||(b.target>=0?dronePoint(p,b.target):b.end);
   const source=tip||b.start;
+  const wall=p.front&&(streetSight(p,source)||frontTrace(source,aim,.35));
+  const end=wall||aim;
   if(hold>.001){
    const peak=Math.exp(-age*15);
    const pulse=.5+.5*Math.cos(32*age);
@@ -289,7 +291,11 @@ function makePulses(parent){
     add(a0,a1,j%4?.12:.19,0,j%2?violet:mint,hold*(.83+.41*pulse));
    }
   }
-  if(b.target>=0){
+  if(p.front&&(wall||b.wall)&&hold>.001){
+   add(end,end,4.3,1,ice,hold);
+   add(end,end,6.8,4+age,ember,.51*hold);
+  }
+  if(b.target>=0&&!wall){
    const end=b.exit?b.end:dronePoint(p,b.target);
    if(b.contacts)for(let j=1;j<b.contacts.length;j++){
     const q=b.contacts[j],u=gaitSat((age-.035*j)/.35);

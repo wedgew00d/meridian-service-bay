@@ -41,7 +41,7 @@ function makeWrecks(parent,frames,material){
  // Reserve the parts for each slot once, including contact-heavy waves.
  for(const row of rig)for(let j=0;j<Math.max(...templates.map(x=>x.length));j++)row.push({obj:new T.Object3D()});
  const smoke=makePlumeBatch(parent),chips=makeKiteChips(parent),spall=makeSpall(parent);
- function scatter(d,parts,long){
+ function scatter(d,parts,long,front){
   const q=throwPoint(d,d.blast),rot=new T.Quaternion().setFromEuler(wreckAngles(d,d.blast));
   const cells=templates[d.role||0];
   parts.active=cells.length;
@@ -59,6 +59,8 @@ function makeWrecks(parent,frames,material){
    h.spin=(rnd(1)-.5)*24;h.at=V(q.x+r.x,Math.max(.52,q.y+r.y),q.z+r.z);
    h.vel=V(r.x*3.85+11*(rnd(13)-.5)+d.dx*5,4+10*rnd(11)+.6*r.y,r.z*3.85+12*(rnd(9)-.5)+d.dz*5);
    h.bounce=(h.vel.y+Math.sqrt(h.vel.y**2+43*2*Math.max(0,h.at.y-.36)))/43;
+   h.floor=0;
+   if(front)Object.assign(h,streetScrap(h.at,h.vel,h.bounce));
    h.span=.22+.21*rnd(14);
    h.life=long?18.8+1.2*rnd(15):3.48+.9*rnd(15);
   }
@@ -79,7 +81,7 @@ function makeWrecks(parent,frames,material){
     continue;
    }
    if(parts.parent!==d){
-    scatter(d,parts,!!a.scrap);
+    scatter(d,parts,!!a.scrap,p.front);
     if(p.sea&&p.splashPart&&p.time-d.blast<.5){
      // Select two actual pieces and register their first contact with water.
      // Reuses the existing drag law, independently of the camera and FPS.
@@ -96,14 +98,14 @@ function makeWrecks(parent,frames,material){
     const o=h.obj,lag=age-h.bounce,s=h.span;
     o.visible=age<h.life;
     if(!o.visible)continue;
-    const drift=(1-Math.exp(-1.36*age))/1.36;
+    const drift=(1-Math.exp(-1.36*(h.floor?Math.min(age,h.bounce):age)))/1.36;
     o.quaternion.setFromAxisAngle(h.axis,h.spin*(p.sky?age:Math.min(age,h.bounce+s))).multiply(h.rot);
     o.position.copy(h.at).addScaledVector(h.vel,drift);
     // Use the rotated support height to keep tilted vanes out of the deck.
     const e=m.setFromMatrix4(o.matrix.makeRotationFromQuaternion(o.quaternion)).elements,sz=h.size;
     const base=.44*(Math.abs(e[1])*sz.x+Math.abs(e[4])*sz.y+Math.abs(e[7])*sz.z);
     const y=h.at.y+h.vel.y*age-21.5*age*age;
-    o.position.y=p.sky?y:lag<0?Math.max(base,y+(base-.36)*(age/h.bounce)**4):base+Math.max(0,21.5*lag*(s-lag));
+    o.position.y=p.sky?y:lag<0?Math.max(h.floor+base,y+(base-.36)*(age/h.bounce)**4):h.floor+base+Math.max(0,21.5*lag*(s-lag));
     if(p.sea){
      // Damp the dry rebound and submerge each fragment on its own clock.
      if(lag>0){

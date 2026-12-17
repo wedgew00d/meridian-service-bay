@@ -385,8 +385,8 @@ function castAce(p,w){
  }else if(w.kind==='ray'){
   const x=aim.x-origin.x,y=aim.y-origin.y,z=aim.z-origin.z,L=Math.hypot(x,y,z)||1;
   const end={x:origin.x+x/L*180,y:origin.y+y/L*180,z:origin.z+z/L*180};
-  if(p.site){
-   const h=siteRound(p,origin,end,9,'cover',1,.76);
+  if(p.site||p.front){
+   const h=p.front?(frontRound(p,cockpitCenter(e),origin,'cover',1,.32)||frontRound(p,origin,end,'cover',1,.76)):siteRound(p,origin,end,9,'cover',1,.76);
    if(h){end.x=h.x;end.y=h.y;end.z=h.z}
   }
   a.beam={birth:t,origin,end,aim,hit:false};a.beams++;
@@ -414,7 +414,7 @@ function resolveAce(p,prev){
  if(cut){
   if(f.blade&&f.blade.tick>=f.blade.hit&&!cut.checked){
    const sw=f.ribbon.at(-1),body=cockpitCenter(p);cut.checked=true;
-   if(sw&&flaredContact(sw.base,sw.tip,body,body)>=0){
+   if(sw&&flaredContact(sw.base,sw.tip,body,body)>=0&&(!p.front||!streetSight(p,cockpitCenter(e)))){
     pilotImpact(p,body,34,a.sign,'heavy');cut.hit=true;
    }
   }

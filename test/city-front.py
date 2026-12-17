@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  js=p.evaluate
  p.goto(url+'?test=1&openExternalBrowser=1')
  js('meridian.pilot.enter()')
- assert js("meridian.version")=='1.36.0'
+ assert js("meridian.version")=='1.37.0'
  def state(t=0):
   return js('(time)=>pilotStep(time)',t)
  def screen(name):
@@ -70,13 +70,22 @@ with sync_playwright() as pw:
    const g=a.getContext('2d');g.drawImage(c,0,0,a.width,a.height);
    return Array.from(g.getImageData(0,0,a.width,a.height).data)}""")
  on=capture()
+ assert state()['deepTrees']
+ p.keyboard.press(',');old=state()
+ assert not old['deepTrees'] and old['paused'] and old['streetDetail']
+ assert all(old[k]==a[k] for k in ['x','z','height','t','velocity','energy','yaw'])
+ classic=capture()
+ p.keyboard.press(',');assert state()['deepTrees']
+ again=capture()
+ diff=lambda x,y:sum(abs(i-j) for i,j in zip(x,y))/len(x)
+ print('Zelkova RGBα change and restore',diff(on,classic),diff(on,again),flush=True)
+ assert diff(on,classic)>.07 and diff(on,again)<.12
  p.keyboard.press('.');c=state()
  assert not c['streetDetail'] and c['paused']
  assert all(c[k]==a[k] for k in ['x','z','height','t','velocity','energy','yaw'])
  off=capture()
  p.keyboard.press('.');assert state()['streetDetail']
  restored=capture()
- diff=lambda x,y:sum(abs(i-j) for i,j in zip(x,y))/len(x)
  print('Street detail RGBα change and restore',diff(on,off),diff(on,restored),flush=True)
  assert diff(on,off)>.1 and diff(on,restored)<.12
  p.keyboard.up('x');p.keyboard.up('w');p.keyboard.press('c')
@@ -93,6 +102,25 @@ with sync_playwright() as pw:
  print('First facade',s['x'],s['z'],flush=True)
  assert 460<s['x']<463
  p.keyboard.up('a');p.keyboard.up('x')
+ p.keyboard.press('r')
+ p.keyboard.down('Space');state(.875)
+ p.keyboard.down('a');p.keyboard.down('x');state(.25)
+ for key in ('a','x','Space'):p.keyboard.up(key)
+ s=state(1.8)
+ assert s['street']['level']=='roof' and 20<s['height']<21
+ assert s['street']['landings']==1 and .1<s['street']['boom']<.95
+ s=state(4);print('Roof, settled soles',s['low'],flush=True)
+ assert min(s['low'])>s['height']-.1
+ screen('pad')
+ p.keyboard.press('r')
+ p.keyboard.down('Space');p.keyboard.down('d');state(3)
+ p.keyboard.up('d');p.keyboard.up('Space')
+ s=state(1.12)
+ print('Road deck',s['street'],flush=True)
+ assert s['street']['level']=='road' and 23<s['height']<24
+ s=state(4);print('Viaduct, settled soles',s['low'],flush=True)
+ assert min(s['low'])>s['height']-.1
+ screen('road')
  for w,h in [(568,320),(390,844),(844,390)]:
   p.set_viewport_size({'width':w,'height':h});state()
   if snap:screen('field'+str(w))
@@ -107,7 +135,7 @@ with sync_playwright() as pw:
  print('Touch launch / boost / jump / streets / switching all five stages OK',flush=True)
  p.tap('#sortieWatch');s=state(2.4);screen('wave')
  assert s['demo'] and s['mission']['kills']>0
- s=state(7)
+ s=state(9.35)
  assert s['mission']['phase']=='transit'
  assert '中央広場' in p.inner_text('#skyWaypoint')
  screen('nav')
@@ -115,6 +143,7 @@ with sync_playwright() as pw:
  screen('plaza')
  s=state(28);screen('port')
  assert s['mission']['kills']==96
+ assert s['street']['blocked']>0 and s['street']['wallShots']>0
  s=state(19);r=s['mission']['report']
  print('03',r,flush=True)
  assert r['win'] and r['kills']==96
