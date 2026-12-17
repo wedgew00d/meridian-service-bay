@@ -82,6 +82,20 @@ if os.getenv('SURFACE')=='1':
     evade,evadeHeld:k>=71&&k<72||k>=150&&k<151,quick:k===125};
  }
  """+src[b:]
+if os.getenv('WEATHER')=='1' and tape=='cruise':
+ # Same input and rain envelope as weather-film.py. Drive audio at 40 Hz.
+ src=src.replace('[(0,0,75)]','[(0,0,100)]').replace('rate*7.5','rate*10')
+ a=src.index(' function cruiseTape(');b=src.index(' const pil=rangeState(',a)
+ src=src[:a]+"""
+ function cruiseTape(i){
+  const k=i/5;
+  const wet=Math.max(0,Math.min(1,(i/120-158/24)/1.36));
+  pil.seaRain=wet*wet*(3-2*wet);
+  return {forward:+(k<230),side:k>=76&&k<86||k>=207&&k<217?1:k>=146&&k<154?-1:0,
+    boost:k===9||k===106||k===182,boostHeld:k>=9&&k<60||k>=106&&k<163||k>=182&&k<231,
+    jump:k===65,jumpHeld:k>=65&&k<71,evade:k===79,evadeHeld:k>=79&&k<80,quick:k===209};
+ }
+ """+src[b:]
 if tape in ('break','burn'):
  src=src.replace('const pil=rangeState()',P('src/encounter.js').read_text()+'\n const pil=rangeState(6.4,0,true);openDrill(pil);pil.autoFocus=true')
 if tape in ('lift','cross'):

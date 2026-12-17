@@ -152,6 +152,8 @@ function motionSound(ctx,master,reverb,noise){
  const spool=voice('triangle',112,.56,0,.31),core=voice('sine',51,.62,0,.36);
  // Near-field wash has little room return. A low rolling band lingers
  // after contact and two short, decorrelated hiss bands follow the spray.
+ const rainfall=voice('air',3280,.54,.19,.12);
+ const gust=voice('air',430,1.12,-.32,.26);
  const surf=voice('air',222,.82,.04,.082);
  const spume=[-.73,.73].map(pan=>voice('air',1250,.82,pan,.074));
  const wash=[-.62,.62].map(p=>voice('air',285,.54,p,.69));
@@ -520,6 +522,10 @@ function motionSound(ctx,master,reverb,noise){
   const landing=sea?flight.hit*Math.exp(-flight.land*3.9):0;
   const kick=sea?Math.exp(-8*Math.min(flight.stepAge,flight.quickAge,flight.boostAge))*depth:0;
   const coast=depth*runSpeed;
+  const squall=sea?(flight.seaRain||0):0;
+  const wind=.71+.2*Math.sin(seaTime*1.27)+.09*Math.cos(seaTime*3.26);
+  apply(rainfall,2890+420*wind,.128*squall*(.81+.32*wind),.2);
+  apply(gust,320+197*wind,.153*squall*(wind+.14*runSpeed),.27);
   const surfLevel=(sea?.038:0)+.30*coast+.49*landing+.17*kick;
   apply(surf,204+91*coast+101*landing,surfLevel,sea?.12:.05);
   for(let j=0;j<2;j++){

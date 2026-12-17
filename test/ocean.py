@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  js=p.evaluate
  p.goto(url+'?test=1&openExternalBrowser=1')
  js('meridian.pilot.enter()')
- assert js("meridian.version")=='1.32.0'
+ assert js("meridian.version")=='1.33.1'
  def state(t=0):
   return js('(time)=>pilotStep(time)',t)
  def screen(name):
@@ -109,7 +109,19 @@ with sync_playwright() as pw:
  assert state()['mission']['titan'] and state()['ocean']
  p.tap('#sortieWatch')
  s=state(5);screen('titan')
- r=state(19)['mission']['report']
+ # Render before the first secondary contact, then sample the scatter
+ # and the last frozen frame. A single seek would skip scheduling splashes.
+ s=state(14.45)
+ initial=s['water']['impact']
+ s=state(2.21)
+ heavy,small=js('orreryPieces()')
+ assert heavy>0 and small>0 and not s['mission']['report']
+ screen('entry')
+ s=state(2.34)
+ r=s['mission']['report']
+ assert js('orreryPieces()')==[0,0] and s['water']['impact']>initial+10
+ assert state(.5)['water']==s['water']
+ screen('submerged')
  print('Ocean 04:',r,state()['water'],flush=True)
  assert abs(r['time']-19.342)<.01 and state()['water']['impact']>0
  assert r and r['win']

@@ -1,10 +1,30 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.32.0　2026-12-17**　WebGL 2、Three.js r170。外洋と軌道ステーションを舞台にしたメカアクションと整備格納庫。
+**v1.33.1　2026-12-17**　WebGL 2、Three.js r170。外洋と軌道ステーションを舞台にしたメカアクションと整備格納庫。
 
 海上戦は `ocean.html`、甲板戦は `motion.html`、整備格納庫は `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
+
+## v1.33.1　OCEAN FRONT　超大型機の着水と沈降
+
+[月下の作戦 04](ocean.html?course=eclipse&weather=night)　·　[モバイル・LINE 共有用](ocean.html?course=eclipse&weather=night&openExternalBrowser=1)　·　[甲板の作戦 04](motion.html?course=eclipse)
+
+「作戦実演」か I キーで、左右のユニットが先に落ち、主環と本体が時間差で沈む様子を確認できる。海上では大きな部品の着水に合わせて飛沫が広がり、リザルトには煙と波が残る。甲板では引き続き破片が跳ねてその場に残る。
+
+## v1.33.0　OCEAN FRONT　海上の光と天候
+
+[晴天](ocean.html?weather=clear)　·　[夕焼けの自由航行](ocean.html?course=cruise&weather=sunset)　·　[夜の ORRERY](ocean.html?course=eclipse&weather=night)　·　[雨の海上戦](ocean.html?weather=rain)　·　[音声付き映像](media/Meridian-v1330.mp4)
+
+[![夕日へ向かって滑走する AT–12 S](media/ocean-1330/wake-sunset.webp)](ocean.html?course=cruise&weather=sunset)
+
+初期設定は晴天。出撃前は下部の「晴天　⇄」を押すたびに、晴天 → 夕焼け → 夜 → 雨の順に変わる。「モード選択」から直接選べる。時間帯と天候は組み合わせ済みの 4 種類。
+
+- **操縦中**　スラッシュ（`/`）で順送り。左上のコース名を開けば、好きな空を直接選べる。現在の位置、照準、航跡を保持したまま変わる。
+- **静止比較**　C で一時停止してから `/` を押すと即座に切り替わる。ピリオド（`.`）は従来通り航跡の比較。C で再開。
+- **甲板に戻る**　外洋の天候は海上だけに適用。甲板では従来の照明に戻り、同じ起動中に再び海を選ぶと直前の天候を引き継ぐ。
+
+[夜の洋上港](media/ocean-1330/port-night.webp)　·　[雨天の波紋](media/ocean-1330/wake-rain.webp)　·　[月下の超大型機](media/ocean-1330/titan-night.webp)　·　[実装・検証](NOTES.md)
 
 ## v1.32.0　OCEAN FRONT　海面の応答
 

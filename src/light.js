@@ -9,7 +9,7 @@ void main(){
  base=tint;uvp=panel;code=kind;
  gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
 }`;
-const common=circuitLight+`
+const common=circuitLight+weatherBlock+`
 uniform float finalPass,seaMode;
 uniform vec4 boostFlux,boostZone,jumpFx,pulseSource,pulseContact,burstLight;
 // The world runs relative to the pilot. Reuse the same points for the reflected view.
@@ -56,6 +56,16 @@ uniform vec2 pixels;
 float sat(float a){return clamp(a,0.,1.);}
 float hash(vec2 p){vec3 p3=fract(p.xyx*.1031);p3+=dot(p3,p3.yzx+33.33);return fract((p3.x+p3.y)*p3.z);}
 float ns(vec2 p){return texture2D(noiseMap,p).r;}
+vec3 offshoreMetal(vec3 c,vec3 base,vec3 n,vec3 v){
+ if(seaMode<.5||seaWeather.x>.99999)return c;
+ vec3 tint=seaWeather.x*vec3(1.)+seaWeather.y*vec3(.767,.441,.408)+seaWeather.z*vec3(.137,.271,.468)+seaWeather.w*vec3(.43,.608,.691);
+ vec3 hi=oceanKey*(max(dot(n,sunSea),0.)*base*.77+.6*pow(max(.0,dot(reflect(-v,n),sunSea)),34.));
+ return c*tint+(1.-seaWeather.x)*hi;
+}
+vec3 offshoreFog(vec3 current){
+ if(seaMode<.5)return current;
+ return current*seaWeather.x+vec3(.29,.089,.073)*seaWeather.y+vec3(.009,.032,.084)*seaWeather.z+vec3(.114,.192,.227)*seaWeather.w;
+}
 float cloud(vec2 p){return texture2D(noiseMap,p).g;}
 float gauss(float x){return exp(-x*x);}
 float shape(float x,float w,float aa){return 1.-smoothstep(w-aa,w+aa,abs(x));}

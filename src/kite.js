@@ -50,6 +50,7 @@ function buildKites(horizon,material){
    }
   }
   if(highlight<.5)c=mix(c,vec3(.58,.71,.86)*dot(c,vec3(.32,.55,.13)),.68)*.79;
+  if(code<2.5)c=offshoreMetal(c,base,n,v);
   if(heat>.01){
    float vent=smoothstep(.22,.9,heat)*(.62+rim*.79);
    c+=vec3(1.5,.18,.013)*heat*(vent+.59*step(2.5,code));
@@ -57,7 +58,7 @@ function buildKites(horizon,material){
   }
   if(pulseContact.w>.001)c+=vec3(1.46,.40,.05)*pulseLight(pulseContact,pos,n,.105)*(.5+1.55*rim);
   float fog=1.-exp(-.004*max(0.,length(cameraPosition-pos)-27.));
-  gl_FragColor=vec4(mix(c,vec3(.095,.16,.23),fog),${alpha});
+  gl_FragColor=vec4(mix(c,offshoreFog(vec3(.095,.16,.23)),fog),${alpha});
  }`;
  const mat=material(bodyPaint('1.'));
  const cuts=[],split=()=>cuts.push(geo.i.length);

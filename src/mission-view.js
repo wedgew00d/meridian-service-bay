@@ -49,7 +49,9 @@ function setupMission(){
  }
  initWingTurn();
  const dest=$('sortieSelect');
- for(const option of $('pilotCourse').options)if(option.value!=='missionDemo'&&option.value!=='compare')dest.add(option.cloneNode(true));
+ const seaChoices=$('seaChoices').cloneNode(true);
+ seaChoices.id='briefSeaChoices';dest.add(seaChoices);
+ for(const option of $('pilotCourse').options)if(!option.value.startsWith('climate-')&&option.value!=='missionDemo'&&option.value!=='compare')dest.add(option.cloneNode(true));
  dest.onchange=()=>{
   const target=$('pilotCourse');
   target.value=dest.value;dest.selectedIndex=0;dest.blur();
@@ -134,6 +136,14 @@ function syncMissionHUD(p,label){
   label('briefName',title);
   $('environment').hidden=!!r;
   $('sail').hidden=!p.sea;
+  $('weather').hidden=!p.sea||!!r;
+  const choices=$('briefSeaChoices');
+  if(choices.disabled!==$('weather').hidden)choices.hidden=choices.disabled=$('weather').hidden;
+  if(p.sea){
+   const time=cockpit.climate.preset;
+   label('weather',time.name+'　⇄');
+   $('weather').dataset.band=time.id;
+  }
   $('waterFx').hidden=!p.sea||!!r;
   $('waterFx').setAttribute('aria-pressed',String(!!cockpit.fluid));
   label('waterFx',cockpit.fluid?'航跡　流体':'航跡　従来');
@@ -141,7 +151,7 @@ function syncMissionHUD(p,label){
   label('rushPlace',p.sea?'海域に':'第七甲板に');
   label('firstPlace',p.sea?'外洋に敵編隊が接近中。':'第七甲板に敵編隊が接近中。');
   if(p.sea){
-   label('briefCode','MISSION　0'+(boss?4:m.wide?3:m.rush?2:1)+'　 /　 PACIFIC　 ·　 10:40');
+   label('briefCode','MISSION　0'+(boss?4:m.wide?3:m.rush?2:1)+'　 /　 PACIFIC　 ·　 '+cockpit.climate.preset.clock);
    if(m.wide&&!boss){
     label('briefTitle','OCEAN FRONT');label('briefName','外洋の迎撃線');
    }else label('briefName','洋上戦　／　'+title);

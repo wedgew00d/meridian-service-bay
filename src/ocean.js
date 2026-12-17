@@ -1,10 +1,10 @@
-// OCEAN FRONT / v1.32.0. All positions below are in world metres.
+// OCEAN FRONT / v1.33.0. All positions below are in world metres.
 // Only the pilot adapter knows about mission state. The swell is decorative:
 // y=0 remains the simulation's stable hover/recharge plane.
 const marineSky = `
 uniform sampler2D cumulus;
 uniform float seaTime;
-const vec3 sunSea=normalize(vec3(.69,.46,-.77));
+${weatherSky}
 vec3 maritimeSky(vec3 ray,float lod){
  float h=max(0.,ray.y);
  float az=atan(ray.x,-ray.z);
@@ -23,6 +23,13 @@ vec3 maritimeSky(vec3 ray,float lod){
  float band=exp(-h*39.);
  sky=mix(sky,vec3(.47,.843,1.28),.64*band);
  sky+=vec3(1.,.89,.71)*(.095*pow(sun,6.)+.33*pow(sun,63.)+2.83*pow(sun,940.));
+ if(seaWeather.x<.999999){
+  vec3 c=seaWeather.x*sky;
+  if(seaWeather.y>0.)c+=seaWeather.y*sundown(ray,tex,h,v,sun,lod);
+  if(seaWeather.z>0.)c+=seaWeather.z*midnightSky(ray,h,az,sun,lod);
+  if(seaWeather.w>0.)c+=seaWeather.w*rainClouds(ray,h,lod);
+  return c;
+ }
  return sky;
 }
 `;
@@ -37,7 +44,7 @@ vec4 rippleAt(vec2 world){
  return (state-vec4(0.,128./255.,128./255.,128./255.))*end;
 }
 `;
-const marineWave=surfaceSample+`
+const marineWave=weatherBlock+surfaceSample+`
 uniform float seaTime;
 uniform vec2 yardOffset;
 uniform vec4 filmMove;
@@ -68,6 +75,7 @@ void main(){
  train(q,vec2(.69,.724),3.13,.015,1.8,smallW);
  h+=smallW*(1.-smoothstep(20.,69.,d));
  h*=1.-smoothstep(155.,360.,d);
+ h*=1.+.44*seaWeather.w-.135*seaWeather.z;
  float cushion=exp(-dot(world.xz,world.xz)*.06)*filmMove.w;
  world.y+=1.29*h.z*(1.-.81*cushion)-.46-.23*cushion;
  vec4 field=rippleAt(q);
@@ -75,7 +83,7 @@ void main(){
  seaSlope=h;pos=world;
  gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }`;
-const marineWater=marineSky+surfaceSample+`
+const marineWater=marineSky+surfaceSample+squallNormals+`
 uniform sampler2D windSlopes,spindrift;
 uniform vec4 filmMove,navGate;
 uniform vec2 foamOrigin,yardOffset;
@@ -107,6 +115,15 @@ void main(){
  float leeward=smoothstep(.32,.7,var);
  float energy=.92+.33*leeward;
  grad*=energy;
+ vec3 rainfall=vec3(0.);
+ if(seaWeather.w>0.){
+  vec2 cell=p*.636;
+  float aa=max(length(dFdx(cell)),length(dFdy(cell)));
+  rainfall=(rainRing(cell,t*1.44,aa)+rainRing(rot*cell*1.54+34.,t*1.64,aa*1.54))
+    *seaWeather.w*(1.-smoothstep(.062,.224,aa));
+  grad+=rainfall.xy*.246+(c.xy-.5)*.232*seaWeather.w;
+ }
+ grad*=1.-.186*seaWeather.z;
  vec2 q=pos.xz;
  float nozzle=min(length(q-padA.xy),length(q-padB.xy));
  float wave=sin(nozzle*5.8-t*12.+a.a*2.9);
@@ -136,13 +153,25 @@ void main(){
   vec3 sceneLight=textureLod(reflectMap,clamp(uv,.003,.997),1.3+1.1*detail).rgb;
   sky=mix(sky,sceneLight,.68*safe*(1.-smoothstep(85.,280.,dist)));
  }
- vec3 col=mix(deep,sky*vec3(.51,.675,.817),min(.57,fres*.65+.016));
+ vec3 cold=seaWeather.x*vec3(1.)+seaWeather.y*vec3(1.34,.407,.48)+seaWeather.z*vec3(.133,.211,.284)+seaWeather.w*vec3(.59,.67,.52);
+ deep*=cold;
+ deep+=seaWeather.y*vec3(.045,.006,.008)*(.35+.65*scatter);
+ vec3 glass=seaWeather.x*vec3(.51,.675,.817)+seaWeather.y*vec3(.843,.712,.717)+seaWeather.z*vec3(.58,.745,.946)+seaWeather.w*vec3(.68,.787,.811);
+ vec3 col=mix(deep,sky*glass,min(.57,fres*.65+.016));
  vec3 halfWay=normalize(sunSea+V);
  float glint=max(0.,dot(N,halfWay));
  float wide=pow(max(.0,dot(normalize(V.xz),-normalize(sunSea.xz))),10.);
  float spec=pow(glint,188.)*1.12+pow(glint,1090.)*12.;
  spec+=wide*(.065+.38*(1.-detail))*smoothstep(.15,.82,ripple-.68);
- col+=vec3(1.,.909,.77)*spec*(.42+.62*leeward);
+ vec3 specTint=seaWeather.x*vec3(1.,.909,.77)+seaWeather.y*vec3(1.91,.697,.151)+seaWeather.z*vec3(.369,.796,1.37)+seaWeather.w*vec3(.053,.085,.089);
+ col+=specTint*spec*(.42+.62*leeward);
+ col+=rainfall.z*vec3(.36,.549,.626);
+ float reflected=seaWeather.y+seaWeather.z;
+ if(reflected>.001){
+  vec2 viewDir=-normalize(V.xz);
+  float spark=pow(max(0.,dot(viewDir,normalize(sunSea.xz))),121.);
+  col+=reflected*specTint*spark*(.028+.223*pow(ripple*.74,4.));
+ }
  col*=1.-.42*force*exp(-.037*dot(q,q));
  if(dist<45.)col*=.59+.41*shadow(pos,vec3(0.,1.,0.),1.);
  col+=boostLight(pos)*.38;
@@ -172,20 +201,33 @@ void main(){
   float streak=smoothstep(.1,.74,.44+.31*(a.a-.5)+.63*(b.r-.46)+.51*(a.b-.5));
   float breakers=core*(.018+.49*holes+.36*lace+.17*bubbles)*(.56+.45*streak)+.25*ridge*web;
   wash=max(max(track*.48*web,jet*(.19+.67*web)),breakers);
-  col=mix(col,vec3(.016,.347,.397),min(.67,.45*aer+.13*ridge));
-  col+=vec3(.014,.116,.172)*churn*(.26+holes);
+  col=mix(col,vec3(.016,.347,.397)*oceanFoam,min(.67,.45*aer+.13*ridge));
+  col+=vec3(.014,.116,.172)*churn*oceanFoam*(.26+holes);
  }
- col+=vec3(0.,.14,.172)*(track+ring)*(.45+web);
- vec3 foam=vec3(1.05,1.4,1.74)*(.48+leeward*.41+.62*b.a+.28*c.b);
+ col+=vec3(0.,.14,.172)*(track+ring)*oceanFoam*(.45+web);
+ vec3 foam=vec3(1.05,1.4,1.74)*oceanFoam*(.48+leeward*.41+.62*b.a+.28*c.b);
  col=mix(col,foam,sat(froth*.84+wash));
  float fog=1.-exp(-.00112*max(.0,dist-43.));
  // Preserve the sense of swell at glancing angles as the fine
  // normal bands converge to their means.
  float squall=cloud(p*vec2(.00086,.0024)-t*.00083);
  float shelf=smoothstep(84.,246.,dist);
- col=mix(col,mix(vec3(.009,.067,.171),vec3(.093,.244,.491),
-   smoothstep(.21,.76,squall))+.061*wide,shelf*.73);
- col=mix(col,vec3(.245,.478,.868),fog*.73);
+ float cloudShade=smoothstep(.21,.76,squall);
+ vec3 farColor=seaWeather.x*(mix(vec3(.009,.067,.171),vec3(.093,.244,.491),cloudShade)+.061*wide);
+ farColor+=seaWeather.y*(mix(vec3(.061,.026,.061),vec3(.246,.074,.095),cloudShade)+wide*vec3(.637,.178,.06));
+ farColor+=seaWeather.z*(mix(vec3(.002,.007,.025),vec3(.009,.032,.107),cloudShade)+wide*vec3(.033,.114,.211));
+ farColor+=seaWeather.w*(mix(vec3(.024,.084,.11),vec3(.086,.172,.184),cloudShade)+wide*vec3(.1,.122,.152));
+ col=mix(col,farColor,shelf*.73);
+ col=mix(col,oceanHorizon,fog*.73);
+ if(seaWeather.x<.999){
+  // A broken path of coloured port lights on the far side of the swell.
+  vec2 port=vec2(807.,-1170.)-yardOffset-cameraPosition.xz;
+  float along=dot(normalize(port),-normalize(V.xz));
+  float shine=pow(max(.0,along),93.)*smoothstep(35.,155.,dist);
+  vec3 lamps=vec3(.83,.295,.092)*smoothstep(.02,.13,grad.x)+vec3(.025,.32,.405);
+  col+=lamps*shine*(seaWeather.z+.31*seaWeather.y+.13*seaWeather.w)*pow(clamp(ripple*.771,0.,1.),5.);
+  col=mix(col,oceanHorizon,seaWeather.w*.61*(1.-exp(-dist*.0017)));
+ }
  // Only the approach to the border and an active rendezvous use markers.
  float edge=max(abs(p.x)-apronEdge,abs(p.y)-apronDepth);
  float limit=smoothstep(-28.,-6.,max(abs(yardOffset.x)-apronEdge,abs(yardOffset.y)-apronDepth));
@@ -250,7 +292,7 @@ function coastGeometry(group,rand){
   void main(){
    vec3 n=normalize(nrm),q=pos+vec3(yardOffset.x,0.,yardOffset.y);
    float d=length(pos-cameraPosition);
-   vec3 sun=normalize(vec3(.69,.46,-.77));
+   vec3 sun=sunSea;
    float key=max(0.,dot(n,sun));
    vec3 c=base*(vec3(.39,.532,.719)+key*vec3(2.48,2.11,1.85));
    float fog=1.-exp(-d*.000215);
@@ -282,6 +324,36 @@ function coastGeometry(group,rand){
     if(pos.y<.15)c*=.67;
    }
    vec3 haze=mix(vec3(.168,.359,.706),vec3(.113,.268,.603),smoothstep(0.,520.,pos.y));
+   if(seaWeather.x<.999999){
+    vec3 V=normalize(pos-cameraPosition);
+    float front=pow(max(0.,dot(V,sunSea)),8.);
+    vec3 light=mix(oceanBounce,oceanAmbient,.5+.5*n.y);
+    vec3 dusk=mix(vec3(.137,.058,.101),vec3(.752,.188,.055),front);
+    vec3 blue=mix(vec3(.006,.019,.061),vec3(.032,.107,.238),front);
+    float scud=cloud(V.xz*.44-vec2(.0037,.0011)*seaTime);
+    float sheet=smoothstep(.294,.637,scud);
+    vec3 wet=mix(vec3(.19,.29,.321),vec3(.041,.089,.113),sheet)+front*vec3(.204,.251,.274);
+    vec3 air=seaWeather.x*haze+seaWeather.y*dusk+seaWeather.z*blue+seaWeather.w*wet;
+    float extra=seaWeather.w*(.000316+sheet*.000381)+seaWeather.y*.000076;
+    fog=1.-(1.-fog)*exp(-d*extra);
+    haze=air;
+    if(code>12.5){
+     vec3 fade=seaWeather.x*vec3(1.)+seaWeather.y*vec3(.522,.207,.302)+seaWeather.z*vec3(.058,.132,.249)+seaWeather.w*vec3(.267,.46,.475);
+     c*=fade;
+    }else{
+     float lit=seaWeather.y+seaWeather.z+.45*seaWeather.w;
+     c=mix(base*(light+key*oceanKey)+oceanKey*.343*pow(max(dot(n,normalize(sun-V)),0.),42.),c,seaWeather.x);
+     if(code>2.5)c+=lit*vec3(4.2,1.01,.237)*(.85+.6*sin(seaTime*3.+q.x));
+     if(d>260.&&q.y>4.&&abs(n.y)<.52&&code<2.5){
+      // Keep windows on the curved facade, with dark intervals and floors.
+      vec2 f=vec2((q.x+.63*q.z)*.127,(q.y-10.)/11.);
+      float rooms=hash(floor(f));
+      float windowLight=(1.-smoothstep(.18,.37,abs(fract(f.y)-.28)))
+       *(1.-smoothstep(.22,.48,abs(fract(f.x)-.5)))*smoothstep(.18,.78,rooms);
+      c+=mix(vec3(.24,1.49,2.11),vec3(3.6,1.34,.38),step(.7,rooms))*lit*windowLight;
+     }
+    }
+   }
    gl_FragColor=vec4(mix(c,haze,fog),1.);
   }`});
  // Overlapping ridges. Coordinates, normals and weathering all live in
@@ -435,12 +507,13 @@ function makeSpray(parent,random){
  }`,
  fragmentShader:`
  varying vec3 mist;
+ uniform vec3 oceanFoam;
  uniform sampler2D noiseMap;
  void main(){
   vec2 d=gl_PointCoord*2.-1.;d.x+=.59*d.y*sign(mist.z-.5);d.x*=1.24;
   float r=dot(d,d);
   float dust=textureLod(noiseMap,d*.006+mist.yz,0.).r;
-  gl_FragColor=vec4(vec3(1.34,1.86,2.16)*(.57+.6*mist.b),mist.x*(.38+1.46*dust)*(1.-smoothstep(.01,.96,r)));
+  gl_FragColor=vec4(oceanFoam*vec3(1.34,1.86,2.16)*(.57+.6*mist.b),mist.x*(.38+1.46*dust)*(1.-smoothstep(.01,.96,r)));
  }`});
  const spray=new T.Points(geometry,mat);spray.frustumCulled=false;spray.renderOrder=8;
  spray.name='Jet mist';parent.add(spray);return spray;
@@ -455,6 +528,10 @@ function buildOcean(horizon){
  slopes.wrapS=slopes.wrapT=T.RepeatWrapping;
  slopes.generateMipmaps=true;slopes.minFilter=T.LinearMipmapLinearFilter;
  slopes.magFilter=T.LinearFilter;slopes.anisotropy=2;slopes.needsUpdate=true;
+ const shelf=new T.DataTexture(unpackBake('SQUALL_RG',2048*320*2),2048,320,T.RGFormat);
+ shelf.wrapS=T.RepeatWrapping;shelf.generateMipmaps=true;shelf.minFilter=T.LinearMipmapLinearFilter;
+ shelf.magFilter=T.LinearFilter;shelf.needsUpdate=true;
+ uniforms.shelfCloud={value:shelf};
  const wake=makeSeaWake();
  const light=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
  const flow=makeSurfaceWake(light?128:176),field=flow.field;
@@ -471,12 +548,14 @@ function buildOcean(horizon){
     ray=position;
     gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww;
    }`,
-  fragmentShader:marineSky+`
+  fragmentShader:weatherBlock+'uniform sampler2D noiseMap;\n'+marineSky+`
    varying vec3 ray;
    void main(){
     vec3 r=normalize(ray);
     vec3 c=maritimeSky(r,0.);
-    c+=vec3(14.,12.,9.)*(1.-smoothstep(.007,.009,length(r-sunSea)));
+    float radius=.007+.015*seaWeather.y;
+    c+=(vec3(14.,12.,9.)*seaWeather.x+vec3(18.,9.4,2.84)*seaWeather.y)*(1.-smoothstep(radius,radius+.002,length(r-sunSea)));
+    if(seaWeather.z>0.)c+=nightDetail(r,max(0.,r.y))*seaWeather.z;
     gl_FragColor=vec4(c,1.);
    }`});
  const sky=new T.Mesh(new T.BoxGeometry(1,1,1),skymat);
@@ -495,10 +574,11 @@ function buildOcean(horizon){
  group.add(water);
  const spray=makeSpray(group,random);
  const coast=coastGeometry(group,random);
+ const showers=squallLines(group,light),lights=navigationLights(group);
  const breakers=makeBreakers(group,flow,random,light);
  // When comparing during flight keep the same history under both views.
  function log(p){wake.log(p);if(cockpit.fluid||flow.tracking(p))flow.log(p)}
- function wreck(x,z,time,strength){if(cockpit.fluid||flow.tracking(lab.pilot))flow.wreck(x,z,time,strength)}
+ function wreck(x,z,time,strength,radius){if(cockpit.fluid||flow.tracking(lab.pilot))flow.wreck(x,z,time,strength,radius)}
  function update(p,t){
   const v=Math.hypot(p.vx,p.vz);
   const drive=gaitSat(v/36);
@@ -515,6 +595,8 @@ function buildOcean(horizon){
   }
   rect.set(field.x,field.z,1/field.span,+cockpit.fluid);
   breakers.update(p,cockpit.fluid);
+  showers(p,uniforms.seaWeather.value.w,cockpit.motion);
+  lights.visible=uniforms.seaWeather.value.x<.998;
  }
  return {group,water,sky,update,wake,flow,log,wreck};
 }
@@ -532,7 +614,7 @@ function makeBreakers(parent,flow,random,light){
  const points=new Float32Array(rows*count*3);
  for(let j=0;j<rows;j++)points.set(seeds,j*seeds.length);
  geometry.setAttribute('position',new T.BufferAttribute(points,3));
- const mat=new T.ShaderMaterial({uniforms:{noiseMap:uniforms.noiseMap,pixels:uniforms.pixels,emitters:{value:table}},
+ const mat=new T.ShaderMaterial({uniforms:{oceanFoam:uniforms.oceanFoam,noiseMap:uniforms.noiseMap,pixels:uniforms.pixels,emitters:{value:table}},
  transparent:true,depthWrite:false,vertexShader:`
  uniform sampler2D emitters;
  uniform vec2 pixels;
@@ -594,6 +676,7 @@ function makeBreakers(parent,flow,random,light){
  fragmentShader:`
  varying vec4 drop;
  varying vec3 tint;
+ uniform vec3 oceanFoam;
  uniform sampler2D noiseMap;
  void main(){
   vec2 q=gl_PointCoord*2.-1.;
@@ -601,7 +684,7 @@ function makeBreakers(parent,flow,random,light){
   q.x*=1.09+.44*drop.z;
   float w=1.-smoothstep(.018,1.,dot(q,q));
   float tear=textureLod(noiseMap,q*.017+drop.zy,0.).g;
-  gl_FragColor=vec4(tint,drop.x*w*(.33+1.16*tear));
+  gl_FragColor=vec4(tint*oceanFoam,drop.x*w*(.33+1.16*tear));
  }`});
  const mesh=new T.Points(geometry,mat);
  mesh.name='Breaking spray';mesh.frustumCulled=false;mesh.renderOrder=9;

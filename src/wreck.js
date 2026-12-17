@@ -217,7 +217,7 @@ function makePlumeBatch(parent){
   }
   if(p.site)ventFacilities(p,put);
   const wide=p.mission?.wide,rows=p.arena?.scrap??p.arena?.units;
-  if(orreryCut(p.titan))orreryClouds(p.titan,p.time-p.titan.finish,put,cockpit.motion,cockpit.trail);
+  if(orreryCut(p.titan))orreryClouds(p.titan,p.time-p.titan.finish,put,cockpit.motion,cockpit.trail,p.sea);
   else if(p.titan)for(const h of p.arena.events)if(h.size)plume(h,p.time-h.birth,h.seed,4.25,.94,Math.sqrt(h.size/4.4));
   if(rows)for(let k=0;k<rows.length&&count<96;k++){
    const d=wide?rows[rows.length-1-k]:rows[k].dead;

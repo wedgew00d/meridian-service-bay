@@ -396,16 +396,29 @@ void main(){
  // The hangar's boxed probes contain warm overhead light strips. Outside,
  // take the specular horizon and diffuse water bounce from the open sea.
  if(seaMode>.5){
-   vec3 S=normalize(vec3(.69,.46,-.77)),r=reflect(-V,clearN);
+   vec3 S=sunSea,r=reflect(-V,clearN);
    float sunlit=max(0.,dot(N,S))*s;
-   vec3 fill=mix(vec3(.063,.206,.338),vec3(.437,.62,.842),.5+.5*N.y);
-   diffuse=mix(diffuse,fill+vec3(2.84,2.52,2.16)*sunlit,.8);
+   vec3 fill=mix(oceanBounce,oceanAmbient,.5+.5*N.y);
+   diffuse=mix(diffuse,fill+oceanKey*sunlit,.8+.148*(1.-seaWeather.x));
    vec3 seaProbe=mix(vec3(.019,.142,.281),vec3(.574,.938,1.42),smoothstep(-.21,.11,r.y));
    seaProbe=mix(seaProbe,vec3(.106,.394,.917),smoothstep(.0,.87,r.y));
    indirect=mix(indirect,seaProbe*(f0+(1.-f0)*hi*.83)*(1.-.66*rough),.74);
    spec=spec*.32+vec3(1.,.947,.872)*f0*lobe(N,V,S,rough)*sunlit*2.7;
    rim=rim*.44+vec3(.79,.9,1.)*fres*(.083+sunlit*1.17);
    coat*=.51;
+   if(seaWeather.x<.999999){
+    vec3 tint=seaWeather.x*vec3(1.)+seaWeather.y*vec3(1.34,.52,.253)+seaWeather.z*vec3(.132,.41,.847)+seaWeather.w*vec3(.45,.66,.74);
+    float wet=seaWeather.w;
+    vec3 horizon=mix(oceanBounce,oceanHorizon*1.47,smoothstep(-.09,.04,r.y));
+    horizon=mix(horizon,oceanAmbient,smoothstep(.03,.68,r.y));
+    vec3 schlick=f0+(1.-f0)*hi*.87;
+    vec3 glimmer=horizon+oceanKey*(.19*pow(max(.0,dot(S,r)),8.)+.76*pow(max(.0,dot(S,r)),56.));
+    indirect=mix(glimmer*schlick*(1.-.52*rough),indirect,seaWeather.x);
+    spec*=tint;
+    rim=rim*tint+oceanKey*pow(1.-sat(dot(clearN,V)),3.4)*(.18+.47*sunlit)*(1.-seaWeather.x);
+    coat=coat*tint+(.016+.166*hi)*glimmer*(.17+.69*wet)*(1.-seaWeather.x);
+    diffuse+=vec3(.041,.123,.226)*pow(1.-sat(dot(clearN,V)),1.7)*seaWeather.z;
+   }
  }
  vec3 c=(albedo*(1.-metal*.83)*diffuse+indirect+spec+coat+rim)*contact+glow;
  if(look>.5){

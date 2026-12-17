@@ -225,6 +225,9 @@
  #cockpit #sortieMenu footer:has(#formation:not([hidden])) i{display:none}
  #cockpit #sortieMenu footer:has(#formation:not([hidden])) button{flex:1;min-width:0;padding:.5em .1em;letter-spacing:0}
 }
+@media(max-width:360px){
+ #cockpit #sortieMenu footer:has(#formation:not([hidden])) #switchApron{flex-grow:1.28}
+}
 @media(max-height:610px) and (orientation:portrait){
  #sortieMenu:has(#sortieSwap:not([hidden])) #sortieHelp{visibility:hidden}
 }
@@ -238,6 +241,13 @@
 #cockpit.ocean #sortieMenu .launch button:first-child{min-width:10em}
 #cockpit #sortieMenu #waterFx{color:#adfaff;border-color:#74e2f9b0;min-width:7em;white-space:nowrap;letter-spacing:0}
 #cockpit #sortieMenu #waterFx[aria-pressed=false]{color:#b5c7d3;border-color:#7a9aab}
+#cockpit #sortieMenu #weather{min-width:6.7em;color:#b6f6ff;border-color:#8ce9ffbd;background:linear-gradient(112deg,#16628b61,#04172ae0);white-space:nowrap;letter-spacing:0}
+#cockpit #sortieMenu #weather[data-band=sunset]{color:#ffcb9f;border-color:#ffb47fba;background:#46212cbf}
+#cockpit #sortieMenu #weather[data-band=night]{color:#d7cbff;border-color:#b2abffc4;background:#131b43c9}
+#cockpit #sortieMenu #weather[data-band=rain]{color:#c6e6f0;border-color:#a1c6d3cc;background:#233a46c9}
+#cockpit #sortieMenu #weather:hover{background:#26647d;color:white}
+@media(max-width:800px){#cockpit.ocean #sortieMenu footer:has(#weather:not([hidden])) :is(b,#briefSize,i){display:none}}
+@media(max-width:429px){#cockpit.ocean #sortieMenu footer:has(#weather:not([hidden])){gap:3px}#cockpit.ocean #sortieMenu footer #weather{font-size:9px}}
 #washMode{position:absolute;top:16%;left:50%;transform:translateX(-50%);font-weight:700;color:#bffaff;background:#011c2ddb;padding:.6em 1.2em;letter-spacing:.08em;border-bottom:2px solid #6ceaff;pointer-events:none}
 @media(max-width:630px){
  #cockpit.ocean #sortieMenu footer:has(#waterFx:not([hidden])) :is(b,#briefSize,i){display:none}
@@ -261,7 +271,7 @@
 <section id="sortieMenu" hidden aria-label="実戦ミッション">
  <header>
   <svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg>
-  <strong>MERIDIAN</strong><small>v1.32.0</small>
+  <strong>MERIDIAN</strong><small>v1.33.1</small>
   <div class="commands"><button id="inspectWing" data-action="intel" hidden title="敵機識別　F">敵機識別</button><button id="sortieSound" data-action="sound">音声 OFF</button>
    <label class="pick">モード選択<select id="sortieSelect" aria-label="別のモードを選ぶ"><option value="" disabled selected>モード選択</option></select></label>
   </div>
@@ -324,7 +334,7 @@
   <div class="launch"><button id="sortieAgain" data-action="retry">再出撃 <kbd id="retryKey">R</kbd></button>
    <button data-action="brief" id="sortieBack">作戦概要へ</button></div>
  </article>
- <footer><button id="environment" type="button" data-action="environment" title="戦闘環境を切り替える">海上 ⇄</button><button id="sortieSwap" data-action="sortieSwap" hidden>作戦 03 へ</button><span id="sortieDeck">MERIDIAN　 /　 DECK 07</span><button id="switchApron" type="button" hidden data-action="apron" title="甲板の新旧を切り替える　0">甲板　暁</button><button id="waterFx" type="button" data-action="waterFx" title="航跡を切替　." aria-pressed="true" hidden>航跡　流体</button><button id="formation" type="button" data-action="formation" title="混成編隊とKITE単独を切り替える" hidden>敵　混成</button><button id="facilities" type="button" hidden data-action="facilities" aria-pressed="true" title="防護柵と冷却塔の有無を切り替える">設備　ON</button><i></i><strong id="briefSize">320 × 320 M</strong><i></i><b>AT–12 S</b></footer>
+ <footer><button id="environment" type="button" data-action="environment" title="戦闘環境を切り替える">海上 ⇄</button><button id="sortieSwap" data-action="sortieSwap" hidden>作戦 03 へ</button><span id="sortieDeck">MERIDIAN　 /　 DECK 07</span><button id="switchApron" type="button" hidden data-action="apron" title="甲板の新旧を切り替える　0">甲板　暁</button><button id="weather" type="button" data-action="weather" title="時間帯・天候を切替　/　晴天 → 夕焼け → 夜 → 雨" hidden>晴天　⇄</button><button id="waterFx" type="button" data-action="waterFx" title="航跡を切替　." aria-pressed="true" hidden>航跡　流体</button><button id="formation" type="button" data-action="formation" title="混成編隊とKITE単独を切り替える" hidden>敵　混成</button><button id="facilities" type="button" hidden data-action="facilities" aria-pressed="true" title="防護柵と冷却塔の有無を切り替える">設備　ON</button><i></i><strong id="briefSize">320 × 320 M</strong><i></i><b>AT–12 S</b></footer>
 </section>
 <div id="washMode" role="status" hidden></div>
 <div id="skyGuide" hidden>

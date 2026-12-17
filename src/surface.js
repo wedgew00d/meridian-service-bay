@@ -160,14 +160,13 @@ function makeSurfaceWake(n){
   if(now<=frame)return;
   frame=now;
   field.follow(p.x,p.z);
-  // Track two representative pieces per wreck, using their actual
-  // ballistic contact times from wreck.js, including off-axis entries.
+  // KITE and ORRERY register contacts on their individual flight clocks.
   for(let i=splashAt.length-1;i>=0;i--){
    const e=splashAt[i];
    if(e.at>t)continue;
    splashAt.splice(i,1);
-   if(t-e.at<.1&&Math.hypot(p.x-e.x,p.z-e.z)<110)
-    pulse('impact',e.x,e.z,e.at,e.force,2.55,0,0);
+   if(t-e.at<.1&&Math.hypot(p.x-e.x,p.z-e.z)<(p.titan?215:110))
+    pulse('impact',e.x,e.z,e.at,e.force,e.radius,0,0);
   }
   const ax=p.vx-ux,az=p.vz-uz,brake=Math.hypot(ax,az);
   const yaw=p.yaw+(p.faceOffset||0);
@@ -210,9 +209,9 @@ function makeSurfaceWake(n){
   stats.steps++;revision++;
   while(history.length&&t-history[0].start>history[0].life)history.shift();
  }
- function wreck(x,z,at,force){
+ function wreck(x,z,at,force,radius=2.55){
   if(splashAt.length>=96)return;
-  splashAt.push({x,z,at,force});
+  splashAt.push({x,z,at,force,radius});
  }
  return {log,field,wreck,tracking:p=>boat===p,get history(){return history},get revision(){return revision},get stats(){return stats}};
 }

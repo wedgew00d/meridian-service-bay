@@ -1,6 +1,8 @@
 // Operation 04. ORRERY is one moving assembly. Both picking and impact tests
 // use the same three local socket positions as the mechanical model.
 const orreryNames=['SOL','LUNA','CORE'];
+// The results screen freezes the simulation, including the wreck and the sea.
+const orreryAftermath=3.92;
 function openEclipse(p,brief=true,fracture=true){
  p.bound=320;p.depth=480;p.x=0;p.z=130;p.autoFocus=true;
  openDrill(p);openDuel(p);
@@ -132,7 +134,7 @@ function orreryTick(p){
   }
  }
  while(a.events.length&&t-a.events[0].birth>4.95)a.events.shift();
- if(m.result&&t-m.end>=(m.result==='win'?3.92:1.31)){
+ if(m.result&&t-m.end>=(m.result==='win'?orreryAftermath:1.31)){
   m.best=h.jumped;m.report=missionReport(p);
  }
 }

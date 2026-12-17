@@ -33,7 +33,7 @@ const capture=target(8,8,true,true),reflection=target(8,8,false,true),shadows=ta
 const airTarget=new T.WebGLRenderTarget(2,2,{depthBuffer:false,type:hdr?T.HalfFloatType:T.UnsignedByteType,minFilter:T.NearestFilter,magFilter:T.NearestFilter});
 const trailVectors=()=>({value:Array.from({length:32},()=>new T.Vector4())});
 const uniforms={
- seaMode:{value:0},...scarUniforms(),guardPulse:{value:new T.Vector3()},guardA:{value:new T.Vector4()},guardB:{value:new T.Vector4()},
+ ...seaUniforms(),seaMode:{value:0},...scarUniforms(),guardPulse:{value:new T.Vector3()},guardA:{value:new T.Vector4()},guardB:{value:new T.Vector4()},
  pulseSource:{value:new T.Vector4(0,0,0,0)},pulseContact:{value:new T.Vector4(0,0,0,0)},burstLight:{value:new T.Vector4()},yardOffset:{value:new T.Vector2()},trailCount:{value:0},rangeMode:{value:0},trailA:trailVectors(),trailB:trailVectors(),
  jumpFx:{value:new T.Vector4()},boostFlux:{value:new T.Vector4(0,0,0,0)},boostZone:{value:new T.Vector4()},labActive:{value:0},padA:{value:new T.Vector4()},padB:{value:new T.Vector4()},padHeights:{value:new T.Vector2()},
  ventAge:{value:-5},startClock:{value:-1},powerSpin:{value:0},eyeLight:{value:new T.Vector2()},busPoint:{value:V()},eyePoint:{value:V()}};

@@ -3,7 +3,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),T=require('three'),assert=require('node:assert/strict');
 const src=['geometry','gait','eclipse','wreck','orrery-break','orrery-view'].map(s=>fs.readFileSync('src/'+s+'.js','utf8')).join('\n');
 const cockpit={motion:true,trail:true},uniforms={burstLight:{value:new T.Vector4()}};
-const api=vm.runInNewContext(src+'\n;({buildOrrery,orreryClouds,orreryFlash,orreryFX,arcSupport})',{T,cockpit,uniforms});
+const api=vm.runInNewContext(src+'\n;({buildOrrery,orreryClouds,orreryFlash,orreryFX,arcSupport,arcCenter,arcAttitude,orreryAftermath})',{T,cockpit,uniforms});
 const parent=new T.Group(),rig=api.buildOrrery(parent,s=>new T.ShaderMaterial({fragmentShader:s}));
 const loose=rig.frame.getObjectByName('ORRERY / fall');
 function pilot(yaw=.41,y=17,fracture=true){
@@ -51,3 +51,58 @@ assert.equal(loose.children.filter(n=>n.name==='ORRERY / spall').reduce((sum,n)=
 console.log('21 actual assemblies + 116 secondary fragments; replay seek, height, bounce, toggles OK.',{peakPlumes,peakRibbons});
 assert(peakRibbons<1792&&peakPlumes<=96);
 rig.sync({});assert(!rig.frame.visible);
+
+// The sea has no deck contacts. The result screen cannot advance a late
+// splash, so even the final high arcs must clear the surface by then.
+const keel=rig.frame.getObjectByName('Keel').parent;
+const pods=['SOL','LUNA'].map(name=>parent.getObjectByName(name).parent);
+const shadows=loose.getObjectByName('ORRERY / contact');
+const spall=()=>loose.children.filter(o=>o.name==='ORRERY / spall').reduce((n,o)=>n+o.count,0);
+function atSea(hz,y,fx=true){
+ cockpit.motion=fx;
+ const p=pilot(-.84,y),h=p.titan,contacts=[];
+ p.sea=true;p.splashPart=(...e)=>contacts.push(e);
+ const seek=a=>{p.time=h.finish+a;rig.sync(p)};
+ for(const [i,f] of h.fallen.entries()){
+  f.air=(4+Math.sqrt(16+80*(f.y-3)))/40;
+  const hit=f.birth+f.air-h.finish;
+  seek(hit);assert(pods[i].visible);
+  const height=pods[i].position.y;
+  seek(hit+.35);assert(pods[i].visible&&pods[i].position.y<height);
+  seek(hit+1.66);assert(!pods[i].visible);
+ }
+ let maxHeavy=0,maxSmall=0;
+ for(let step=0;step<hz*api.orreryAftermath;step++){
+  const t=step/hz;
+  seek(t);
+  assert(!shadows.count);
+  const heavy=h.fragments.filter(d=>d.obj?.visible).length;
+  maxHeavy=Math.max(maxHeavy,heavy);maxSmall=Math.max(maxSmall,spall());
+  for(const d of h.fragments){
+   assert(d.dive>0&&!d.rest);
+   if(d.node)assert.equal(d.obj.visible,t>=d.at&&t<d.at+d.hit+d.dive);
+  }
+ }
+ assert(maxHeavy>=16&&maxSmall>=(fx?60:0));
+ if(!fx)assert.equal(maxSmall,0);
+ const rot=new T.Quaternion(),v=new T.Vector3();
+ for(const d of h.fragments){
+  const yAt=t=>api.arcCenter(d,t,v,api.arcAttitude(d,t,rot)).y;
+  assert(Math.abs(yAt(d.hit-1e-6)-yAt(d.hit+1e-6))<.001);
+  assert(yAt(d.hit+.05)<=yAt(d.hit));
+  assert(yAt(d.hit+d.dive)+d.extent.length()<-3);
+  assert(d.at+d.hit+d.dive<api.orreryAftermath);
+ }
+ seek(api.orreryAftermath);
+ assert(!keel.visible&&!spall()&&pods.every(o=>!o.visible));
+ assert(h.fragments.every(d=>!d.node||!d.obj.visible&&!d.node.visible));
+ assert(contacts.length===(fx?31:21));
+ assert(contacts.every(e=>e.every(Number.isFinite)&&e[2]>h.finish&&e[2]<p.time));
+ return contacts;
+}
+for(const y of [12,17,24,40])assert.deepEqual(atSea(24,y),atSea(60,y));
+atSea(24,18,false);
+cockpit.motion=true;
+assert.equal(sample(pilot(),2.15),start);
+assert(keel.visible&&pods.every(o=>o.visible)&&shadows.count>0&&spall()===116);
+console.log('Sea: pods, hull, 137 pieces, 24/60 Hz contact identity, reduced FX and deck reuse OK');

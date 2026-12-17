@@ -1,10 +1,17 @@
 // ORRERY / a single defeat clock drives the breakaway meshes, their wakes
-// and the deck contacts. All paths are stored in the boss's yaw frame, with
-// y=0 on the deck. No dependency on which frame was first rendered.
+// and their contacts. All paths are stored in the boss's yaw frame, with
+// y=0 on the deck or mean sea. No dependency on the first rendered frame.
 const keelImpact=1.51;
-function sinkingKeel(h,t){
+const keelDive=2.13;
+// Fast entry, then drag. Keep moving through the waterline, never rebound.
+function waterPlunge(u){
+ const k=gaitSat(u);
+ return k*(1.52-.52*k);
+}
+function sinkingKeel(h,t,sea=false){
  const u=t-keelImpact;
  const floor=Math.min(6.7,h.y*.405);
+ if(sea&&u>=0)return floor-(floor+30)*waterPlunge(u/keelDive);
  return u<0?h.y-(h.y-floor)*(t/keelImpact)**2:
   floor+Math.max(0,22*u*(.49-u))-1.8*gaitEase(u/.71);
 }
@@ -18,7 +25,7 @@ function arcPoint(h,v,q){
 function arcAttitude(d,t,q){
  const coast=Math.max(0,t-d.hit);
  const b=Math.min(1,coast/d.span);
- const spin=Math.min(t,d.hit)+d.span*(b-.5*b*b)*.55;
+ const spin=Math.min(t,d.hit)+(d.dive?-Math.expm1(-4*coast)*.25:d.span*(b-.5*b*b)*.55);
  q.setFromAxisAngle(d.axis,d.spin*spin).multiply(d.rot);
  if(coast>0&&d.rest)q.slerp(d.rest,gaitEase((b-.13)/.87));
  return q;
@@ -35,21 +42,35 @@ function arcSupport(d,q){
 }
 function arcCenter(d,t,v,rot){
  const u=Math.max(0,t-d.hit),skid=Math.min(u,d.span*1.8);
- const time=Math.min(d.hit,t)+.54*skid*(1-skid/(3.6*d.span));
+ const air=Math.min(d.hit,t);
+ const time=air+(d.dive?-Math.expm1(-5*u)*.2:.54*skid*(1-skid/(3.6*d.span)));
  const drift=-Math.expm1(-d.drag*time)/d.drag;
  v.copy(d.start).addScaledVector(d.vel,drift);
+ if(d.dive){
+  // Stay on the actual ballistic arc, including rim sections that were
+  // already partly submerged at release. Never clamp these to the deck.
+  const y=d.start.y+d.vel.y*air-21*air*air;
+  v.y=y-Math.max(0,y+d.depth)*waterPlunge(u/d.dive);
+  return v;
+ }
  const floor=arcSupport(d,rot);
  if(u>0)v.y=floor+Math.max(0,21*u*(d.span-u));
  else v.y=Math.max(floor,d.start.y+d.vel.y*t-21*t*t);
  return v;
 }
-function arcFlight(d,j){
+function arcFlight(d,j,sea){
  const hash=k=>wreckHash(j*173+291+k),big=!!d.node;
  d.axis.set(hash(21)-.5,hash(3)-.5,hash(6)-.5).normalize();
  d.spin=(j%2?1:-1)*(big?(j<6?5.6:1.7)+hash(8)*2.7:6+hash(8)*10);
  d.drag=big?.73:1.15;
  d.span=(big?.32:.21)+.21*hash(37);
- d.hit=Infinity;d.rest=null;
+ d.hit=Infinity;d.rest=null;d.dive=0;
+ if(sea&&!big){
+  // The last secondary salvo used to be airborne when time froze.
+  // Limit only its tallest arcs, with a staggered arrival window.
+  const flight=orreryAftermath-.73+.25*hash(45)-d.at;
+  d.vel.y=Math.min(d.vel.y,21*flight-d.start.y/flight);
+ }
  // Locate first touch of the rotating shape. Solve only at separation.
  let lo=0,hi=3.5;
  for(let i=0;i<12;i++){
@@ -58,6 +79,14 @@ function arcFlight(d,j){
   if(y>arcSupport(d,arcAttitude(d,a,d.face)))lo=a;else hi=a;
  }
  d.hit=(lo+hi)*.5;
+ if(sea){
+  // Bound the entire rotating mesh below a trough before recycling it.
+  const radius=d.extent.length();
+  d.depth=radius+4;
+  const span=big ? .72+.043*radius : .26+.14*hash(18);
+  d.dive=Math.min(span,orreryAftermath-.06-d.at-d.hit);
+  return;
+ }
  // Lay a broad face down after the rebound, turning along the shortest arc.
  const last=arcAttitude(d,d.hit+d.span,d.face);
  const normal=V(0,0,1).applyQuaternion(last);
@@ -112,7 +141,7 @@ function orrerySalvage(frame,coat,cinder,groups,pose){
   box(.08,.29,.26,.72,1.38,.13,steel);
   box(0,-.9,0,.65,.16,.58,gold,4);
  });
- const m=new T.Matrix4(),v=V(),scale=V(),dummy=new T.Object3D();
+ const m=new T.Matrix4(),v=V(),scale=V(),tip=V(),dummy=new T.Object3D();
  // All resting contact shadows share one draw, including the central wreck.
  const occlusion=new T.InstancedMesh(new T.PlaneGeometry(2,2).rotateX(-Math.PI/2),
   new T.ShaderMaterial({transparent:true,depthWrite:false,
@@ -132,12 +161,13 @@ function orrerySalvage(frame,coat,cinder,groups,pose){
   occlusion.setMatrixAt(occlusion.count,dummy.matrix);
   occlusion.setColorAt(occlusion.count++,shade.setRGB(alpha,0,0));
  }
- function release(h){
+ function release(p){
+  const h=p.titan;
   for(const [j,d] of slots.entries()){
    const rand=k=>wreckHash(157+j*163+k),side=j%2?1:-1;
    if(d.node){
     // Re-evaluate the mount at its exact release tick, even on a replay seek.
-    pose(h,d.at);
+    pose(h,d.at,p.sea);
     m.identity();
     for(let n=d.node;n!==frame;n=n.parent){n.updateMatrix();m.premultiply(n.matrix)}
     d.start.copy(d.pivot).applyMatrix4(m);d.start.y+=h.y;
@@ -164,24 +194,41 @@ function orrerySalvage(frame,coat,cinder,groups,pose){
     const speed=(large?34:39)+(blast?57:41)*k;
     d.vel.set(dir*speed,(blast?13:5)+rand(9)*(large?25:31),Math.cos(theta)*speed*.7);
    }
-   arcFlight(d,j);
+   arcFlight(d,j,p.sea);
+   if(p.sea&&p.splashPart&&(d.node||cockpit.motion&&j%12===0)){
+    // Schedule once. A long, tilted ring hits the water at its low end.
+    const rot=arcAttitude(d,d.hit,d.face);
+    arcCenter(d,d.hit,d.point,rot);
+    if(d.sites){
+     let low=Infinity;
+     for(const site of d.sites){
+      v.copy(site).applyQuaternion(rot);
+      if(v.y<low){low=v.y;tip.copy(v)}
+     }
+     d.point.add(tip);
+    }
+    arcPoint(h,d.point,v);
+    const size=d.extent.length();
+    p.splashPart(v.x,v.z,h.finish+d.at+d.hit,d.node ? .8+.045*size : .48,2.4+.22*size);
+   }
   }
  }
  let live=null;
- return (h,elapsed)=>{
+ return (p,elapsed)=>{
+  const h=p.titan;
   const active=orreryCut(h);bin.visible=active;
-  if(active&&live!==h){release(h);live=h;bin.position.y=-h.y}
+  if(active&&live!==h){release(p);live=h;bin.position.y=-h.y}
   if(!active){live=null;for(let j=0;j<heavy;j++)slots[j].node.visible=true;return}
   h.fragments=slots;
   occlusion.count=0;
-  shadow(0,0,21,17,.62*gaitEase(elapsed/keelImpact),0);
+  if(!p.sea)shadow(0,0,21,17,.62*gaitEase(elapsed/keelImpact),0);
   for(const b of batches)b.count=0;
   for(const d of slots){
-   const age=elapsed-d.at;
-   if(d.node){d.node.visible=age<0;d.obj.visible=age>=0}
-   if(age<0||(!d.node&&!cockpit.motion))continue;
+   const age=elapsed-d.at,submerged=d.dive>0&&age>=d.hit+d.dive;
+   if(d.node){d.node.visible=age<0;d.obj.visible=age>=0&&!submerged}
+   if(age<0||submerged||(!d.node&&!cockpit.motion))continue;
    arcAttitude(d,age,d.face);arcCenter(d,age,d.point,d.face);
-   const gap=d.point.y-arcSupport(d,d.face);
+   const gap=p.sea?Infinity:d.point.y-arcSupport(d,d.face);
    if(gap<9){
     v.set(1,0,0).applyQuaternion(d.face);
     shadow(d.point.x,d.point.z,d.extent.x*1.38+.74,d.extent.y*1.36+.72,
@@ -202,7 +249,7 @@ function orrerySalvage(frame,coat,cinder,groups,pose){
 
 // The wake samples the actual ejected metal. The hot gas at the front
 // cools into a broader dark roll, rather than moving along with the panel.
-function orreryClouds(h,elapsed,put,fx,trail){
+function orreryClouds(h,elapsed,put,fx,trail,sea=false){
  if(elapsed<0)return;
  const q=V(),v=V(),rot=new T.Quaternion();
  const count=fx?1:.46;
@@ -251,8 +298,9 @@ function orreryClouds(h,elapsed,put,fx,trail){
   const t=u-.19-.063*i;
   if(t<=0)continue;
   const a=2.4*i,j=wreckHash(71*i+10);
+  const quench=sea?1-gaitEase((t-.36)/1.12):1;
   puff((i%2?-1:1)*(6+16*j)+Math.sin(a+3*t)*.63,2.4+j*1.7+2.1*t,8+6*Math.cos(a),
-   2.1+4.3*j+2*t,t*1.27,.73+.13*Math.cos(t*7+i),a+1,.81*gaitEase(t/.21));
+   2.1+4.3*j+2*t,t*1.27,(.73+.13*Math.cos(t*7+i))*quench,a+1,.81*gaitEase(t/.21)*quench);
  }
  for(let i=0;i<21;i++){
   const d=h.fragments[i],t=elapsed-d.at;
@@ -279,7 +327,7 @@ function orreryFlash(p,add,fx,impact){
  const pulse=(s,w)=>s<0?0:Math.exp(-w*s);
  const light=4.1*pulse(t,5)+2.5*pulse(t-.47,4.2)+1.94*pulse(t-.91,3.4)
   +8.7*pulse(u,3.81)+3.7*pulse(u-.56,4.7)+.73*pulse(u-.6,.9);
- const y=sinkingKeel(h,t);
+ const y=Math.max(0,sinkingKeel(h,t,p.sea));
  const gain=fx?1:.29;
  const q=arcPoint(h,v.set(0,y+1.1,u<0?11:7),V());
  uniforms.burstLight.value.set(q.x-p.x,q.y,q.z-p.z,light*gain);
@@ -313,7 +361,7 @@ function orreryFlash(p,add,fx,impact){
    arcPoint(h,d.point,b);
    add(a,b,heavy?.73:.285,0,gold,k);
    add(b,b,heavy?2.6:1.22,1,ember,.87*k);
-  }else if(heavy||i%4===0){
+  }else if(!p.sea&&(heavy||i%4===0)){
    arcCenter(d,d.hit,v,arcAttitude(d,d.hit,rot));arcPoint(h,v,a);a.y=.38;
    const fade=(1-last/.32)**2;
    add(a,a,heavy?5:1.6,1,gold,1.1*fade);
