@@ -2,7 +2,8 @@
 import os,sys
 from pathlib import Path as P
 from playwright.sync_api import sync_playwright
-url=P(os.getenv('APP','ocean.html')).resolve().as_uri()
+city='--city' in sys.argv
+url=P(os.getenv('APP','metropolis.html' if city else 'ocean.html')).resolve().as_uri()
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.getenv('CHROME','/tmp/chromium'),args=['--no-sandbox','--enable-unsafe-swiftshader','--use-angle=swiftshader','--disable-dev-shm-usage'])
  for name in ('scriptless','no-webgl','live'):
@@ -16,14 +17,15 @@ with sync_playwright() as pw:
   p.goto(url)
   if name!='live':
    assert p.locator('#start').is_visible()
-   assert 'OCEAN FRONT' in p.locator('#start header').inner_text()
+   assert ('METROPOLIS' if city else 'OCEAN FRONT') in p.locator('#start header').inner_text()
    if name=='no-webgl':assert 'WebGL 2' in p.locator('#bootStatus').inner_text()
-   for j in (4,7,1):
+   for j in range(7,0,-1):
     p.locator(f'label[for="cut{j}"]').click()
     assert p.locator(f'#cut{j} + label + figure img').evaluate('x=>x.naturalWidth')==640
     assert p.locator(f'#cut{j} + label + figure').is_visible()
   else:
-   p.wait_for_function("window.meridian&&meridian.pilot.info().ocean&&document.querySelector('#start').hidden")
+   p.wait_for_function("window.meridian&&meridian.pilot.info().active&&document.querySelector('#start').hidden")
+   assert p.evaluate("meridian.pilot.info().city" if city else "meridian.pilot.info().ocean")
    p.locator('#sail').click()
    p.keyboard.down('w');p.keyboard.down('x')
    p.wait_for_function("meridian.pilot.info().cruise&&meridian.pilot.info().velocity>26")
@@ -31,7 +33,7 @@ with sync_playwright() as pw:
    print('Interactive cruise speed',p.evaluate('meridian.pilot.info().velocity'),flush=True)
   assert not errors,errors
   print(name,'OK',flush=True);p.close()
- if len(sys.argv)>1:
+ if len(sys.argv)>1 and not city:
   for scripts in [True,False]:
    p=b.new_page(java_script_enabled=scripts)
    p.goto(P(sys.argv[1]).resolve().as_uri())

@@ -98,7 +98,7 @@ if os.getenv('WEATHER')=='1' and tape=='cruise':
  """+src[b:]
 if os.getenv('STRATOS')=='1':
  src=src.replace('pil.sea=true;', 'pil.sky=true;')
- if tape=='mission' and os.getenv('ECLIPSE')!='1':
+ if tape=='mission' and os.getenv('ECLIPSE')!='1' and os.getenv('METROPOLIS')!='1':
   src=src.replace('pil.sky=true;', 'pil.sky=true;pil.seaRain=1;')
  if tape=='cruise':
   a=src.index(' function cruiseTape(');b=src.index(' const pil=rangeState(',a)

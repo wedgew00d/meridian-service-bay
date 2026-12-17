@@ -66,13 +66,7 @@ function stratosphere(group){
  return sky;
 }
 
-// Back to front premultiplied cloud sections. Each packed scanline was
-// integrated against the light and the zenith in tools/stratus.cpp.
-function buildClouds(parent,random,light){
- const clouds=[];
- function bank(x,y,z,width,height,tile,alpha=1){
-  clouds.push({x,y,z,width,height,tile,alpha,phase:random()*tau,speed:.31+random()*.69});
- }
+function islandClouds(bank,random,light){
  // Leave a descending window through the shelves ahead of the first launch.
  for(let i=0;i<53;i++){
   const az=i*2.4,r=2210+random()*1100;
@@ -126,9 +120,19 @@ function buildClouds(parent,random,light){
  for(let i=0;i<(light?42:80);i++){
   bank((random()-.5)*756,-4-random()*6,(random()-.5)*1056,32+random()*59,3+random()*8,i%8,.09+random()*.15);
  }
- const atlas=new T.TextureLoader().load('STRATUS_WEBP',()=>{dirty=true});
- uniforms.cloudData={value:atlas};
- const mat=new T.ShaderMaterial({uniforms,depthWrite:false,transparent:true,
+}
+
+// Back to front premultiplied cloud sections. Each packed scanline was
+// integrated against the light and the zenith in tools/stratus.cpp.
+function buildClouds(parent,random,light,city){
+ const clouds=[];
+ function bank(x,y,z,width,height,tile,alpha=1){
+  clouds.push({x,y,z,width,height,tile,alpha,phase:random()*tau,speed:.31+random()*.69});
+ }
+ if(city)harborClouds(bank,random,light);
+ else islandClouds(bank,random,light);
+ uniforms.cloudData??={value:new T.TextureLoader().load('STRATUS_WEBP',()=>{dirty=true})};
+ const mat=new T.ShaderMaterial({uniforms,depthWrite:false,transparent:true,defines:city?{URBAN:1}:{},
   vertexShader:`
    attribute vec4 param;
    varying vec2 uvCloud;
@@ -136,6 +140,10 @@ function buildClouds(parent,random,light){
    varying float facing;
    uniform vec3 sunSea;
    uniform float seaTime;
+   #ifdef URBAN
+    varying vec3 local;
+    varying float below;
+   #endif
    void main(){
     vec3 pos=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
     vec3 dir=pos-cameraPosition;
@@ -144,7 +152,17 @@ function buildClouds(parent,random,light){
     vec3 side=normalize(vec3(-dir.z,0.,dir.x)+vec3(.00001,0.,0.));
     vec3 up=cross(side,dir);
     vec2 scale=vec2(instanceMatrix[0].x,instanceMatrix[1].y);
-    pos+=side*position.x*scale.x+up*position.y*scale.y;
+    #ifdef URBAN
+     float roll=.19*sin(param.z*3.);
+     vec3 tangent=side+roll*up;
+     pos+=tangent*position.x*scale.x+(up-roll*side)*position.y*scale.y;
+    #else
+     pos+=side*position.x*scale.x+up*position.y*scale.y;
+    #endif
+    #ifdef URBAN
+     local=pos;
+     below=uv.y;
+    #endif
     vec2 offset=vec2(mod(param.x,4.),floor(param.x/4.));
     vec2 st=uv;
     if(param.w<.0)st.x=1.-st.x;
@@ -156,6 +174,14 @@ function buildClouds(parent,random,light){
    }`,
   fragmentShader:weatherBlock+`
    uniform sampler2D cloudData,noiseMap;
+   #ifdef URBAN
+    uniform sampler2D harborMap;
+    uniform vec4 harborFrame,burstLight,pulseSource;
+    uniform vec2 yardOffset;
+    uniform float cityPower;
+    varying vec3 local;
+    varying float below;
+   #endif
    uniform float seaTime;
    varying vec2 uvCloud;
    varying vec3 info;
@@ -176,6 +202,26 @@ function buildClouds(parent,random,light){
     vec3 rain=vec3(.023,.053,.076)+vec3(.127,.164,.185)*ao+vec3(.14,.187,.198)*key;
     vec3 col=seaWeather.x*blue+seaWeather.y*coral+seaWeather.z*lunar+seaWeather.w*rain;
     col=mix(col,oceanHorizon*(1.+.23*seaWeather.x),info.x*(.61+.32*seaWeather.w));
+    #ifdef URBAN
+     vec2 district=harborFrame.xy+(local.xz+yardOffset)*vec2(1.,-1.)*harborFrame.z;
+     vec3 road=textureLod(harborMap,district,5.7).rgb;
+     float pocket=texture2D(noiseMap,uv*1.11+info.z*3.6).g;
+     float pools=smoothstep(.31,.74,pocket+.51*shift);
+     float broad=(.22+.78*smoothstep(.06,.53,road.r))*(.64+.34*cos(3.*info.z));
+     float scatter=(.22+.95*(1.-ao))*(1.-smoothstep(.12,.69,below+.37*shift+.22*(rgb.z-.52)));
+     float glow=(.08+1.48*pools*pools)*broad;
+     vec3 hue=mix(vec3(1.1,.33,.061),vec3(.23,.53,1.04),smoothstep(.015,.164,road.b-road.r));
+     col*=1.-seaWeather.z*.35;
+     col+=hue*scatter*cityPower*glow*(.32+.82*rgb.z+.28*key)*smoothstep(.04,.52,q.a);
+     col+=seaWeather.z*vec3(.1,.17,.32)*edge;
+     vec3 toBurst=local-burstLight.xyz;
+     vec3 toMuzzle=local-pulseSource.xyz;
+     float heat=clamp(burstLight.w*.27,0.,1.);
+     float charge=smoothstep(1.44,4.7,pulseSource.w);
+     vec3 pulse=vec3(1.21,.295,.048)*heat/(1.+dot(toBurst,toBurst)*.000019)
+               +vec3(.057,.466,1.51)*charge/(1.+dot(toMuzzle,toMuzzle)*.000048);
+     col+=pulse*(.3+.84*ao+.69*key)*(1.-.69*seaWeather.x);
+    #endif
     gl_FragColor=vec4(col,q.a*info.y);
    }`});
  const geo=new T.PlaneGeometry(),n=clouds.length;
@@ -310,19 +356,19 @@ function stratosFleet(parent){
  return t=>fleet.position.set(598-101*Math.sin(t*.029),76+7*Math.sin(t*.21),-873-52*Math.sin(t*.054));
 }
 
-function buildStratos(horizon){
- const group=new T.Group();group.name='STRATOS';horizon.add(group);
+function buildStratos(horizon,city=false){
+ const group=new T.Group();group.name=city?'METROPOLIS':'STRATOS';horizon.add(group);
  initWeatherMaps();
- const sky=stratosphere(group);
+ const sky=city?metropolisSky(group):stratosphere(group);
  let seed=1742;
  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  const light=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
- const clouds=buildClouds(group,random,light),carrier=stratosFleet(group);
+ const clouds=buildClouds(group,random,light,city),carrier=city?buildMetropolis(group,light):stratosFleet(group);
  const showers=squallLines(group,light,true);
  const trail=flightCondensation(group),lane=airLane(group,random,light);
  function update(p,t){
   uniforms.seaTime.value=t;
-  carrier(t);clouds(p,t);trail.update(p);lane(p);
+  carrier(t,p);clouds(p,t);trail.update(p);lane(p);
   showers(p,uniforms.seaWeather.value.w,cockpit.motion);
  }
  return {group,sky,update,stats:trail.stats,log:trail.log};

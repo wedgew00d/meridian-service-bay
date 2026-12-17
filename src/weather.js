@@ -52,15 +52,18 @@ function seaUniforms(){
   oceanKey:{value:new T.Vector3()},oceanAmbient:{value:new T.Vector3()},oceanBounce:{value:new T.Vector3()},
   oceanHorizon:{value:new T.Vector3()},oceanFoam:{value:new T.Vector3(1,1,1)}};
 }
-function syncMaritimeLight(climate){
+function syncMaritimeLight(climate,city=false){
  const u=uniforms,m=climate.mix,c=climate.colors;
  u.seaWeather.value.fromArray(m);
  u.sunSea.value.fromArray(c.light);u.oceanKey.value.fromArray(c.key);
  u.oceanAmbient.value.fromArray(c.ambient);u.oceanBounce.value.fromArray(c.bounce);
  u.oceanHorizon.value.fromArray(c.horizon);u.oceanFoam.value.fromArray(c.foam);
+ // Keep the city's moon, cloud rims, metal and shadow projection aligned.
+ if(city&&m[2]>0)u.sunSea.value.lerp(moonOverBay,m[2]).normalize();
+ const source=u.sunSea.value;
  // Compress the grazing angle only in the small shadow frustum so the
  // articulated figure stays inside the depth map at low sun elevations.
- const k=m[0],x=k*20.7+(1-k)*c.light[0]*31,y=k*25.8+(1-k)*(12+Math.max(.29,c.light[1])*30),z=k*-23.1+(1-k)*c.light[2]*31;
+ const k=m[0],x=k*20.7+(1-k)*source.x*31,y=k*25.8+(1-k)*(12+Math.max(.29,source.y)*30),z=k*-23.1+(1-k)*source.z*31;
  if(lampCam.position.x===x&&lampCam.position.y===y&&lampCam.position.z===z)return;
  lampCam.position.set(x,y,z);lampCam.lookAt(0,12,0);lampCam.updateMatrixWorld();
  u.sunVP.value.multiplyMatrices(lampCam.projectionMatrix,lampCam.matrixWorldInverse);lastShadow=-1000;

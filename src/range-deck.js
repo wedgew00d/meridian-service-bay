@@ -322,13 +322,17 @@ function buildRange(){
  begin();tube(0,41,0,6,82,cool,3,24);
  const gate=finish('SKYWAY / next sector',horizon,gateMat);
  let sea,skyfield,maritime=false,aloft=false;
+ const flightScenes=new Map();
  const dawn=buildDawn(horizon,material);
  const facilities=buildFacilities(horizon,material);
  function resize(bound,signal,depth=bound,mission){
   maritime=cockpit.ocean&&!fitting.active;
   aloft=cockpit.sky&&!fitting.active;
-  if(aloft&&!skyfield)skyfield=buildStratos(horizon);
-  if(skyfield)skyfield.group.visible=aloft;
+  if(aloft){
+   if(!flightScenes.has(cockpit.city))flightScenes.set(cockpit.city,buildStratos(horizon,cockpit.city));
+   skyfield=flightScenes.get(cockpit.city);
+  }
+  for(const view of flightScenes.values())view.group.visible=aloft&&view===skyfield;
   const outdoors=maritime||aloft;
   if(maritime&&!sea)sea=buildOcean(horizon);
   if(sea)sea.group.visible=maritime;

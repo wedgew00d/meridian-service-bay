@@ -1,10 +1,22 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.34.0　2026-12-17**　WebGL 2、Three.js r170。雲上、外洋、軌道ステーションを舞台にしたメカアクションと整備格納庫。
+**v1.35.0　2026-12-17**　WebGL 2、Three.js r170。都市上空、雲海、外洋、軌道ステーションを舞台にしたメカアクションと整備格納庫。
 
-雲上戦は `sky.html`、海上戦は `ocean.html`、甲板戦は `motion.html`、整備格納庫は `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
+都市上空戦は `metropolis.html`、雲上戦は `sky.html`、海上戦は `ocean.html`、甲板戦は `motion.html`、整備格納庫は `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
+
+## v1.35.0　METROPOLIS　夜間都市上空戦
+
+[都市上空戦](metropolis.html)　·　[モバイル・LINE 共有用](metropolis.html?openExternalBrowser=1)　·　[夜間の自由飛行](metropolis.html?course=cruise)　·　[作戦 04](metropolis.html?course=eclipse)　·　[音声付き映像](media/Meridian-v1350.mp4)
+
+[![二筋の飛行雲を引き、月下の湾岸で旋回する AT–12 S](media/metropolis-1350/bank.webp)](metropolis.html?course=cruise)
+
+「自由飛行」で W ＋ X を押し、右手に摩天楼が見えたところで A を加えて旋回。手前の斜張橋を渡る車の光、雲の下を横切る旅客機、街明かりで橙色に染まる雲を見渡せる。
+
+- **交戦**　「出撃する」で作戦 03「湾岸の迎撃線」。3 区画で合計 96 機と戦う。「作戦 04 へ」で超大型機 ORRERY 戦。「作戦実演」か I で自動操縦。
+- **比較**　C で一時停止。カンマ（`,`）で都市光、ピリオド（`.`）で飛行雲、スラッシュ（`/`）で夜・雨・晴天・夕焼けを切り替える。再度 C で再開。タッチでは都市光と天候を「モード選択」か飛行中の左上のコース名から選べる。飛行雲は出撃前と自由飛行時の「飛行雲」ボタンで切り替える。
+- **空域**　戦闘高度は STRATOS と同じ 4,200～4,228 m。街と旅客機は遠景で、ビルへの着地や衝突はない。「雲海へ」で島と母艦の上空に切り替わる。「モード選択」から「都市上空戦へ」を選ぶと夜の湾岸へ戻る。
 
 ## v1.34.0　STRATOS　雲上の迎撃線
 

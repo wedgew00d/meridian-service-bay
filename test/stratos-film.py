@@ -1,10 +1,11 @@
 """Record the actual WebGL client with a fixed pilot clock.
-CHROME=/path/to/chromium python3 test/stratos-film.py
+CHROME=/path/to/chromium python3 test/stratos-film.py [--city] [--stills]
 """
 from pathlib import Path as P
 from playwright.sync_api import sync_playwright
 import os,base64,subprocess,sys,time,wave
-out=P(os.getenv('OUT','../stratos-film'))
+city='--city' in sys.argv
+out=P(os.getenv('OUT','../metropolis-film' if city else '../stratos-film'))
 out.mkdir(exist_ok=True,parents=True)
 # Match the three OfflineAudioContext inputs in audio-lab.py.
 keys={0:('w',1),9:('x',1),38:('a',1),47:('a',0),60:('x',0),
@@ -12,6 +13,8 @@ keys={0:('w',1),9:('x',1),38:('a',1),47:('a',0),60:('x',0),
       106:('x',1),140:('x',0),141:('w',0)}
 clips=[('cruise',144,0),('mission',60,27),('eclipse',96,448)]
 stills={31:'clear',44:'turn',76:'climb',96:'cruise',154:'rain',214:'night',264:'burst'}
+if city:
+ stills={4:'moon',45:'bank',86:'step',135:'bay',154:'sortie',213:'ring',264:'blast'}
 photos='--stills' in sys.argv
 def capture():
  with sync_playwright() as pw:
@@ -23,7 +26,7 @@ def capture():
   p.on('pageerror',lambda e:err.append(str(e)))
   p.on('console',lambda m:err.append(m.text[:850]) if m.type=='error' else None)
   p.set_default_timeout(125000)
-  p.goto(P('sky.html').resolve().as_uri()+'?test=1')
+  p.goto(P('metropolis.html' if city else 'sky.html').resolve().as_uri()+'?test=1')
   p.evaluate("()=>{let q=document.querySelector('#quality');q.value='mid';q.onchange();meridian.pilot.enter()}")
   p.wait_for_timeout(545)
   start=time.monotonic()
@@ -33,7 +36,7 @@ def capture():
     p.click('#sail')
    else:
     p.keyboard.press('c')
-    p.select_option('#pilotCourse','climate-'+('rain' if mode=='mission' else 'night'),force=True)
+    p.select_option('#pilotCourse','climate-'+('rain' if not city and mode=='mission' else 'night'),force=True)
     p.select_option('#pilotCourse','skyway' if mode=='mission' else 'eclipse',force=True)
     p.click('#sortieWatch')
     p.evaluate('(s)=>pilotStep(s)',offset/24)
@@ -42,11 +45,11 @@ def capture():
      if i in keys:
       name,down=keys[i]
       (p.keyboard.down if down else p.keyboard.up)(name)
-     if i==52:p.keyboard.press('/')
+     if not city and i==52:p.keyboard.press('/')
     s=p.evaluate('pilotStep(1/24)')
     assert s['sky'] and s['flight']['enabled']
     if mode!='cruise':
-     assert s['demo'] and s['weather']==('rain' if mode=='mission' else 'night')
+     assert s['demo'] and s['weather']==('rain' if not city and mode=='mission' else 'night')
      assert abs((j+1+offset)/24-s['t'])<.01
     path=out/f'frame{i:03d}.jpg'
     if photos:
@@ -58,7 +61,7 @@ def capture():
      data=p.evaluate("()=>{pilotRender();return document.getElementById('view').toDataURL('image/jpeg',.982)}")
      path.write_bytes(base64.b64decode(data.split(',')[1]))
      if photos:
-      dest=P('media/stratos-1340')
+      dest=P('media/metropolis-1350' if city else 'media/stratos-1340')
       dest.mkdir(exist_ok=True)
       for file,width in [(stills[i],1280),(f'{list(stills).index(i):03d}',640)]:
        subprocess.run(['ffmpeg','-loglevel','error','-y','-i',str(path),'-vf',f'scale={width}:-2:flags=lanczos','-quality','92',str(dest/(file+'.webp'))],check=True)
@@ -73,7 +76,7 @@ def encode():
   if '--reuse-audio' in sys.argv and (out/mode/'servo.wav').exists():continue
   subprocess.run([sys.executable,'test/audio-lab.py'],check=True,env=dict(os.environ,
     TAPE='mission' if mode=='eclipse' else mode,ECLIPSE=str(int(mode=='eclipse')),OCEAN='1',
-    SKYWAY='1',MIXED='1',SURFACE='1',WEATHER='1',STRATOS='1',OUT=str(out/mode)))
+    SKYWAY='1',MIXED='1',SURFACE='1',WEATHER='1',STRATOS='1',METROPOLIS=str(int(city)),OUT=str(out/mode)))
  with wave.open(str(out/'mix.wav'),'wb') as mix:
   for j,(mode,n,k) in enumerate(clips):
    with wave.open(str(out/mode/'servo.wav')) as a:
@@ -86,7 +89,7 @@ def encode():
    '-vf','scale=1280:720:flags=lanczos,setsar=1,fade=t=out:st=12.21:d=0.29',
    '-af','afade=t=out:st=12.21:d=0.29','-pix_fmt','yuv420p','-c:v','libx264','-threads','4',
    '-crf','18','-maxrate','7450k','-bufsize','8600k','-preset','medium','-c:a','aac','-b:a','160k',
-   '-metadata','title=MERIDIAN v1.34.0 / STRATOS','-movflags','+faststart','media/Meridian-v1340.mp4'],check=True)
+   '-metadata','title=MERIDIAN v1.35.0 / METROPOLIS' if city else 'title=MERIDIAN v1.34.0 / STRATOS','-movflags','+faststart','media/Meridian-v1350.mp4' if city else 'media/Meridian-v1340.mp4'],check=True)
 if __name__=='__main__':
  if '--encode' not in sys.argv and '--audio-only' not in sys.argv:capture()
  if not photos and '--capture' not in sys.argv:encode()

@@ -67,7 +67,7 @@ function rangeCamera(p,film){
  center.y+=.21*recoil-.19*brake;
  const lockEl=Math.min(1.11,Math.max(.005,.226+p.aimPitch*.79+p.tiltCam*.24));
  const cruiseLift=transit*(1-portrait)*.109;
- const marine=p.sky?.016*(1-high):p.outdoors?.124*(1-high)*(1-portrait*.73):0;
+ const marine=p.city?-(p.cruise?.164:.089)*(1-.56*high):p.sky?.016*(1-high):p.outdoors?.124*(1-high)*(1-portrait*.73):0;
  const elev=(.189+.24*high+p.tiltCam-cruiseLift-marine*(1-.8*transit))*(1-blend)+(lockEl-marine*.52)*blend;
  // At altitude the entire boom clears the deck. Keep the floor constraint
  // in the asin domain even when the pilot is higher than the boom length.

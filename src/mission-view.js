@@ -81,8 +81,8 @@ function launchCamera(p){
  const portrait=cam.aspect<.99,dist=p.outdoors?(portrait?33:33.5):portrait?25:24.6;
  const look=cam.quaternion.clone(),dst=cam.position.clone();
  const az=Math.atan2(dst.x,dst.z),rad=Math.hypot(dst.x,dst.z);
- const angle=az+arcDelta((p.sky?-.493:p.outdoors?-.359:2.24)-az)*w,reach=rad+(dist-rad)*w;
- cam.position.set(Math.sin(angle)*reach,dst.y+((p.sky?10.3:p.outdoors?8.3:5.35)-dst.y)*w,Math.cos(angle)*reach);
+ const angle=az+arcDelta((p.city?-.011:p.sky?-.493:p.outdoors?-.359:2.24)-az)*w,reach=rad+(dist-rad)*w;
+ cam.position.set(Math.sin(angle)*reach,dst.y+((p.city?13.66:p.sky?10.3:p.outdoors?8.3:5.35)-dst.y)*w,Math.cos(angle)*reach);
  cam.lookAt(0,portrait?5.65:p.outdoors?6.3:7.38,0);
  cam.quaternion.slerp(look,(1-w)**5);
  cam.fov+=( (portrait?55:Math.max(37,43/cam.aspect))-cam.fov)*w;
@@ -94,12 +94,20 @@ function syncMissionHUD(p,label){
  root.classList.toggle('eclipse',boss);
  root.classList.toggle('ocean',!!p.outdoors);
  root.classList.toggle('aloft',!!p.sky);
+ root.classList.toggle('metro',!!p.city);
  root.classList.toggle('skyCruise',!!(p.sky&&p.cruise));
- if(root.dataset.climate!==(p.sky?'sky':p.sea?'ocean':'deck')){
-  root.dataset.climate=p.sky?'sky':p.sea?'ocean':'deck';
+ if(root.dataset.climate!==(p.city?'city':p.sky?'sky':p.sea?'ocean':'deck')){
+  root.dataset.climate=p.city?'city':p.sky?'sky':p.sea?'ocean':'deck';
   for(const menu of [$('pilotCourse'),$('sortieSelect')]){
    const opt=menu.querySelector('option[value=skyway]');
-   if(opt)opt.textContent='作戦 03　'+(p.sky?'雲上の迎撃線':p.sea?'外洋の迎撃線':'暁の回廊');
+   if(opt)opt.textContent='作戦 03　'+(p.city?'湾岸の迎撃線':p.sky?'雲上の迎撃線':p.sea?'外洋の迎撃線':'暁の回廊');
+  }
+ }
+ if(root.dataset.cityLamp!==(p.city?String(cockpit.cityLight):'')){
+  root.dataset.cityLamp=p.city?String(cockpit.cityLight):'';
+  for(const opt of root.querySelectorAll('option[value=cityLight]')){
+   opt.disabled=opt.hidden=!p.city;
+   opt.textContent='都市光　'+(cockpit.cityLight?'ON → OFF':'OFF → ON')+'　,';
   }
  }
  $('cloudSwitch').hidden=!(p.sky&&p.cruise);
@@ -141,7 +149,7 @@ function syncMissionHUD(p,label){
  card.hidden=!menu;flash.hidden=true;
  if(!m)return;
  if(menu){
-  const r=m.report,title=boss?'環蝕':m.wide?(p.sky?'雲上の迎撃線':p.outdoors?'外洋の迎撃線':'暁の回廊'):m.rush?'閃光の掃討戦':'薄明の迎撃線';
+  const r=m.report,title=boss?'環蝕':m.wide?(p.city?'湾岸の迎撃線':p.sky?'雲上の迎撃線':p.outdoors?'外洋の迎撃線':'暁の回廊'):m.rush?'閃光の掃討戦':'薄明の迎撃線';
   label('briefCode',boss?'MISSION　04　 /　 ORBITAL SIEGE':m.flight?'MISSION　03　 /　 MIXED FLIGHT':m.wide?'MISSION　03　 /　 LONG RANGE':m.rush?'MISSION　02　 /　 SWEEP':'MISSION　01　 /　 ORBITAL DEFENSE');
   label('briefTitle',boss?'ECLIPSE':m.wide?'SKYWAY':m.rush?'RIPTIDE':'BREAKWATER');
   label('briefName',title);
@@ -160,14 +168,14 @@ function syncMissionHUD(p,label){
   $('waterFx').setAttribute('aria-pressed',String(p.sky?cockpit.condensation:!!cockpit.fluid));
   $('waterFx').title=(p.sky?'飛行雲を切替':'航跡を切替')+'　.';
   label('waterFx',p.sky?(cockpit.condensation?'飛行雲 ON':'飛行雲 OFF'):cockpit.fluid?'航跡　流体':'航跡　従来');
-  label('environment',p.sea?'甲板へ':'海上へ');
+  label('environment',p.city?'雲海へ':p.sea?'甲板へ':'海上へ');
   label('rushPlace',p.sky?'雲上に':p.sea?'海域に':'第七甲板に');
   label('firstPlace',p.sky?'飛行空域に敵編隊が接近中。':p.sea?'外洋に敵編隊が接近中。':'第七甲板に敵編隊が接近中。');
   if(p.outdoors){
    label('briefCode','MISSION　0'+(boss?4:m.wide?3:m.rush?2:1)+ (p.sky?'　 /　 ALT 4200 M　 ·　 ':'　 /　 PACIFIC　 ·　 ')+cockpit.climate.preset.clock);
    if(m.wide&&!boss){
-    label('briefTitle',p.sky?'STRATOS':'OCEAN FRONT');label('briefName',title);
-   }else label('briefName',(p.sky?'雲上戦　／　':'洋上戦　／　')+title);
+    label('briefTitle',p.city?'METROPOLIS':p.sky?'STRATOS':'OCEAN FRONT');label('briefName',title);
+   }else label('briefName',(p.city?'都市上空　／　':p.sky?'雲上戦　／　':'洋上戦　／　')+title);
   }
   $('sortieSwap').hidden=!m.wide||!!r;
   label('sortieSwap',boss?(p.outdoors?'作戦 03 へ':'作戦 03　暁の回廊へ'):'作戦 04 へ');
