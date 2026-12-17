@@ -321,7 +321,7 @@ function buildRange(){
  gateMat.transparent=true;gateMat.side=T.FrontSide;gateMat.depthWrite=false;gateMat.blending=T.AdditiveBlending;
  begin();tube(0,41,0,6,82,cool,3,24);
  const gate=finish('SKYWAY / next sector',horizon,gateMat);
- let sea,skyfield,maritime=false,aloft=false;
+ let sea,skyfield,front,maritime=false,aloft=false,urban=false;
  const flightScenes=new Map();
  const dawn=buildDawn(horizon,material);
  const facilities=buildFacilities(horizon,material);
@@ -333,7 +333,10 @@ function buildRange(){
    skyfield=flightScenes.get(cockpit.city);
   }
   for(const view of flightScenes.values())view.group.visible=aloft&&view===skyfield;
-  const outdoors=maritime||aloft;
+  urban=cockpit.front&&!fitting.active;
+  if(urban&&!front)front=buildCityFront(horizon,material);
+  if(front)front.group.visible=urban;
+  const outdoors=maritime||aloft||urban;
   if(maritime&&!sea)sea=buildOcean(horizon);
   if(sea)sea.group.visible=maritime;
   uniforms.seaMode.value=+outdoors;
@@ -361,7 +364,8 @@ function buildRange(){
  return {yard,horizon,resize,makeOrrery:()=>buildOrrery(horizon,material),
   get ocean(){return maritime?sea:null},
   get stratos(){return aloft?skyfield:null},
-  get sky(){return aloft?skyfield.sky:maritime?sea.sky:sky},
-  get floor(){return maritime?sea.water:floor},
+  get front(){return urban?front:null},
+  get sky(){return urban?front.sky:aloft?skyfield.sky:maritime?sea.sky:sky},
+  get floor(){return urban?front.floor:maritime?sea.water:floor},
   facilities,kites:buildKites(horizon,material),beacons,pulses:makePulses(horizon)};
 }

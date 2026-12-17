@@ -5,6 +5,7 @@ const orreryNames=['SOL','LUNA','CORE'];
 const orreryAftermath=3.92;
 function openEclipse(p,brief=true,fracture=true){
  p.bound=320;p.depth=480;p.x=0;p.z=130;p.autoFocus=true;
+ if(p.front)p.bound=p.depth=600;
  openDrill(p);openDuel(p);
  const a=p.arena,d=p.duel;
  a.scrap=[];

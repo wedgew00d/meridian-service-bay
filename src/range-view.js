@@ -20,7 +20,7 @@ function setRange(field){
   flightKit.root.removeFromParent();flightSkin.root.removeFromParent();slimSkin.root.removeFromParent();scene.add(model.root,pack.root);model.root.rotation.y=.414;
  }
  // Move the light frustum up without changing the sun angle or shadow texel size.
- const marine=field&&(cockpit.ocean||cockpit.sky)&&!fitting.active;
+ const marine=field&&(cockpit.ocean||cockpit.sky||cockpit.front)&&!fitting.active;
  lampCam.position.set(-10.2,34,-11.7);lampCam.lookAt(0,4,0);
  lampCam.position.y+=field?12:0;
  if(marine){lampCam.position.set(20.7,25.8,-23.1);lampCam.lookAt(0,12,0)}
@@ -47,10 +47,10 @@ function rangeCamera(p,film){
  const maxYaw=p.mission?.gunNear??(p.focus>=0?1-gaitEase((kiteRange(p)-48)/55):0);
  const finishView=fx&&p.ace&&fullBurst(p)?gaitEase((t-p.ace.finish-.24)/.48):0;
  const free=gaitEase(p.mission?.freeSight||0)*(1-blend);
- const yaw=y-(p.cruise?.103*(1-portrait):0)+free*(.29-.16*portrait)+finishView*blend*(.197-.117*portrait)+blend*gunView*(.13+.21*maxYaw-.185*gaitEase(p.mission?.heavySight||0))+cockpit.az*(1-blend)+blend*(.505-.19*portrait+.27*p.nearFocus+p.panBias)+crossView;
+ const yaw=y-(p.cruise?(p.front?-.055:.103)*(1-portrait):0)+free*(.29-.16*portrait)+finishView*blend*(.197-.117*portrait)+blend*gunView*(.13+.21*maxYaw-.185*gaitEase(p.mission?.heavySight||0))+cockpit.az*(1-blend)+blend*(.505-.19*portrait+.27*p.nearFocus+p.panBias)+crossView;
  const az=yaw+Math.PI;
  const transit=p.mission?.nav?gaitEase((t-p.mission.entry)/.69)*gaitEase((p.mission.distance-66)/48):0;
- const along=(1-blend)*((p.outdoors?(p.cruise?10.5-(p.sky?7.9*portrait:0):4.4):1.74)+transit*(p.outdoors?4.69:6.15)+4.82*free)*Math.min(1,cam.aspect*.72)+blend*(5.9-2.53*portrait);
+ const along=(1-blend)*((p.outdoors?(p.cruise?(p.front?11.42:10.5)-((p.sky||p.front)?7.9*portrait:0):4.4):1.74)+transit*(p.outdoors?4.69:6.15)+4.82*free)*Math.min(1,cam.aspect*.72)+blend*(5.9-2.53*portrait);
  const f=p.streak,speed=gaitSat(p.v/30),rush=gaitSat((p.v-29)/29);
  const distance=18.7+(p.outdoors?(p.cruise?5.2:2.6):0)+3.8*high+2.55*speed+1.25*rush+blend*p.nearFocus*1.6;
  const punch=1.45*land+.45*brake;
@@ -67,7 +67,7 @@ function rangeCamera(p,film){
  center.y+=.21*recoil-.19*brake;
  const lockEl=Math.min(1.11,Math.max(.005,.226+p.aimPitch*.79+p.tiltCam*.24));
  const cruiseLift=transit*(1-portrait)*.109;
- const marine=p.city?-(p.cruise?.164:.089)*(1-.56*high):p.sky?.016*(1-high):p.outdoors?.124*(1-high)*(1-portrait*.73):0;
+ const marine=p.front?(p.cruise?.155:.112)*(1-high)*(1-.7*portrait):p.city?-(p.cruise?.164:.089)*(1-.56*high):p.sky?.016*(1-high):p.outdoors?.124*(1-high)*(1-portrait*.73):0;
  const elev=(.189+.24*high+p.tiltCam-cruiseLift-marine*(1-.8*transit))*(1-blend)+(lockEl-marine*.52)*blend;
  // At altitude the entire boom clears the deck. Keep the floor constraint
  // in the asin domain even when the pilot is higher than the boom length.

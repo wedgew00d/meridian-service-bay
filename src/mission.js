@@ -50,7 +50,9 @@ function openMission(p,brief=true,impact=true,rush=false,wide=false,structures=t
  rush=rush||wide;
  const waves=wide?skyFlights:rush?rushFormations:formations;
  p.bound=wide?320:arenaLimit;p.depth=wide?480:arenaLimit;
- p.x=0;p.z=wide?386:76;p.autoFocus=true;
+ p.x=0;p.z=wide?386:76;
+ if(wide&&p.front){p.x=frontAxis;p.bound=p.depth=600}
+ p.autoFocus=true;
  p.mission={wide,rush,ingress,waves,nav:null,lookUntil:0,press:0,cruise:0,distance:0,
   limit:wide?70:45,total:waves.reduce((n,g)=>n+g.length,0),offset:0,
   linkUntil:-1,linkStage:0,relays:0,pierced:0,spread:0,peak:0,
@@ -143,6 +145,7 @@ function sendFormation(p,index){
    r.flyIn=.66+wing*.061+(i>=6?.21:0);
   }
  }
+ if(p.front)for(const r of d.pilots)frontClear(r,4,p.bound);
  if(p.autoFocus){selectKite(p,0,!index);p.farPick=kiteRange(p)>92}
 }
 // Entry uses the same clock as movement. The visible flight precedes the
@@ -193,7 +196,7 @@ function intercept(p){
  // The opponent starts its own decision timers relative to the intrusion.
  openRival(p,m.impact,true);
  const a=p.ace,e=a.unit,plan=e.cpu.plan,q=m.approach?.target??arrival(p,[[63,-12,18]])[0];
- e.site=p.site;
+ e.site=p.site;e.front=p.front;
  Object.assign(e,q,{air:true,vy:-5,arc:'coast'});
  selectKite(e,0,true);
  e.vx=Math.sin(e.yaw)*28;e.vz=Math.cos(e.yaw)*28;
@@ -272,7 +275,7 @@ function missionTick(p){
  if(m.deadline&&t>=m.deadline){
   if(m.phase==='alarm')intercept(p);
   else if(m.wide){
-   m.phase='transit';m.entry=t;m.nav=skyStations[m.group+1];
+   m.phase='transit';m.entry=t;m.nav=(p.front?frontStations:skyStations)[m.group+1];
    m.distance=m.startDistance=Math.hypot(m.nav.x-p.x,m.nav.z-p.z);
    m.deadline=0;m.lookUntil=0;
   }else sendFormation(p,m.group+1);

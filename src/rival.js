@@ -10,7 +10,7 @@ function rivalResultDelay(p){return fullBurst(p)?1.46:.83}
 function openRival(p,enhanced=true,tactical=true){
  if(!p.duel)openDuel(p);
  const rig=createBiped(T,at12Profile(1.16,true)),e=rangeState(rig.profile.scale,-1,true);
- e.rig=rig;e.bound=p.bound;e.depth=p.depth;e.z=14;e.x=-1.4;e.facing='guard';
+ e.rig=rig;e.front=p.front;e.bound=p.bound;e.depth=p.depth;e.z=14;e.x=-1.4;e.facing='guard';
  e.cpu={mark:cockpitCenter(p),observed:cockpitCenter(p),sample:0};
  if(tactical){e.cpu.plan=acePlan();e.cpu.offset=e.cpu.observed.y-p.y}
  e.socket=(who)=>pulseSocket(who,kitFrame(who));

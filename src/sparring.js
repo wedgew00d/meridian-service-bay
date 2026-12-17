@@ -108,6 +108,7 @@ function moveRivals(p,dt){
   r.x=Math.max(-bound,Math.min(bound,r.x+r.vx*dt));r.z=Math.max(-depth,Math.min(depth,r.z+r.vz*dt));
   r.y=Math.max(5.6,Math.min(31,r.y+r.vy*dt));
   if(p.site&&r.y<15.4)flyPastSite(p,r);
+  if(p.front)frontClear(r,4,bound);
   if(origin)attackRole(p,dt,r,u,i,origin);
   r.bank+=((disabled?0:course?course.bank:.025*side+.045*Math.sin(phase))-r.bank)*(1-Math.exp(-dt*9));
   r.stage=disabled?'reel':charging?'charge':course?.run?'pass':surge?'evade':radial< -6?'close':radial>3?'retreat':'orbit';

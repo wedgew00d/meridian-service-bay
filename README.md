@@ -1,10 +1,24 @@
 # MERIDIAN　軌道ステーション第1整備格納庫
 
-**v1.35.0　2026-12-17**　WebGL 2、Three.js r170。都市上空、雲海、外洋、軌道ステーションを舞台にしたメカアクションと整備格納庫。
+**v1.36.0　2026-12-17**　WebGL 2、Three.js r170。地上市街、都市上空、雲海、外洋、軌道ステーションを舞台にしたメカアクションと整備格納庫。
 
-都市上空戦は `metropolis.html`、雲上戦は `sky.html`、海上戦は `ocean.html`、甲板戦は `motion.html`、整備格納庫は `index.html` をブラウザで開く。ビルドやネットワーク接続は不要。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで正面の構図を見渡せる。
+地上都市戦は `city-front.html`、都市上空戦は `metropolis.html`、雲上戦は `sky.html`、海上戦は `ocean.html`、甲板戦は `motion.html`、整備格納庫は `index.html` をブラウザで開く。それぞれ単独でオフライン起動可能。PC はハードウェアアクセラレーション推奨。スマートフォンは横向きで進路の両側を見渡せる。
 
 [Web版](https://wedgew00d.github.io/meridian-service-bay/)　·　[モバイル・LINE共有用](https://wedgew00d.github.io/meridian-service-bay/?openExternalBrowser=1)
+
+## v1.36.0　CITY FRONT　地上都市戦
+
+[地上都市戦](city-front.html)　·　[モバイル・LINE 共有用](city-front.html?openExternalBrowser=1)　·　[自由移動](city-front.html?course=cruise)　·　[作戦 04](city-front.html?course=eclipse)　·　[音声付き映像](media/Meridian-v1360.mp4)　·　[コンセプト画](ref/Meridian-CityFront-v1360.png)
+
+[![晴天の海岸通りをブーストで走る AT–12 S](media/city-front-1360/boost.webp)](city-front.html?course=cruise)
+
+「自由移動」を選び、W ＋ X を押したまま海岸通りを北上。最初の交差点を過ぎたあたりで Space を短く押し、着地後も前進すると赤い高架の下をくぐれる。左手がガラス張りのオフィス街、右手が海。北にある青い三塔が港への目印。
+
+- **作戦 03**　「出撃する」で海岸通りに出る。24 機、24 機、48 機の順に迎撃し、港湾区でライバル機と対決。区画の移動中は金色の光柱へ。W を押し続けると高速巡航に移る。
+- **作戦 04**　「作戦 04 へ」で超大型機 ORRERY と交戦。両翼の破壊後にコアを狙う。地表の衝撃波は跳躍で回避。両作戦とも「作戦実演」で自動操縦できる。
+- **比較**　C で一時停止し、ピリオド（`.`）で街路樹・車両とその影を切り替える。スマホでは作戦概要または自由移動中の「街路樹・車」をタップ。C で再開したら移動キーを押し直す。
+- **場所の変更**　作戦概要の「上空へ」で同じ湾岸をモチーフにした METROPOLIS の夜景へ。「モード選択」から地上に戻れる。
+- **今回の範囲**　自由移動と作戦 03・04 は 1,200 m 四方、晴天固定。ビルと橋脚に簡易接触判定あり。高架の路面、屋上、小物への着地、建物による射線遮蔽、建物の破壊は未実装。高架への上昇や壁際での急旋回では機体や視点が構造物を横切る場合がある。
 
 ## v1.35.0　METROPOLIS　夜間都市上空戦
 

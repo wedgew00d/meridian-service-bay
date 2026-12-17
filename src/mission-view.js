@@ -81,8 +81,8 @@ function launchCamera(p){
  const portrait=cam.aspect<.99,dist=p.outdoors?(portrait?33:33.5):portrait?25:24.6;
  const look=cam.quaternion.clone(),dst=cam.position.clone();
  const az=Math.atan2(dst.x,dst.z),rad=Math.hypot(dst.x,dst.z);
- const angle=az+arcDelta((p.city?-.011:p.sky?-.493:p.outdoors?-.359:2.24)-az)*w,reach=rad+(dist-rad)*w;
- cam.position.set(Math.sin(angle)*reach,dst.y+((p.city?13.66:p.sky?10.3:p.outdoors?8.3:5.35)-dst.y)*w,Math.cos(angle)*reach);
+ const angle=az+arcDelta((p.front?-.16:p.city?-.011:p.sky?-.493:p.outdoors?-.359:2.24)-az)*w,reach=rad+(dist-rad)*w;
+ cam.position.set(Math.sin(angle)*reach,dst.y+((p.front?8.8:p.city?13.66:p.sky?10.3:p.outdoors?8.3:5.35)-dst.y)*w,Math.cos(angle)*reach);
  cam.lookAt(0,portrait?5.65:p.outdoors?6.3:7.38,0);
  cam.quaternion.slerp(look,(1-w)**5);
  cam.fov+=( (portrait?55:Math.max(37,43/cam.aspect))-cam.fov)*w;
@@ -94,13 +94,14 @@ function syncMissionHUD(p,label){
  root.classList.toggle('eclipse',boss);
  root.classList.toggle('ocean',!!p.outdoors);
  root.classList.toggle('aloft',!!p.sky);
+ root.classList.toggle('front',!!p.front);
  root.classList.toggle('metro',!!p.city);
- root.classList.toggle('skyCruise',!!(p.sky&&p.cruise));
- if(root.dataset.climate!==(p.city?'city':p.sky?'sky':p.sea?'ocean':'deck')){
-  root.dataset.climate=p.city?'city':p.sky?'sky':p.sea?'ocean':'deck';
+ root.classList.toggle('skyCruise',!!((p.front||p.sky)&&p.cruise));
+ if(root.dataset.climate!==(p.front?'street':p.city?'city':p.sky?'sky':p.sea?'ocean':'deck')){
+  root.dataset.climate=p.front?'street':p.city?'city':p.sky?'sky':p.sea?'ocean':'deck';
   for(const menu of [$('pilotCourse'),$('sortieSelect')]){
    const opt=menu.querySelector('option[value=skyway]');
-   if(opt)opt.textContent='作戦 03　'+(p.city?'湾岸の迎撃線':p.sky?'雲上の迎撃線':p.sea?'外洋の迎撃線':'暁の回廊');
+   if(opt)opt.textContent='作戦 03　'+(p.front?'海岸通りの防衛線':p.city?'湾岸の迎撃線':p.sky?'雲上の迎撃線':p.sea?'外洋の迎撃線':'暁の回廊');
   }
  }
  if(root.dataset.cityLamp!==(p.city?String(cockpit.cityLight):'')){
@@ -110,8 +111,10 @@ function syncMissionHUD(p,label){
    opt.textContent='都市光　'+(cockpit.cityLight?'ON → OFF':'OFF → ON')+'　,';
   }
  }
- $('cloudSwitch').hidden=!(p.sky&&p.cruise);
- $('cloudSwitch').setAttribute('aria-pressed',String(cockpit.condensation));
+ $('cloudSwitch').hidden=!((p.sky||p.front)&&p.cruise);
+ $('cloudSwitch').setAttribute('aria-pressed',String(p.front?cockpit.streetDetail:cockpit.condensation));
+ label('cloudSwitch',p.front?'街路樹・車':'飛行雲');
+ $('cloudSwitch').title=(p.front?'街路樹・車両':'飛行雲')+'を切替　.';
  root.classList.toggle('briefing',menu);
  root.classList.toggle('squad',!!mob);
  root.classList.toggle('rush',!!m?.rush);
@@ -140,7 +143,8 @@ function syncMissionHUD(p,label){
   guide.classList.toggle('outside',off);
   guide.style.setProperty('--pointer',off?(side*90)+'deg':'180deg');
   const remaining=Math.max(0,Math.ceil(m.distance-66));
-  label('skyWaypoint','BC'[m.group]+' 区　'+remaining+' m');
+  const destination=p.front?(m.group===0?'中央広場':'港湾区'):'BC'[m.group]+' 区';
+  label('skyWaypoint',destination+'　'+remaining+' m');
   label('skyDrive',off?(side>0?'右へ旋回':'左へ旋回'):m.cruise>.59?'高速巡航':pilotPad.name?'左スティック ↑':matchMedia('(pointer:coarse)').matches?'左パッド ↑':'W 長押しで巡航');
   guide.style.setProperty('--travel',gaitSat(1-(m.distance-66)/Math.max(1,m.startDistance-66)));
   const dot=$('skyBlip');
@@ -149,14 +153,14 @@ function syncMissionHUD(p,label){
  card.hidden=!menu;flash.hidden=true;
  if(!m)return;
  if(menu){
-  const r=m.report,title=boss?'環蝕':m.wide?(p.city?'湾岸の迎撃線':p.sky?'雲上の迎撃線':p.outdoors?'外洋の迎撃線':'暁の回廊'):m.rush?'閃光の掃討戦':'薄明の迎撃線';
+  const r=m.report,title=boss?'環蝕':m.wide?(p.front?'海岸通りの防衛線':p.city?'湾岸の迎撃線':p.sky?'雲上の迎撃線':p.outdoors?'外洋の迎撃線':'暁の回廊'):m.rush?'閃光の掃討戦':'薄明の迎撃線';
   label('briefCode',boss?'MISSION　04　 /　 ORBITAL SIEGE':m.flight?'MISSION　03　 /　 MIXED FLIGHT':m.wide?'MISSION　03　 /　 LONG RANGE':m.rush?'MISSION　02　 /　 SWEEP':'MISSION　01　 /　 ORBITAL DEFENSE');
   label('briefTitle',boss?'ECLIPSE':m.wide?'SKYWAY':m.rush?'RIPTIDE':'BREAKWATER');
   label('briefName',title);
   $('environment').hidden=!!r;
   $('sail').hidden=!p.outdoors;
-  label('sail',p.sky?'自由飛行':'自由航行');
-  $('weather').hidden=!p.outdoors||!!r;
+  label('sail',p.front?'自由移動':p.sky?'自由飛行':'自由航行');
+  $('weather').hidden=!p.outdoors||p.front||!!r;
   const choices=$('briefSeaChoices');
   if(choices.disabled!==$('weather').hidden)choices.hidden=choices.disabled=$('weather').hidden;
   if(p.outdoors){
@@ -165,18 +169,19 @@ function syncMissionHUD(p,label){
    $('weather').dataset.band=time.id;
   }
   $('waterFx').hidden=!p.outdoors||!!r;
-  $('waterFx').setAttribute('aria-pressed',String(p.sky?cockpit.condensation:!!cockpit.fluid));
-  $('waterFx').title=(p.sky?'飛行雲を切替':'航跡を切替')+'　.';
-  label('waterFx',p.sky?(cockpit.condensation?'飛行雲 ON':'飛行雲 OFF'):cockpit.fluid?'航跡　流体':'航跡　従来');
-  label('environment',p.city?'雲海へ':p.sea?'甲板へ':'海上へ');
-  label('rushPlace',p.sky?'雲上に':p.sea?'海域に':'第七甲板に');
-  label('firstPlace',p.sky?'飛行空域に敵編隊が接近中。':p.sea?'外洋に敵編隊が接近中。':'第七甲板に敵編隊が接近中。');
+  $('waterFx').setAttribute('aria-pressed',String(p.front?cockpit.streetDetail:p.sky?cockpit.condensation:!!cockpit.fluid));
+  $('waterFx').title=(p.front?'街路樹・車両を切替':p.sky?'飛行雲を切替':'航跡を切替')+'　.';
+  label('waterFx',p.front?(cockpit.streetDetail?'街路樹・車 ON':'街路樹・車 OFF'):p.sky?(cockpit.condensation?'飛行雲 ON':'飛行雲 OFF'):cockpit.fluid?'航跡　流体':'航跡　従来');
+  label('environment',p.front?'上空へ':p.city?'雲海へ':p.sea?'甲板へ':'海上へ');
+  label('rushPlace',p.front?'市街地に':p.sky?'雲上に':p.sea?'海域に':'第七甲板に');
+  label('firstPlace',p.front?'湾岸地区に敵編隊が接近中。':p.sky?'飛行空域に敵編隊が接近中。':p.sea?'外洋に敵編隊が接近中。':'第七甲板に敵編隊が接近中。');
   if(p.outdoors){
    label('briefCode','MISSION　0'+(boss?4:m.wide?3:m.rush?2:1)+ (p.sky?'　 /　 ALT 4200 M　 ·　 ':'　 /　 PACIFIC　 ·　 ')+cockpit.climate.preset.clock);
    if(m.wide&&!boss){
-    label('briefTitle',p.city?'METROPOLIS':p.sky?'STRATOS':'OCEAN FRONT');label('briefName',title);
-   }else label('briefName',(p.city?'都市上空　／　':p.sky?'雲上戦　／　':'洋上戦　／　')+title);
+    label('briefTitle',p.front?'CITY FRONT':p.city?'METROPOLIS':p.sky?'STRATOS':'OCEAN FRONT');label('briefName',title);
+   }else label('briefName',(p.front?'地上都市　／　':p.city?'都市上空　／　':p.sky?'雲上戦　／　':'洋上戦　／　')+title);
   }
+  if(p.front)label('briefCode','MISSION　0'+(boss?4:m.wide?3:m.rush?2:1)+'　 /　 HARBOR　 ·　 10:40');
   $('sortieSwap').hidden=!m.wide||!!r;
   label('sortieSwap',boss?(p.outdoors?'作戦 03 へ':'作戦 03　暁の回廊へ'):'作戦 04 へ');
   label('resultEnemy',boss?'ORRERY':'CARMINE');label('chainLabel',boss?'衝撃波回避':'最大連続撃破');
@@ -191,8 +196,8 @@ function syncMissionHUD(p,label){
   $('facilities').hidden=p.outdoors||!m.wide||!!r||boss;
   $('facilities').setAttribute('aria-pressed',String(!!p.site));
   label('facilities',p.site?'設備　ON':'設備　OFF');
-  label('skyTip',p.sky?'急上昇で回避。高度 4,200 m に戻ると EN 回復。':m.flight?'白い指揮機を撃破し、護衛を巻き込め。':p.site?'橙の柵はブーストで突破。青い塔は遮蔽に使える。':'区画間は前進を続けると高速巡航に移る。');
-  label('briefSize',boss?'ORRERY　/　SOL ＋ LUNA':r&&m.flight?'指揮機 '+m.flight.destroyed+' / 4　連鎖誘爆 '+m.flight.chained:m.wide?'640 × 960 M':'320 × 320 M');
+  label('skyTip',p.front?'高架を抜け、中央広場から港へ進め。':p.sky?'急上昇で回避。高度 4,200 m に戻ると EN 回復。':m.flight?'白い指揮機を撃破し、護衛を巻き込め。':p.site?'橙の柵はブーストで突破。青い塔は遮蔽に使える。':'区画間は前進を続けると高速巡航に移る。');
+  label('briefSize',boss?'ORRERY　/　SOL ＋ LUNA':r&&m.flight?'指揮機 '+m.flight.destroyed+' / 4　連鎖誘爆 '+m.flight.chained:m.wide?(p.front?'1,200 × 1,200 M':'640 × 960 M'):'320 × 320 M');
   $('skyPlan').hidden=!m.wide||boss;
   $('planSky').style.display=m.wide&&!boss?'':'none';$('planShort').style.display=m.wide?'none':'';
   $('rushPlan').hidden=!m.rush||m.wide;$('classicPlan').hidden=m.rush||boss;

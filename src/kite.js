@@ -271,7 +271,9 @@ function syncKiteHUD(p){
  label(toggle.querySelector('span'),active?'解除':p.autoFocus?'探索中':'ロック');
  label(toggle.querySelector('kbd'),pad?'R3':'T');
  label(cycle.querySelector('kbd'),pad?'L3':'Y');
- if(!pad&&p.mission?.wide&&matchMedia('(pointer:coarse)').matches)
+ if(p.front&&p.cruise&&!pad)
+  label($('courseHint'),matchMedia('(pointer:coarse)').matches?'左パッドで移動　ドラッグで旋回':'WASD で移動　X でブースト　右ドラッグで旋回');
+ else if(!pad&&p.mission?.wide&&matchMedia('(pointer:coarse)').matches)
   label($('courseHint'),p.mission.nav?'金色の光柱へ　左パッドを上へ':'敵をタップでロック　／　ドラッグで視点移動');
  else if(!pad)label($('courseHint'),p.ace?(active?'Z で誘導を切る　右長押しで解除':'右クリックでロック　右ドラッグで視点移動'):active?'右クリックで指定・送り　右長押しで解除':'右クリックで指定・最寄り　右ドラッグで視点移動');
  cycle.disabled=!active||!!p.ace;
@@ -329,7 +331,7 @@ function syncDrillHUD(p){
  }
  $('integrity').hidden=!u;
  scope.classList.toggle('broken',!!broken);
- write('drillScore',a?'撃破 / '+String(a.kills).padStart(2,'0'):p.sky?'ALT / 4200 M':p.cruise?'640×960 M':'FD / 208 M');
+ write('drillScore',a?'撃破 / '+String(a.kills).padStart(2,'0'):p.sky?'ALT / 4200 M':p.cruise?(p.front?'1200×1200 M':'640×960 M'):'FD / 208 M');
  note.hidden=dt>1.14;
  if(!note.hidden){
   const m=p.mission,rush=m?.rush,b=p.combat.beam;

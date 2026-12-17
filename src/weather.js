@@ -63,7 +63,7 @@ function syncMaritimeLight(climate,city=false){
  const source=u.sunSea.value;
  // Compress the grazing angle only in the small shadow frustum so the
  // articulated figure stays inside the depth map at low sun elevations.
- const k=m[0],x=k*20.7+(1-k)*source.x*31,y=k*25.8+(1-k)*(12+Math.max(.29,source.y)*30),z=k*-23.1+(1-k)*source.z*31;
+ const k=climate.street?0:m[0],x=k*20.7+(1-k)*source.x*31,y=climate.street?12+source.y*31:k*25.8+(1-k)*(12+Math.max(.29,source.y)*30),z=k*-23.1+(1-k)*source.z*31;
  if(lampCam.position.x===x&&lampCam.position.y===y&&lampCam.position.z===z)return;
  lampCam.position.set(x,y,z);lampCam.lookAt(0,12,0);lampCam.updateMatrixWorld();
  u.sunVP.value.multiplyMatrices(lampCam.projectionMatrix,lampCam.matrixWorldInverse);lastShadow=-1000;

@@ -353,6 +353,7 @@ function moveInField(p,target,dt){
  }
  if(p.titan)orreryClearance(p);
  if(p.site)siteMove(p,sx,sz);
+ if(p.front)frontClear(p);
  p.v=Math.hypot(p.vx,p.vz);
 }
 // A neutral stick retains momentum throughout the discharge. Keep the exact
@@ -1033,6 +1034,7 @@ function rangeTick(p,i){
   const x=p.x,z=p.z;
   advanceImpact(p,i,dt);
   if(p.site&&(p.x!==x||p.z!==z))siteMove(p,x,z);
+  if(p.front)frontClear(p);
  }
  if(p.air&&cut){
   p.lift=false;

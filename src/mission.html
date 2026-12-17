@@ -267,6 +267,10 @@
  #cockpit.ocean #sortieMenu .launch button{padding:0 .72em}
  #cockpit.ocean #sortieMenu h1{font-size:10.7vh}
 }
+#cockpit.front #sortieMenu #briefName{color:#ffdec1}
+#cockpit.front #sortieMenu #briefTitle{white-space:nowrap;letter-spacing:-.056em}
+#cockpit.front #sortieMenu #waterFx[aria-pressed=true]{color:#fff0d6;border-color:#ffb880}
+@media(max-aspect-ratio:1/1){#cockpit.front #sortieMenu #briefTitle{font-size:10.1vw}}
 #cockpit.metro #sortieMenu #briefName{color:#ffdfae}
 #cockpit.metro #sortieMenu #briefTitle{text-shadow:0 2px 18px #00112a90}
 #cockpit.metro #sortieMenu #weather[data-band=night]{background:#1d2a4fe0;color:#ffe7c4;border-color:#f7c982a6}
@@ -277,7 +281,7 @@
 <section id="sortieMenu" hidden aria-label="実戦ミッション">
  <header>
   <svg viewBox="0 0 36 40" aria-hidden="true"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 9-20 4 9-5 11z"/></svg>
-  <strong>MERIDIAN</strong><small>v1.35.0</small>
+  <strong>MERIDIAN</strong><small>v1.36.0</small>
   <div class="commands"><button id="inspectWing" data-action="intel" hidden title="敵機識別　F">敵機識別</button><button id="sortieSound" data-action="sound">音声 OFF</button>
    <label class="pick">モード選択<select id="sortieSelect" aria-label="別のモードを選ぶ"><option value="" disabled selected>モード選択</option></select></label>
   </div>
