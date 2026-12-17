@@ -11,6 +11,7 @@ cockpit.streetDetail=pilotOptions.get('detail')!=='0';
 cockpit.city=airspace===null?!!document.documentElement.dataset.city:airspace==='city';
 cockpit.cityLight=pilotOptions.get('glow')!=='0';
 cockpit.climate=marineClimate(pilotOptions.get('weather')||(cockpit.city?'night':'clear'));
+cockpit.streetWeather=cockpit.front?cockpit.climate.preset.id:"clear";
 cockpit.fluid=pilotOptions.get('wake')!=='classic';
 cockpit.breach=cockpit.front&&pilotOptions.get('course')==='breach';
 cockpit.cruise=cockpit.breach||pilotOptions.get('course')==='cruise';
@@ -167,7 +168,7 @@ function pilotHUD(){
  $('pilotBoost').style.setProperty('--ready',(p.sustain?100*p.fuel:ready?100:p.field?100*Math.min(p.fuel/boostCost,gaitSat(1-p.jetCool/.256)):airborne?0:100*(1-p.jetCool/1.29))+'%');
  if(!p.field)$('pilotMarker').style.left=(p.z/pilotLimit+1)*50+'%';
  const menu=$('seaChoices');
- menu.hidden=menu.disabled=!p.outdoors||p.front;
+ menu.hidden=menu.disabled=!p.outdoors;
  if($('pilotCourse').value!=='streetTrees'&&$('pilotCourse').value!=='cityLight'&&!$('pilotCourse').value.startsWith('climate-'))cockpit.courseBeforeWeather=$('pilotCourse').value;
  syncMissionHUD(p,label);
  $('pilotSound').setAttribute('aria-pressed',$('sound').getAttribute('aria-pressed'));
@@ -361,13 +362,14 @@ function pilotFocus(id){
  selectKite(p,id);cockpit.look=0;pilotFrame();
 }
 function setSeaWeather(name){
- if(!lab.pilot?.outdoors||lab.pilot.front)return;
+ if(!lab.pilot?.outdoors)return;
  const quiet=paused||!cockpit.motion||matchMedia('(prefers-reduced-motion: reduce)').matches;
  const duration=quiet||lab.pilot.mission?.report ? 0 : missionMenu(lab.pilot) ? .78 : 1.36;
  if(!cockpit.climate.set(name,duration))return;
+ if(lab.pilot.front)cockpit.streetWeather=cockpit.climate.preset.id;
  pilotFrame();dirty=true;
  if(!missionMenu(lab.pilot)){
-  const badge=$('washMode');badge.textContent=(lab.pilot.city?'都市　':lab.pilot.sky?'雲上　':'海上　')+cockpit.climate.preset.name;badge.hidden=false;
+  const badge=$('washMode');badge.textContent=(lab.pilot.front?'地上都市　':lab.pilot.city?'都市　':lab.pilot.sky?'雲上　':'海上　')+cockpit.climate.preset.name;badge.hidden=false;
   clearTimeout(cockpit.washNote);cockpit.washNote=setTimeout(()=>badge.hidden=true,1250);
  }
 }
@@ -618,6 +620,7 @@ function setupPilot(){
   if(cockpit.breach)key='frontRide';
   if(['metro','metroFly','sky','land','water','cruise','fly'].includes(key))cockpit.front=false;
   if(key==='front'||key==='frontRide'){
+   if(!cockpit.front)cockpit.climate.set(cockpit.streetWeather,0);
    cockpit.front=true;cockpit.city=cockpit.sky=cockpit.ocean=false;
    key=key==='front'?'skyway':'frontRide';
   }
@@ -689,7 +692,7 @@ function setupPilot(){
 function pilotInfo(){
  if(!cockpit.active)return {active:false};
  const p=lab.pilot;
- return {active:true,street:p.front?{damage:p.district.active,breach:!!p.breach,falling:p.district.drops.filter(b=>b.h>0).length,demolished:p.district.drops.filter(b=>b.h===0).length,impacts:p.district.seq,props:p.district.bent.length,level:p.air?'air':p.ground||'street',y:p.y,landings:p.streetLandings||0,blocked:p.coverCount||0,wallShots:p.wallShots||0,boom:p.boom??1,ceiling:streetLevel(p).ceiling,cover:p.focus>=0&&!!streetSight(p,dronePoint(p,p.focus))}:null,front:!!p.front,deepTrees:!!p.front&&cockpit.deepTrees,streetDetail:!!p.front&&cockpit.streetDetail,ocean:!!p.sea,sky:!!p.sky,city:!!p.city,cityLight:!!p.city&&cockpit.cityLight,altitude:p.sky?4200+p.y:null,flight:p.sky?{...cockpit.yard.stratos.stats}:null,weather:p.front?"clear":p.outdoors?cockpit.climate.preset.id:null,weatherMix:p.front?[1,0,0,0]:p.outdoors?cockpit.climate.mix.slice():null,water:p.sea&&cockpit.fluid?{...cockpit.yard.ocean.flow.stats}:null,cruise:!!p.cruise,mission:missionInfo(p),width:p.field?p.bound*2:0,depth:p.field?(p.depth??p.bound)*2:0,impact:impactInfo(p),rival:aceInfo(p),duel:duelInfo(p),arena:drillInfo(p),paused,t:p.time,z:p.z,velocity:p.v,height:p.pose.walk.jump?.height||0,
+ return {active:true,street:p.front?{damage:p.district.active,breach:!!p.breach,falling:p.district.drops.filter(b=>b.h>0).length,demolished:p.district.drops.filter(b=>b.h===0).length,impacts:p.district.seq,props:p.district.bent.length,weatherFX:cockpit.yard.front?.weather(),level:p.air?'air':p.ground||'street',y:p.y,landings:p.streetLandings||0,blocked:p.coverCount||0,wallShots:p.wallShots||0,boom:p.boom??1,ceiling:streetLevel(p).ceiling,cover:p.focus>=0&&!!streetSight(p,dronePoint(p,p.focus))}:null,front:!!p.front,deepTrees:!!p.front&&cockpit.deepTrees,streetDetail:!!p.front&&cockpit.streetDetail,ocean:!!p.sea,sky:!!p.sky,city:!!p.city,cityLight:!!p.city&&cockpit.cityLight,altitude:p.sky?4200+p.y:null,flight:p.sky?{...cockpit.yard.stratos.stats}:null,weather:p.outdoors?cockpit.climate.preset.id:null,weatherMix:p.outdoors?cockpit.climate.mix.slice():null,water:p.sea&&cockpit.fluid?{...cockpit.yard.ocean.flow.stats}:null,cruise:!!p.cruise,mission:missionInfo(p),width:p.field?p.bound*2:0,depth:p.field?(p.depth??p.bound)*2:0,impact:impactInfo(p),rival:aceInfo(p),duel:duelInfo(p),arena:drillInfo(p),paused,t:p.time,z:p.z,velocity:p.v,height:p.pose.walk.jump?.height||0,
   fullMotion:p.fullMotion,reel:cockpit.demoMode||'action',actionPose:p.actionPose,cutStage:p.combat?.blade?.stage,heavyCut:p.combat?.blade?.heavy,dynamicPose:p.dynamicPose,fanHits:p.combat?.fanHits,echoHits:p.combat?.echoHits,
   equipped:!!p.kit,sculpt:cockpit.sculpt,skin:cockpit.skin,rig:lab.rig.profile.id,verticalPose:p.verticalPose,fit:fitting.active?fitting.index:null,fitZoom:fitting.active?fitting.zoom:null,field:!!p.field,fastAir:!!p.fastAir,support:!!p.combat?.support,auxShots:p.combat?.auxShots,auxHits:p.combat?.auxHits,auxFlying:p.combat?.wings.length,auxKind:activeWing(p.combat),attackKind:p.combat?.kind,near:p.field?bladeTarget(p):-1,
   stage:p.combat?.blade?.stage,heavy:!!p.combat?.blade?.heavy,swings:p.combat?.swings,

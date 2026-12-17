@@ -124,7 +124,7 @@ function demolitionClouds(parent,light){
   const a=new T.InstancedBufferAttribute(new Float32Array(count*4),4).setUsage(T.DynamicDrawUsage);
   g.setAttribute(name,a);return a;
  });
- const mat=new T.ShaderMaterial({uniforms:{flow:{value:thermalNoise()}},depthWrite:false,transparent:true,
+ const mat=new T.ShaderMaterial({uniforms:{flow:{value:thermalNoise()},seaWeather:uniforms.seaWeather},depthWrite:false,transparent:true,
   vertexShader:`
    attribute vec4 origin,state,tone;
    varying vec4 v,w;
@@ -141,6 +141,7 @@ function demolitionClouds(parent,light){
    varying vec4 v,w;
    varying vec2 st;
    uniform sampler2D flow;
+   uniform vec4 seaWeather;
    void main(){
     float r=dot(st,st);
     if(r>1.||v.w<.003)discard;
@@ -159,6 +160,7 @@ function demolitionClouds(parent,light){
     if(type<.5){
      col=mix(vec3(.078,.071,.066),vec3(.67,.59,.47),lit);
      col+=vec3(.19,.214,.23)*max(0.,st.y);
+     col*=vec3(seaWeather.x)+vec3(.982,.462,.263)*seaWeather.y+vec3(.128,.237,.417)*seaWeather.z+vec3(.46,.69,.79)*seaWeather.w;
      col+=vec3(.576,.19,.039)*w.z;
     }else if(type<1.5){
      col=mix(vec3(.008,.009,.013),vec3(.172,.165,.166),lit*lit);
@@ -221,14 +223,14 @@ function streetFragments(parent,light,lights){
     float sun=streetSun(W,N),NoL=max(0.,dot(N,sunSea));
     float grit=texture2D(noiseMap,vec2(W.x+W.y,W.z+W.y)*.477).r;
     float occlusion=mix(.42,1.,smoothstep(.03,2.4,W.y));
-    vec3 lighting=vec3(.41,.47,.57)*(.68+.42*N.y)*occlusion+sun*vec3(2.14,1.87,1.56)*NoL;
+    vec3 lighting=vec3(.41,.47,.57)*(.68+.42*N.y)*occlusion*civicFill()+sun*vec3(2.14,1.87,1.56)*NoL*civicBeam();
     vec3 color=alloy.rgb*lighting*(.58+.91*grit);
     color+=fireBounce(W)*(.24+.52*NoL)*(.7+.4*grit);
     if(alloy.w>.5&&alloy.w<1.5){
       float F=pow(1.-max(.0,dot(N,V)),3.);
       vec3 R=reflect(-V,N);
       color+=vec3(.37,.71,.95)*(.16+F*.67)*(.68+.52*R.y);
-      color+=vec3(4.8,5.2,6.5)*pow(max(0.,dot(R,sunSea)),27.)*sun;
+      color+=vec3(4.8,5.2,6.5)*pow(max(0.,dot(R,sunSea)),27.)*sun*civicBeam();
     }
     if(alloy.w>1.5)color=alloy.rgb;
     gl_FragColor=vec4(harborHaze(color,-V,range),1.);

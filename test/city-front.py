@@ -16,7 +16,7 @@ with sync_playwright() as pw:
  js=p.evaluate
  p.goto(url+'?test=1&openExternalBrowser=1')
  js('meridian.pilot.enter()')
- assert js("meridian.version")=='1.38.1'
+ assert js("meridian.version")=='1.39.0'
  def state(t=0):
   return js('(time)=>pilotStep(time)',t)
  def screen(name):
@@ -52,7 +52,7 @@ with sync_playwright() as pw:
  assert s['width']==s['depth']==1200 and s['x']==500 and s['z']==386
  assert s['weather']=='clear' and not s['water'] and not s['flight']
  assert s['mission']['total']==96 and not s['mission']['structures']
- assert not p.is_visible('#weather') and p.inner_text('#briefTitle')=='CITY FRONT'
+ assert p.is_visible('#weather') and p.inner_text('#briefTitle')=='CITY FRONT'
  layout()
  print('Layout measured across 11 viewport sizes',flush=True)
  p.tap('#waterFx');assert not state()['streetDetail']

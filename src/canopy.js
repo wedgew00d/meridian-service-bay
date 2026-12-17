@@ -68,7 +68,7 @@ function streetGrove(parent,plan,light){
    data.z+=.115*sin(instanceMatrix[3].x*3.532+instanceMatrix[3].z*.635);
    st=uv;
    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-  }`,fragmentShader:'uniform vec3 sunSea;\n'+streetShader+treeViewFragment+`
+  }`,fragmentShader:weatherBlock+streetShader+treeViewFragment+`
    uniform sampler2D leafInk;
    uniform vec2 yardOffset;
    varying vec3 p,n,data;
@@ -103,6 +103,12 @@ function streetGrove(parent,plan,light){
      c=leaf*(sky+vec3(1.68,1.48,1.085)*sun*(.095+wrap+.64*trans))*fine*shade;
      c+=vec3(.098,.119,.009)*sun*pow(max(0.,dot(normal,L)),3.)*ink.r;
      if(edge)c*=1.11;
+    }
+    c*=mix(civicFill(),civicBeam(),.63*sun*wrap);
+    if(data.x>.5){
+     float rim=pow(1.-abs(dot(normal,normalize(p-cameraPosition))),3.);
+     c+=seaWeather.w*vec3(.098,.176,.224)*rim*wrap;
+     c+=seaWeather.z*vec3(.024,.036,.057)*rim;
     }
     gl_FragColor=vec4(harborHaze(c,normalize(p-cameraPosition),d),1.);
    }

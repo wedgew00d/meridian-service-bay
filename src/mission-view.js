@@ -167,7 +167,7 @@ function syncMissionHUD(p,label){
   $('environment').hidden=!!r;
   $('sail').hidden=!p.outdoors;
   label('sail',p.front?'自由移動':p.sky?'自由飛行':'自由航行');
-  $('weather').hidden=!p.outdoors||p.front||!!r;
+  $('weather').hidden=!p.outdoors||!!r;
   const choices=$('briefSeaChoices');
   if(choices.disabled!==$('weather').hidden)choices.hidden=choices.disabled=$('weather').hidden;
   if(p.outdoors){
@@ -188,7 +188,7 @@ function syncMissionHUD(p,label){
     label('briefTitle',p.front?'CITY FRONT':p.city?'METROPOLIS':p.sky?'STRATOS':'OCEAN FRONT');label('briefName',title);
    }else label('briefName',(p.front?'地上都市　／　':p.city?'都市上空　／　':p.sky?'雲上戦　／　':'洋上戦　／　')+title);
   }
-  if(p.front)label('briefCode','MISSION　0'+(boss?4:m.wide?3:m.rush?2:1)+'　 /　 HARBOR　 ·　 10:40');
+  if(p.front)label('briefCode','MISSION　0'+(boss?4:m.wide?3:m.rush?2:1)+'　 /　 HARBOR　 ·　 '+cockpit.climate.preset.clock);
   $('sortieSwap').hidden=!m.wide||!!r;
   label('sortieSwap',boss?(p.outdoors?'作戦 03 へ':'作戦 03　暁の回廊へ'):'作戦 04 へ');
   label('resultEnemy',boss?'ORRERY':'CARMINE');label('chainLabel',boss?'衝撃波回避':'最大連続撃破');

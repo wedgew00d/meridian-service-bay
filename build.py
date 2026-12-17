@@ -72,7 +72,7 @@ preview_css = preview.split('/* PREVIEW_STYLE */')[1].split('/* END_STYLE */')[0
 preview_body = preview.split('<body>')[1].split('</body>')[0]
 
 sources = ('packed ignition geometry panels atlas-v010 atlas arms legs bay works rigging stock coating '
-           'illumination deck weather light plume air finish optics service propulsion skyway facilities surface ocean stratos metropolis boulevard front-space canopy fracture city-front range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival obstacles flights mission eclipse kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view mission-view range-view squadron orrery-break orrery-view kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
+           'illumination deck weather light plume air finish optics service propulsion skyway facilities surface ocean stratos metropolis boulevard front-space canopy fracture street-weather city-front range-deck afterburn render motion sequence score player adaptive weight gait run boost jump pilot lock range encounter sparring impact rival obstacles flights mission eclipse kinematics rig-at12 kit kit-model flight-skin slim-frame fitting lab pilot-view mission-view range-view squadron orrery-break orrery-view kite wreck detonation impact-view duel-view rival-view pulse-view gamepad input')
 build = ('import * as T from "three";\n'
          'import {unzlibSync} from "three/examples/jsm/libs/fflate.module.js";\n')
 build += '\n'.join(text(f'src/{name}.js') for name in sources.split())
@@ -143,12 +143,12 @@ eclipse_stills = [(0, '遭遇', '環蝕　／　超大型機 ORRERY と交戦'),
 lab_body = flight_gallery('eclipse-1300', eclipse_stills, '作戦 04')
 motion = page.replace('<html lang="ja">', '<html lang="ja" data-lab="1">', 1)
 motion = motion.replace(preview_body, lab_body, 1).replace('aspect-ratio:20/9;max-height:max(126px', 'aspect-ratio:16/9;max-height:max(126px', 1)
-motion = motion.replace('ORBITAL SERVICE BAY · v1.38.1', 'AT-12 FLIGHT DECK · v1.38.1', 1)
+motion = motion.replace('ORBITAL SERVICE BAY · v1.39.0', 'AT-12 FLIGHT DECK · v1.39.0', 1)
 motion = motion.replace('格納庫を描画中…', '操縦席を準備中…')
 assert eclipse_stills[0][2] in motion
 output('motion.html', motion)
 ocean = motion.replace('data-lab="1"', 'data-lab="1" data-ocean="1"', 1)
-ocean = ocean.replace('AT-12 FLIGHT DECK · v1.38.1', 'OCEAN FRONT · v1.38.1', 1)
+ocean = ocean.replace('AT-12 FLIGHT DECK · v1.39.0', 'OCEAN FRONT · v1.39.0', 1)
 ocean_stills = [(0,'夕焼け','夕陽へ向かって滑走する AT–12 S'),
                 (1,'晴天','午前の白い雲と二筋の白波'),
                 (2,'夜','港の誘導灯と月光の反射'),
@@ -167,7 +167,7 @@ ocean = ocean.replace(lab_body, water_body, 1)
 assert ocean_stills[0][2] in ocean and 'FLIGHT DECK <em>' not in water_body
 output('ocean.html', ocean)
 sky = ocean.replace('data-ocean="1"', 'data-sky="1"', 1)
-sky = sky.replace('OCEAN FRONT · v1.38.1', 'STRATOS · v1.38.1', 1)
+sky = sky.replace('OCEAN FRONT · v1.39.0', 'STRATOS · v1.39.0', 1)
 airspace_stills = [(0,'巡航','高度 4,200 m　／　雲海と空中母艦'),
                    (1,'旋回','進路を曲げても残る二筋の飛行雲'),
                    (2,'上昇','夕日へ向かって急上昇'),
@@ -180,7 +180,7 @@ sky = sky.replace(water_body, sky_body, 1)
 assert airspace_stills[0][2] in sky and ocean_stills[0][2] not in sky
 output('sky.html', sky)
 metro = sky.replace('data-sky="1"', 'data-sky="1" data-city="1"', 1)
-metro = metro.replace('STRATOS · v1.38.1', 'METROPOLIS · v1.38.1', 1)
+metro = metro.replace('STRATOS · v1.39.0', 'METROPOLIS · v1.39.0', 1)
 metro_stills = [(0,'月夜','高度 4,200 m　／　光の湾を望む'),
                 (1,'旋回','摩天楼を右手に飛行雲を引いて旋回'),
                 (2,'回避','上昇から右へ空中ステップ'),
@@ -193,18 +193,26 @@ metro = metro.replace(sky_body, metro_body, 1)
 assert metro_stills[0][2] in metro and airspace_stills[0][2] not in metro
 output('metropolis.html', metro)
 front = metro.replace('data-sky="1" data-city="1"', 'data-front="1"', 1)
-front = front.replace('METROPOLIS · v1.38.1', 'CITY FRONT · v1.38.1', 1)
-front_stills = [(0,'破壊演習','海岸通り　／　正面のヘリポート棟に照準を合わせる'),
-                (1,'連射','ガラスに弾が集中し、窓が次々に割れる'),
-                (2,'照射','満充電で射撃を離し、収束砲を撃ち込む'),
-                (3,'崩落','低層階が潰れ、駐車中の車両が宙に舞う'),
-                (4,'衝撃','建物の外周から粉塵が道路へ広がる'),
-                (5,'火災','横転した車両と瓦礫から黒煙が立ち上る'),
-                (6,'突破','炎の間を抜け、崩れたビルの跡地へ')]
-front_body = offline_gallery('city-front-1381', front_stills, '地上都市戦', 'CITY FRONT')
+front = front.replace('METROPOLIS · v1.39.0', 'CITY FRONT · v1.39.0', 1)
+front_stills = [(0,'晴天','海岸通り　10:40　／　立体樹冠と青空'),
+                (1,'夕焼け','海岸通り　17:52　／　低い夕日が高架の下まで差し込む'),
+                (2,'夜','海岸通り　22:16　／　窓明かり、街灯と月光'),
+                (3,'雨','海岸通り　15:08　／　水たまりの反射と雨粒の波紋'),
+                (4,'滑走','ブーストで濡れた舗装から水を巻き上げる'),
+                (5,'街角','夜の破壊演習　／　ヘリポート棟前のネオン'),
+                (6,'崩落','夜の破壊演習　／　照射で低層階が崩れ、オフィスが消灯')]
+front_body = offline_gallery('city-front-1390', front_stills, '地上都市戦', 'CITY FRONT')
 front = front.replace(metro_body, front_body, 1)
 assert front_stills[0][2] in front and metro_stills[0][2] not in front
 output('city-front.html', front)
+weather_view = text('src/city-weather.html')
+weather_pics, weather_tabs = [], []
+for i,(key,caption,clock) in enumerate([('clear','晴天','10:40'),('sunset','夕焼け','17:52'),('night','夜','22:16'),('rain','雨','15:08')]):
+    folder = P('media/city-front-1390')
+    full, thumb = image(folder / (key+'.webp')), image(folder / f'{i:03d}.webp')
+    weather_pics.append(f'<img class="{key}" src="{full}" alt="海岸通り　{clock}　{caption}">')
+    weather_tabs.append(f'<label for="{key}"><img src="{thumb}" alt=""><span><b>{caption}</b><time>{clock}</time></span></label>')
+output('city-weather.html', weather_view.replace('{{shots}}',''.join(weather_pics)).replace('{{tabs}}',''.join(weather_tabs)))
 trees = text('src/trees.html')
 for frame in ('grove', 'avenue', 'above'):
     pair = []

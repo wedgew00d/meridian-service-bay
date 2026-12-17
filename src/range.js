@@ -757,7 +757,7 @@ function rangeState(scale=5.624,focus=-1,slim=false){
 // Particles never inherit a pose after emission. Radius, motion and alpha
 // are functions of age and the original impulse, including after a cancel.
 function vaporEvent(p,type,x,z,h,dx,dz,power){
- p.history.push({id:++p.sequence,type,x,z,h,dx,dz,power,birth:p.time,
+ p.history.push({id:++p.sequence,type,x,z,h,dx,dz,power,birth:p.time,grounded:!!p.front&&!p.air,
    life:type===2?2.05:type===1?1.58:1.19});
 }
 function rangeEmit(p,type,force){

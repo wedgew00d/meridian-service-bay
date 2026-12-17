@@ -125,6 +125,22 @@ if os.getenv('CITY_FRONT')=='1':
  """+src[b:]
   src=src.replace('ROOF_RUN','true' if os.getenv('ROOFTOP')=='1' else 'false')
   src=src.replace('pil.bound=320;pil.depth=480;', 'pil.front=true;pil.x=frontAxis;pil.bound=pil.depth=600;')
+  if os.getenv('CITY_WEATHER')=='1':
+   # The Python tuple schedule has already been written as JS arrays.
+   # Match the 10-second OfflineAudioContext so rain and boost after
+   # 4.8 s receive gain envelopes as well.
+   src=src.replace('[[0,0,48]]','[[0,0,100]]')
+   assert '[[0,0,100]]' in src and 'rate*10' in src
+   src=src.replace('const audio=await ctx.startRendering()', 'if(pil.time<9.9||pil.seaRain<.99||pil.z>310)throw Error("Weather sound replay incomplete");const audio=await ctx.startRendering()')
+   a=src.index(' function cruiseTape(');b=src.index('// CITY FRONT / local space',a)
+   src=src[:a]+'''
+ function cruiseTape(i){
+  const k=i/5;
+  const u=Math.max(0,Math.min(1,(i/120-113/24)/1.36));
+  pil.seaRain=u*u*(3-2*u);
+  return {forward:+(k>=155),boost:k===159,boostHeld:k>=159};
+ }
+ '''+src[b:]
   if os.getenv('BREACH')=='1':
    a=src.index(' function cruiseTape(');b=src.index('// CITY FRONT / local space',a)
    src=src[:a]+"""

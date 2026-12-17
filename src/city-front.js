@@ -2,21 +2,27 @@
 // materials in the city use the same world-space sun and the same azimuth
 // for sky, window reflections and water. Coordinates in shaders are local
 // to the pilot until yardOffset is added.
-const harborDay=`
+const harborDay=weatherBlock+`
 uniform sampler2D cumulus,noiseMap;
-uniform vec3 sunSea;
 uniform float seaTime;
+`+weatherSky+`
 vec3 harborSky(vec3 d,float lod){
  float a=atan(d.x,-d.z);
  float u=.335+a*.324+.005*sin(.014*seaTime);
  float v=.109+asin(clamp(d.y,0.,1.))*1.355;
- vec3 c=textureLod(cumulus,vec2(u,clamp(v,.002,.998)),lod).rgb;
+ vec3 tex=textureLod(cumulus,vec2(u,clamp(v,.002,.998)),lod).rgb;
+ vec3 c=tex;
  c=pow(c,vec3(2.4))*(.73+.87*c*c)/(1.18-.71*c);
  c*=vec3(.91,.88,.97);
  c=mix(c,vec3(.018,.095,.332),smoothstep(.81,1.18,v));
  float s=max(0.,dot(d,sunSea));
  c+=vec3(1.,.83,.585)*(.11*pow(s,6.)+.35*pow(s,68.)+4.3*pow(s,1380.));
- return mix(c,vec3(.57,.91,1.46),.88*exp(-max(d.y,0.)*29.));
+ float h=max(d.y,0.);
+ c=mix(c,vec3(.57,.91,1.46),.88*exp(-h*29.))*seaWeather.x;
+ if(seaWeather.y>.0)c+=sundown(d,tex,h,v,min(1.,s),lod)*seaWeather.y;
+ if(seaWeather.z>.0)c+=midnightSky(d,h,a,min(1.,s),lod)*seaWeather.z;
+ if(seaWeather.w>.0)c+=rainClouds(d,h,lod)*seaWeather.w;
+ return c;
 }
 `;
 const streetShader=`
@@ -42,11 +48,7 @@ float streetSun(vec3 p,vec3 n){
  vec4 lit=step(vec4(uv.z-.00028),depth);
  return mix(mix(lit.x,lit.y,k.x),mix(lit.z,lit.w,k.x),k.y);
 }
-vec3 harborHaze(vec3 c,vec3 d,float dist){
- vec3 air=vec3(.206,.454,.854)+vec3(.34,.292,.18)*pow(max(0.,dot(d,sunSea)),6.);
- float q=max(0.,dist-28.);
- return mix(c,air,1.-exp(-q*.00058*exp(-.007*max(0.,d.y*q))));
-}
+`+streetLight+`
 float frontLine(float d,float w){
  float a=clamp(fwidth(d)*.61,.002,1.5);
  return 1.-smoothstep(w-a,w+a,abs(d));
@@ -66,7 +68,10 @@ void frontNear(vec3 p){
  if(dot(v,v)<1.35||length(v-k*ray)<mix(1.4,2.1,k))discard;
 }
 `;
-const cityRoad=()=>`
+const cityRoad=()=>squallNormals+`
+uniform vec2 streetLamps[8];
+uniform sampler2D streetCover;
+uniform float seaTime;
 uniform vec4 navGate;
 uniform float apronEdge,apronDepth;
 uniform vec3 kiteSpots[${kiteLights}];
@@ -149,19 +154,55 @@ void main(){
  float shade=streetSun(W,vec3(0,1,0));
  float localSun=dist<64.?shadow(pos,vec3(0.,1.,0.),.57):1.;
  float direct=shade*localSun;
- vec3 hemi=vec3(.491,.645,.934)*(.84+.22*wear);
- vec3 lit=col*(hemi+vec3(1.89,1.62,1.38)*direct);
+ vec3 hemi=vec3(.491,.645,.934)*(.84+.22*wear)*civicFill();
+ float rain=seaWeather.w,pool=0.;
+ vec3 ring=vec3(0.);
+ if(rain>.0){
+  float exposed=1.-smoothstep(.01,.24,texture2D(streetCover,p/1536.+.5).r);
+  float level=.41*a+.35*b+.18*c+.06*grain+.085*track+.123*gutters-.076*pavement;
+  pool=smoothstep(.441,.579,level)*(.37+.63*exposed);
+  float size=length(fwidth(p));
+  if(dist<76.){
+   ring=rainRing(p*.77,seaTime*1.35,size*.77)+.66*rainRing(p*1.26+.32,seaTime*1.87,size);
+   ring*=exposed*(1.-smoothstep(.18,.88,size));
+  }
+  vec2 ripple=vec2(c-.5,scuff-.5)*.019+vec2(grain-.5,dust-.5)*.015+ring.xy*.073;
+  N=normalize(mix(N,vec3(ripple.x,1.,ripple.y),rain*(.51+.48*pool)));
+  col*=1.-rain*(.34+.38*pool)*(.99-.68*max(white,yellow));
+ }
+ vec3 lit=col*(hemi+vec3(1.89,1.62,1.38)*direct*civicBeam());
  vec3 r=reflect(-V,N);
  float gloss=pow(sat(dot(r,sunSea)),44.)*(.27+.91*scuff);
- float film=clamp(1.32-rough*.76+.43*track,.21,1.);
+ float film=clamp(1.32-rough*.76+(.43-.395*seaWeather.y-.33*seaWeather.z)*track,.21,1.);
  float view=pow(1.-sat(dot(N,V)),3.);
- lit+=vec3(1.49,1.148,.842)*(gloss*film*.9+.017*view)*direct;
+ lit+=vec3(1.49,1.148,.842)*(gloss*film*.9+.017*view)*direct*civicBeam();
+ if(seaWeather.x<1.){
+  lit+=vec3(1.99,.615,.166)*seaWeather.y*direct*film*pow(sat(dot(r,sunSea)),133.);
+  lit+=vec3(.67,.888,1.)*ring.z*rain*(.102+.37*pool);
+  if(dist<121.){
+   vec3 pools=vec3(0.);
+   for(int i=0;i<8;i++){
+    vec2 q=streetLamps[i]-p;
+    float d2=dot(q,q);
+    float fall=exp(-.0067*d2);
+    float gleam=pow(max(0.,dot(normalize(vec3(q.x,11.2,q.y)),r)),94.);
+    pools+=vec3(1.21,.573,.205)*(col*2.57*fall+gleam*(.096+rain*.44)*film);
+   }
+   lit+=pools*shopHours()*(1.-smoothstep(74.,121.,dist));
+  }
+ }
  if(hasMirror>.5){
   vec4 m=mirrorVP*vec4(pos,1.);
   vec2 coord=m.xy/m.w*.5+.5+N.xz*vec2(.32,.65);
-  vec3 reflection=textureLod(reflectMap,coord,3.48-film*1.62).rgb;
-  float fr=(.03+.105*view+.031*track)*film*(.6+.7*grain)*smoothstep(0.,.06,min(coord.y,1.-coord.y));
-  lit=mix(lit,reflection,fr*(1.-.66*pavement));
+  float lod=mix(3.48-film*1.62,2.18-1.92*pool,rain);
+  vec3 reflection=textureLod(reflectMap,coord,lod).rgb;
+  float fr=(.03+.105*view+.031*track*seaWeather.x)*film*(.6+.7*grain)*smoothstep(0.,.06,min(coord.y,1.-coord.y));
+  fr*=1.-.66*pavement;
+  float edgeFade=smoothstep(-.008,.014,min(min(coord.y,1.-coord.y),min(coord.x,1.-coord.x)));
+  fr+=edgeFade*(seaWeather.z*(.015+.062*view)+seaWeather.y*.058)*film;
+  float wet=(.111+.43*pool+.278*view)*(.83+.17*grain)*(1.-.66*pavement);
+  wet*=1.-.48*max(sat(white),yellow);
+  lit=mix(lit,reflection,mix(fr,wet*edgeFade,rain));
  }
  lit*=1.-.66*max(streetFoot(padA,padHeights.x),streetFoot(padB,padHeights.y));
  vec2 under=pos.xz;
@@ -238,7 +279,7 @@ const urbanFrag=harborDay+streetShader+`
  // across the avenue. Raise the query point along the reflected sight line.
  vec3 windowView(vec3 W,vec3 r,float dist,float seed){
   vec3 col=harborSky(normalize(vec3(r.x,max(.01,r.y+.10),r.z)),1.28+dist*.003);
-  vec3 ground=vec3(.066,.10,.147);
+  vec3 ground=vec3(.066,.10,.147)*civicFill();
   float edge=sin(r.x*13.+r.z*24.)*.034+sin(r.z*41.-r.x*48.)*.019;
   float low=smoothstep(-.088,.04,r.y-edge);
   col=mix(ground,col,low);
@@ -259,6 +300,8 @@ const urbanFrag=harborDay+streetShader+`
     float windows=bin(floor(uv/vec2(3.25,4.05)));
     vec3 wall=vec3(.041,.083,.15)*(.69+.38*windows+.21*cos(.82*stop));
     wall+=vec3(.15,.184,.22)*smoothstep(.76,.94,fract(uv.y*.24))*.43;
+    wall*=civicFill();
+    wall+=vec3(.464,.261,.127)*smoothstep(.71,.81,windows)*shopHours();
     col=mix(col,wall,1.-smoothstep(195.,330.,dist));
    }
   }
@@ -277,7 +320,7 @@ const urbanFrag=harborDay+streetShader+`
   float ambient=clamp(.5+.5*N.y,0.,1.);
   float ao=.54+.46*smoothstep(-.88,6.,W.y);
   vec3 fill=mix(vec3(.199,.217,.247),vec3(.563,.736,1.014),ambient);
-  vec3 light=fill*ao+vec3(2.81,2.39,1.974)*s;
+  vec3 light=fill*ao*civicFill()+vec3(2.81,2.39,1.974)*s*civicBeam();
   vec3 c=albedo*light*(.84+.31*age);
   // Coordinates follow the pane as its floor falls. Five spatially
   // distinct impact zones are retained per building until the next sortie.
@@ -327,11 +370,35 @@ const urbanFrag=harborDay+streetShader+`
    float glint=pow(max(0.,dot(r,sunSea)),285.)*sun;
    vec3 glass=sky*mix(vec3(.088,.166,.302),vec3(.42,.63,.88),fres)*sheen;
    glass*=mix(vec3(1.),vec3(.43,.63,.88),smoothstep(235.,676.,f));
-   glass+=vec3(.82,.84,.91)*glint*4.21;
-   glass+=mix(vec3(.026,.044,.074),interior,fade)*(.52+.39*sun);
-   glass+=albedo*(.26+.46*ambient+.31*s);
+   glass+=vec3(.82,.84,.91)*glint*4.21*civicBeam();
+   glass+=mix(vec3(.026,.044,.074),interior,fade)*(.52+.39*sun)*civicFill();
+   glass+=albedo*(.26+.46*ambient+.31*s)*civicFill();
    glass*=mix(.91,1.12,datum);
    glass*=1.-.37*spandrel*fade;
+   // Office groups share a circuit and a colour temperature. Desks,
+   // louvres and ceiling lights are at different depths behind the glass.
+   // A fractional interpolation error in a per-instance ID is magnified
+   // by a second hash. Stabilise inputs before deriving the floor circuit.
+   float parcel=floor(blockIndex+.5),family=floor(seed*37.+.5);
+   float power=shopHours()*(1.-.34*seaWeather.w)*(1.-smoothstep(.035,.34,fall))*(1.-smoothstep(.05,.47,scar));
+   if(power>0.){
+    float tower=bin(vec2(parcel,family));
+    float circuit=bin(vec2(floor(room.x*.235),room.y)+vec2(parcel*5.3,tower*25.));
+    float floorID=bin(vec2(room.y,parcel+family));
+    float street=1.-smoothstep(4.,14.,W.y);
+    float occupied=smoothstep(.617,.72,.65*circuit+.16*id+.19*floorID+.16*street+.09*tower);
+    float temp=bin(vec2(floor(room.x*.093)+floorID,parcel));
+    vec3 bulb=mix(vec3(1.36,.577,.193),vec3(1.03,.869,.594),smoothstep(.17,.47,temp));
+    bulb=mix(bulb,vec3(.327,.746,1.17),smoothstep(.52,.87,temp));
+    vec2 farSide=fract((uv-1.13*shift)/unit);
+    float desk=(.27+.73*smoothstep(.254,.45,farSide.y))*mix(.45,1.,screen);
+    float slats=.81+.16*cos((uv.y-.1*shift.y)*24.);
+    float roomLight=mix(.38+1.76*ceiling+.43*desk,.44*slats,blinds);
+    float detail=mix(.49,roomLight,fade);
+    float pane=1.-spandrel*(.45+.55*fade);
+    glass+=bulb*power*occupied*detail*pane*(.55+.96*id+.24*street);
+    glass+=vec3(.041,.094,.165)*power*pane*(.18+.74*circuit);
+   }
    vec3 rib=vec3(.33,.363,.413)*light*(.64+.37*age);
    float bay=frontGrid(uv.x,across*(type==2.?3.:5.));
    float floorBand=frontGrid(uv.y,3.76*4.);
@@ -341,6 +408,27 @@ const urbanFrag=harborDay+streetShader+`
    if(type==4.)c=mix(c,rib,(.32+.32*fade)*smoothstep(.33,.434,fringe.x));
    if(type==5.)c=mix(c,rib,.73*spandrel);
    if(type==6.)c*=.54+.61*id;
+   if(power>0.){
+    // Recessed blade lights and a two-tone fascia on the arcade level.
+    float style=bin(vec2(parcel+2.2,family));
+    vec3 line=mix(vec3(.041,1.7,3.37),vec3(3.48,.262,.077),step(.71,style));
+    if(style<.21)line=vec3(1.48,.108,2.71);
+    float strip=frontLine(uv.x-across*1.07,.148)*step(.57,style)*smoothstep(9.,14.,W.y);
+    float aisle=frontLine(W.y-9.2,.118)+.49*frontLine(W.y-9.76,.048);
+    float fascia=aisle*smoothstep(.11,.17,fract(uv.x/16.))*step(6.,W.y);
+    if(W.y>6.6&&W.y<11.8&&f<158.){
+     float sy=W.y-9.3,dx=uv.x-.46*sy;
+     float panel=1.-smoothstep(3.57,3.71,abs(uv.x-8.));
+     float mark=frontLine(mod(dx+.1,1.26)-.63,.373)*step(6.,dx)*step(dx,9.99);
+     float border=frontLine(abs(sy)-1.65,.064)*panel;
+     float emblem=mark*frontLine(sy,1.16);
+     float box=panel*frontLine(sy,1.76);
+     c=mix(c,vec3(.009,.021,.042),box*power);
+     fascia=fascia*(1.-panel)+border+1.4*emblem;
+     c+=line*power*.076*exp(-sy*sy*.77);
+    }
+    c+=line*power*(strip+1.1*fascia)*(1.-smoothstep(148.,378.,f));
+   }
    if(W.y>166.&&W.z< -691.){
     float highlight=exp(-.021*pow(abs(uv.x-11.),2.));
     c+=vec3(.081,.235,.326)*highlight*(.46+.54*sheen);
@@ -365,13 +453,21 @@ const urbanFrag=harborDay+streetShader+`
    c+=albedo*2.48;
   }else if(type>7.5&&type<8.5){
    c+=harborSky(r,3.)*vec3(.046,.12,.19)*(.5+.74*fres);
-   c+=sun*vec3(1.42,1.04,.82)*pow(max(0.,dot(r,sunSea)),59.);
+   c+=sun*vec3(1.42,1.04,.82)*pow(max(0.,dot(r,sunSea)),59.)*civicBeam();
+  }else if(type>11.5){
+   c+=vec3(.059,1.13,2.42)*shopHours();
+  }else if(type>10.5){
+   c+=vec3(6.23,2.97,1.07)*shopHours();
   }else if(type>9.5){
    c*=.72+.31*age-.23*max(frontGrid(W.x,4.),frontGrid(W.z,4.));
   }else if(type>8.5){
    vec2 q=vec2(local.x+local.z,local.y);
    c*=1.-.59*frontGrid(q.x,2.76)-.31*frontGrid(q.y,1.64);
-   c+=vec3(.071,.083,.11)*fres;
+   c+=vec3(.071,.083,.11)*fres*civicFill();
+  }
+  if(seaWeather.w>.0&&N.y>.77&&W.y>0.&&type<10.5){
+   float wet=seaWeather.w*(.25+.38*age)*(.31+.69*fres);
+   c=mix(c,vec3(.158,.268,.347)*(.66+.55*age),wet);
   }
   // The foundation stays at street level. Negative IDs below -1 refer to
   // the same parcel as its moving shell, but never inherit the drop.
@@ -568,7 +664,7 @@ function cityBuildings(root,detail,plan,light){
   for(const u of [-7.45,7.45])along(u,.70,.19,.025,0xe8ece0);
   for(const s of [-1,1]){
    along(8.31*s,1.19,.55,1.22,limestone);
-   along(8.31*s,2.34,.18,.19,rim);
+   along(8.31*s,2.34,.18,.19,rim,12);
    along(7.92*s,-1.34,.84,2.62,redOxide);
    along(7.92*s,-2.64,1.13,.23,0x522f2a);
    along(4.11*s,-1.63,1.14,2.35,trim);
@@ -677,7 +773,7 @@ function cityBuildings(root,detail,plan,light){
     prop=props("lamp",edge,zz);
     add(edge,5.68,zz,.16,11.4,.16,0x454852);
     add(edge-1.46*s,11.39,zz,3.13,.15,.21,rim);
-    add(edge-2.76*s,11.25,zz,1.22,.18,.49,cream);
+    add(edge-2.76*s,11.25,zz,1.22,.18,.49,cream,11);
    }
    for(let k=-5;k<5;k++){
     const zz=z+85+k*10;
@@ -755,7 +851,7 @@ function streetTrees(parent,plan,light){
     vec4 v=modelMatrix*instanceMatrix*vec4(position,1.);
     p=v.xyz;gl_Position=projectionMatrix*viewMatrix*v;
    }`,
-  fragmentShader:'uniform vec3 sunSea;\n'+streetShader+treeViewFragment+`
+  fragmentShader:weatherBlock+streetShader+treeViewFragment+`
    varying vec3 p;
    varying vec2 st;
    varying float shade;
@@ -770,7 +866,7 @@ function streetTrees(parent,plan,light){
     float light=streetSun(w+sunSea*2.,vec3(0,1,0));
     vec3 c=pow(leaf.rgb,vec3(2.27))*shade;
     c*=mix(vec3(.333,.416,.502),vec3(1.34,1.22,.95),light);
-    c*=.63+.66*st.y;
+    c*=(.63+.66*st.y)*mix(civicFill(),civicBeam(),.6*light);
     gl_FragColor=vec4(harborHaze(c,normalize(p-cameraPosition),d),1.);
    }
   `});
@@ -796,9 +892,7 @@ function buildCityFront(parent,material){
  const group=new T.Group(),stock=new T.Group(),detail=new T.Group();
  group.name='CITY FRONT';parent.add(group);group.add(stock);stock.add(detail);
  initWeatherMaps();
- const plan=surveyFront(),day=marineClimate('clear');
- day.colors.light=V(.505,.62,-.79).normalize().toArray();
- day.street=true;
+ const plan=surveyFront(),day=streetClimate(cockpit.climate);
  const light=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
  const sky=new T.Mesh(new T.BoxGeometry(1,1,1),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,
   vertexShader:`varying vec3 ray;void main(){ray=position;gl_Position=(projectionMatrix*vec4(mat3(viewMatrix)*position,1.)).xyww;}`,
@@ -808,11 +902,13 @@ function buildCityFront(parent,material){
     vec3 r=normalize(ray);
     vec3 c=harborSky(r,0.);
     float disk=1.-smoothstep(.012,.014,length(r-sunSea));
-    c+=vec3(19.,14.,9.)*disk;
+    c+=vec3(19.,14.,9.)*disk*seaWeather.x;
+    if(seaWeather.y>.0)c+=vec3(23.,12.,3.6)*seaWeather.y*(1.-smoothstep(.019,.021,length(r-sunSea)));
+    if(seaWeather.z>.0)c+=nightDetail(r,max(0.,r.y))*seaWeather.z;
     gl_FragColor=vec4(c,1.);
    }
   `}));
- sky.name='Pacific / clear';sky.frustumCulled=false;sky.renderOrder=6;group.add(sky);
+ sky.name='Pacific / waterfront';sky.frustumCulled=false;sky.renderOrder=6;group.add(sky);
  // Texture of contiguous roof heights for the distant glass query.
  const side=512,map=new Uint8Array(side*side);
  for(const r of plan.lots){
@@ -826,7 +922,7 @@ function buildCityFront(parent,material){
  lightMap.depthTexture=new T.DepthTexture(targetWidth,targetWidth*.75,T.UnsignedIntType);
  lightMap.depthTexture.magFilter=lightMap.depthTexture.minFilter=T.NearestFilter;
  const key=new T.OrthographicCamera(-906,906,682,-682,1,3120);
- key.position.copy(vec(day.colors.light)).multiplyScalar(1520);key.position.y+=86;key.lookAt(0,86,0);key.updateMatrixWorld();
+ const baked=V();
  let pending=true;
  const leaves=new T.TextureLoader().load('ZELKOVA_WEBP',()=>{pending=true;dirty=true});
  Object.assign(uniforms,{streetEye:{value:7},streetLeaves:{value:leaves},streetTops:{value:tops},
@@ -834,6 +930,7 @@ function buildCityFront(parent,material){
    streetDepth:{value:lightMap.depthTexture}});
  const architecture=cityBuildings(stock,detail,plan,light),trees=streetTrees(detail,plan,light);
  const damage=buildFracture(group,architecture,plan,light,tops);
+ const weather=streetWeather(group,plan,light);
  // The alpha atlas selection lives in the instance attribute.
  const leafMask=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{leaf:{value:leaves}},colorWrite:false,
   vertexShader:`attribute vec2 choice;varying vec2 st;void main(){
@@ -843,6 +940,10 @@ function buildCityFront(parent,material){
  const grove=streetGrove(detail,plan,light);
  const sunScene=new T.Scene();
  function bake(){
+  baked.copy(day.dir);
+  key.position.copy(baked).multiplyScalar(1520);key.position.y+=86;
+  key.lookAt(0,86,0);key.updateMatrixWorld();
+  uniforms.streetVP.value.multiplyMatrices(key.projectionMatrix,key.matrixWorldInverse);
   const previous=renderer.getRenderTarget();
   const original=[];
   architecture.showAll();grove.shadows(true);
@@ -865,10 +966,17 @@ function buildCityFront(parent,material){
  const floor=finish('Marine avenue',group,floorMat);
  const waterMat=new T.ShaderMaterial({uniforms,side:T.DoubleSide,
   vertexShader:`varying vec3 p;void main(){vec4 v=modelMatrix*vec4(position,1.);p=v.xyz;gl_Position=projectionMatrix*viewMatrix*v;}`,
-  fragmentShader:harborDay+`
+  fragmentShader:harborDay+streetLight+`
    varying vec3 p;
    uniform vec2 yardOffset;
    void main(){
+    // Fade the legacy clear-day probe out of the reflected pass only.
+    // The reflection mip chain integrates this screen-stable coverage.
+    if(cameraPosition.y<0.){
+     if(seaWeather.x<=0.)discard;
+     float coverage=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))));
+     if(coverage>=seaWeather.x)discard;
+    }
     vec2 w=p.xz+yardOffset;
     vec3 v=normalize(cameraPosition-p);
     vec3 a=texture2D(noiseMap,w*vec2(.004,.021)+seaTime*.006).rgb;
@@ -876,16 +984,20 @@ function buildCityFront(parent,material){
     vec3 n=normalize(vec3((a.g-.49)*.63,1.,(b-.49)*.58));
     vec3 r=reflect(-v,n);
     float lit=pow(max(0.,dot(sunSea,r)),442.);
-    vec3 c=mix(vec3(.011,.31,.39),harborSky(r,2.)*.47,pow(1.-max(0.,dot(v,n)),2.5));
-    c+=vec3(4.,3.13,2.18)*lit;
-    c=mix(c,vec3(.45,.74,1.08),smoothstep(413.,2390.,length(cameraPosition-p)));
+    vec3 c=mix(vec3(.011,.31,.39)*civicFill(),harborSky(r,2.)*.47,pow(1.-max(0.,dot(v,n)),2.5));
+    c+=vec3(4.,3.13,2.18)*lit*civicBeam();
+    c=mix(c,vec3(.45,.74,1.08)*civicFill(),smoothstep(413.,2390.,length(cameraPosition-p)));
     gl_FragColor=vec4(c,1.);
    }`});
  const bay=new T.Mesh(new T.PlaneGeometry(6700,6700),waterMat);
  bay.rotation.x=-Math.PI/2;bay.position.y=-1.24;group.add(bay);
  function update(p,t){
-  day.eyeY=Math.max(0,Math.round(p.y/4)*4);
-  syncMaritimeLight(day);
+  day.apply(p);
+  weather.update(p,day.mix);
+  // A small elevation change near the horizon can move a cast shadow
+  // across the whole road. Tighten the tolerance at grazing incidence.
+  const tolerance=cockpit.climate.moving?(light?.083:.034)*day.dir.y:1e-6;
+  if(baked.distanceToSquared(day.dir)>tolerance*tolerance)pending=true;
   if(trees.visible===cockpit.deepTrees||grove.root.visible!==cockpit.deepTrees){
    trees.visible=!cockpit.deepTrees;grove.root.visible=cockpit.deepTrees;pending=true;
   }
@@ -919,7 +1031,7 @@ function buildCityFront(parent,material){
    brightness=Math.min(brightness,.3+.7*gaitEase((Math.hypot(dx-x*k,dz-z*k)-6.)/4.4));
   }
   u.oceanKey.value.multiplyScalar(brightness);
-  u.oceanBounce.value.set(.204,.20,.224);
+
  }
- return {group,sky,floor,update,count:architecture.count};
+ return {group,sky,floor,update,count:architecture.count,weather:()=>({...weather.stats})};
 }

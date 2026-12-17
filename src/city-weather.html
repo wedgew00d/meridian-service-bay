@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>MERIDIAN · CITY FRONT　都市の時間帯・天候　v1.39.0</title>
+<style>
+*{box-sizing:border-box}
+:root{--a:#9ef6f1;--frame:#344451;--dim:#9bafbd}
+body{background:#0a1017;color:#f4f7fb;margin:0;min-height:100svh;display:grid;align-content:center;font:15px/1.5 system-ui,sans-serif}
+main{width:min(calc(100% - 64px),1280px,max(780px,calc((100svh - 243px)*16/9)));margin:auto;padding:20px 0}
+header,.actions,footer,.legend,button,label,.bar{display:flex;align-items:center}
+header{gap:14px;font:700 15px Arial,sans-serif;letter-spacing:.26em;color:#e7f0f5}
+svg{display:block;flex:none}
+header svg{color:var(--a);width:29px;height:27px}
+header strong{font-size:13px;font-weight:500;color:var(--dim);letter-spacing:.17em;border-left:1px solid #546575;padding-left:17px}
+time,small,footer b{font:500 13px ui-monospace,Consolas,monospace;letter-spacing:.06em}
+small{margin-left:auto;color:var(--dim)}
+.actions{justify-content:space-between;gap:10px;margin:15px 0 14px}
+h1{font-weight:550;letter-spacing:.055em;font-size:clamp(18px,2vw,25px);line-height:1.4;margin:0}
+button{font-weight:600;font-family:inherit;font-size:13px;letter-spacing:.045em;gap:.65em;background:#111f2b;color:#c1d5e4;padding:.6em 1.1em;cursor:pointer;border:1px solid #415565;border-radius:3px}
+button:hover{background:#243c4c}
+button[aria-pressed=true]{color:var(--a);border-color:var(--a);background:#102c35}
+button:focus-visible,.handle:focus-visible{outline:2px solid white;outline-offset:3px}
+[hidden]{display:none!important}
+.frame{position:relative;aspect-ratio:16/9;overflow:hidden;isolation:isolate;--pos:50%;background:#162537}
+.frame img{position:absolute;width:100%;height:100%;pointer-events:none;user-select:none;opacity:0}
+#clear:checked~.frame .clear,#sunset:checked~.frame .sunset,#night:checked~.frame .night,#rain:checked~.frame .rain{opacity:1}
+.frame.wipe{cursor:ew-resize;touch-action:pan-y}
+.wipe img.clear{z-index:2;clip-path:inset(0 calc(100% - var(--pos)) 0 0);opacity:1}
+.bar,.legend,.handle{display:none}
+.wipe .bar{position:absolute;display:flex;justify-content:center;z-index:4;left:var(--pos);width:2px;height:100%;transform:translateX(-50%);background:#fff;box-shadow:0 0 8px #041123c9;pointer-events:none}
+.bar svg{height:42px;width:42px;filter:drop-shadow(0 2px 6px #0008)}
+.wipe .handle{position:absolute;display:block;z-index:5;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:ew-resize;touch-action:pan-y}
+.wipe:has(.handle:focus-visible){outline:2px solid var(--a);outline-offset:3px}
+.wipe .legend{position:absolute;display:flex;justify-content:space-between;inset:12px 14px auto;z-index:3;pointer-events:none}
+.legend span{background:#0c1725d9;font:550 13px system-ui,sans-serif;padding:5px 11px;color:white}
+nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:10px}
+label{gap:15px;border-bottom:2px solid var(--frame);cursor:pointer;background:#121d28;position:relative;padding:9px;color:#cfdee8}
+label:hover{background:#1d3141;color:white}
+label img{display:block;width:37%;max-width:106px;height:auto;aspect-ratio:16/9}
+label b{font-size:15px;display:block;letter-spacing:.07em}
+label time{display:block;color:var(--dim);margin-top:3px}
+main>input{position:absolute;opacity:0;width:1px;height:1px}
+#clear:checked~nav [for=clear],#sunset:checked~nav [for=sunset],#night:checked~nav [for=night],#rain:checked~nav [for=rain]{border-color:var(--a);background:#152e39;color:var(--a)}
+#clear:focus-visible~nav [for=clear],#sunset:focus-visible~nav [for=sunset],#night:focus-visible~nav [for=night],#rain:focus-visible~nav [for=rain]{outline:2px solid #fff}
+footer{font-size:12px;color:var(--dim);letter-spacing:.045em;margin-top:14px;justify-content:space-between;gap:10px}
+footer b{font-size:11px;color:#a6bdce}
+@media(max-width:760px){
+ main{width:calc(100% - 28px);padding:15px 0}
+ header{gap:8px;font-size:12px}header svg{width:21px}header strong{font-size:10px;padding-left:10px}small{font-size:10px}
+ .actions{margin:10px 0 12px}button{font-size:12px;padding:7px .7em;gap:.4em}
+ label{padding:0 0 7px;display:block;text-align:center}
+ label img{width:100%;max-width:none;margin-bottom:6px}label b{font-size:13px}label time{font-size:11px}
+ nav{gap:5px}footer{font-size:11px;justify-content:center}footer b{display:none}
+ .wipe .legend{inset:6px 6px auto}.legend span{font-size:10px;padding:3px 6px}.bar svg{width:30px;height:30px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ main{width:min(calc(100% - 36px),calc((100svh - 94px)*16/9));padding:6px 0}
+ header,footer,label img{display:none}.actions{margin:0 0 6px}button{padding:4px 9px;font-size:11px}
+ h1{font-size:15px}nav{margin-top:5px}label{display:flex;justify-content:center;padding:6px 0}
+ label span{display:flex;gap:6px;align-items:center}label b{font-size:12px}label time{font-size:10px;margin:0}
+}
+</style>
+</head>
+<body>
+<main>
+ <header><svg viewBox="0 0 36 40" aria-hidden="true" fill="currentColor"><path d="M0 36 14 4h7L7 36zm11 0L25 4h7L18 36zm11 0 10-23v16l-3 7z"/></svg>MERIDIAN <strong>CITY FRONT</strong><small>v1.39.0</small></header>
+ <div class="actions"><h1>都市の時間帯・天候</h1>
+ <button id="compare" type="button" aria-pressed="false" hidden><svg viewBox="0 0 20 18" width="18" height="16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true"><path d="M7 3H1v12h6M13 3h6v12h-6M10 0v18M6 7 4 9l2 2m8-4 2 2-2 2"/></svg>晴天と比較</button></div>
+ <input id="clear" name="mode" type="radio" aria-label="晴天">
+ <input id="sunset" name="mode" type="radio" aria-label="夕焼け" checked>
+ <input id="night" name="mode" type="radio" aria-label="夜">
+ <input id="rain" name="mode" type="radio" aria-label="雨">
+ <section class="frame" aria-label="海岸通りのゲーム画面">
+  {{shots}}
+  <div class="legend" aria-hidden="true"><span>晴天</span><span id="now">夕焼け</span></div>
+  <div class="bar"><svg viewBox="0 0 42 42" aria-hidden="true"><circle cx="21" cy="21" r="19" fill="#0b1824e6" stroke="white" stroke-width="2"/><path d="m16 16-5 5 5 5m10-10 5 5-5 5" stroke="white" stroke-width="2" fill="none"/></svg></div>
+  <input type="range" class="handle" min="0" max="100" step=".1" value="50" aria-label="晴天との境界">
+ </section>
+ <nav aria-label="時刻の選択">{{tabs}}</nav>
+ <footer><span id="guide">海岸通り　／　同一カメラ・同一フレームでの比較</span><b>AT–12 S　 /　 1280 × 720</b></footer>
+</main>
+<script>
+const compare=document.getElementById('compare'),frame=document.querySelector('.frame'),handle=frame.querySelector('.handle');
+const modes=[...document.querySelectorAll('[name=mode]')],guide=document.getElementById('guide');
+const caption=guide.textContent;
+let last=1,split=false;
+function show(){
+ const id=modes.findIndex(r=>r.checked);
+ if(id)last=id;else split=false;
+ for(const image of frame.querySelectorAll('img'))image.setAttribute('aria-hidden',!(image.className===modes[id].id||split&&image.className==='clear'));
+ frame.classList.toggle('wipe',split);
+ compare.setAttribute('aria-pressed',String(split));
+ document.getElementById('now').textContent=modes[id].getAttribute('aria-label');
+ guide.textContent=split?'境界を左右にドラッグして光と反射を比較できます。':caption;
+}
+for(const radio of modes)radio.onchange=show;
+compare.hidden=false;
+compare.onclick=()=>{
+ if(modes[0].checked)modes[last].checked=true;
+ split=!split;
+ show();
+};
+handle.oninput=()=>frame.style.setProperty('--pos',handle.value+'%');
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(['1','2','3','4'].includes(e.key)){modes[Number(e.key)-1].checked=true;show()}
+ if(e.key==='Escape'&&split){split=false;show();compare.focus()}
+});
+show();
+</script>
+</body></html>

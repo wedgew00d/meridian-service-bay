@@ -197,7 +197,7 @@ vec3 rainRing(vec2 p,float tm,float aa){
 // A single draw of fine rain. Both endpoints are reconstructed from the same
 // position in a repeating world-space cell. Camera motion affects the streak,
 // not the rain direction or the location at which it crosses the frame.
-function squallLines(group,light,sky=false){
+function squallLines(group,light,sky=false,street=false){
  const total=light?6300:12600;
  const tracks=new Float32Array(total*6);
  let seed=132022;
@@ -206,7 +206,7 @@ function squallLines(group,light,sky=false){
   const x=rand(),y=rand(),z=rand();
   tracks.set([x,y,z,x,y,z],i*6);
  }
- uniforms.squallMotion={value:new T.Vector4()};
+ uniforms.squallMotion??={value:new T.Vector4()};
  const geometry=new T.BufferGeometry();
  geometry.setAttribute('position',new T.BufferAttribute(tracks,3));
  const mat=new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
@@ -214,6 +214,7 @@ function squallLines(group,light,sky=false){
    uniform vec2 yardOffset;
    uniform float seaTime;
    uniform vec4 squallMotion,seaWeather;
+   ${street?'uniform sampler2D streetCover,streetTops;':''}
    varying float opacity;
    void main(){
     float tip=mod(float(gl_VertexID),2.);
@@ -230,6 +231,12 @@ function squallLines(group,light,sky=false){
     vec3 pt=head-tip*streak;
     opacity=weight*(.071+.274*position.x*position.x)*seaWeather.w*(1.-.83*tip)
      *${sky?"1.":"smoothstep(-.29,.49,pt.y)"}*(.7+.3*mot);
+    ${street?`
+    // Clip the pair together, including on the far side of a flyover.
+    vec2 uv=(head.xz+yardOffset)/1536.+.5;
+    float roof=max(textureLod(streetCover,uv,0.).r*64.,textureLod(streetTops,uv,0.).r*320.);
+    opacity*=smoothstep(roof-.2,roof+.54,head.y)*step(0.,cameraPosition.y)*1.22;
+    `:''}
     vec4 clip=viewMatrix*vec4(pt,1.);
     gl_Position=projectionMatrix*clip;
    }`,
